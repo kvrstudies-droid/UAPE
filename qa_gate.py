@@ -72,13 +72,16 @@ def _audit_images_pymupdf(doc: pymupdf.Document) -> List[ImageColorspaceEntry]:
     entries: List[ImageColorspaceEntry] = []
     for p_idx, page in enumerate(doc, start=1):
         for img in page.get_images(full=True):
+            bpc = int(img[4])
+            raw_cs = str(img[5] or "").strip()
+            cspace = raw_cs if raw_cs else ("ImageMask" if bpc == 1 else "unknown")
             entries.append(
                 ImageColorspaceEntry(
                     page_num=p_idx,
                     width_px=int(img[2]),
                     height_px=int(img[3]),
-                    bpc=int(img[4]),
-                    colorspace=str(img[5] or "unknown"),
+                    colorspace=cspace,
+                    bpc=bpc,
                 )
             )
     return entries
@@ -119,17 +122,23 @@ def _run_pdffonts_cli(pdf_path: Path) -> Optional[List[str]]:
 
     cli_issues: List[str] = []
     lines = res.stdout.splitlines()
-    # Skip 2 header lines: column headers and separator dashes
+    tail_pattern = re.compile(
+        r"^(?P<head>.+?)\s+(?P<emb>yes|no)\s+(?P<sub>yes|no)\s+(?P<uni>yes|no)\s+\d+\s+\d+\s*$",
+        re.IGNORECASE,
+    )
     for row in lines[2:]:
-        cols = row.split()
-        if len(cols) >= 7:
-            font_name = cols[0]
-            emb = cols[-5].lower()
-            uni = cols[-3].lower()
-            if emb != "yes":
-                cli_issues.append(f"pdffonts: font '{font_name}' is not embedded (emb={emb}).")
-            if uni != "yes":
-                cli_issues.append(f"pdffonts: font '{font_name}' lacks ToUnicode map (uni={uni}).")
+        match = tail_pattern.match(row.strip())
+        if not match:
+            continue
+        font_head = match.group("head").strip()
+        emb = match.group("emb").lower()
+        uni = match.group("uni").lower()
+        if emb != "yes":
+            cli_issues.append(f"pdffonts: font '{font_head}' is not embedded (emb={emb}).")
+        if uni != "yes":
+            cli_issues.append(
+                f"pdffonts: font '{font_head}' lacks ToUnicode map (uni={uni})."
+            )
     return cli_issues
 
 
@@ -153,7 +162,9 @@ def compare_against_golden_pages(
             continue
 
         pix = doc[p_idx - 1].get_pixmap(dpi=dpi, alpha=False)
-        actual = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width, 3)
+        actual = np.frombuffer(pix.samples, dtype=np.uint8).reshape(
+            pix.height, pix.width, 3
+        )
 
         golden_doc = pymupdf.open(str(golden_file))
         try:
@@ -170,7 +181,9 @@ def compare_against_golden_pages(
             )
             continue
 
-        mae = float(np.mean(np.abs(actual.astype(np.float32) - expected.astype(np.float32))))
+        mae = float(
+            np.mean(np.abs(actual.astype(np.float32) - expected.astype(np.float32)))
+        )
         max_mae = mae if max_mae is None else max(max_mae, mae)
         if mae > max_allowed_mae:
             issues.append(
@@ -182,7 +195,12 @@ def compare_against_golden_pages(
 
 def run_prepress_qa_gate(
     pdf_path: Path,
-    allowed_colorspaces: Sequence[str] = ("DeviceRGB", "ICCBased", "DeviceGray"),
+    allowed_colorspaces: Sequence[str] = (
+        "DeviceRGB",
+        "ICCBased",
+        "DeviceGray",
+        "ImageMask",
+    ),
     golden_png_dir: Optional[Path] = None,
     max_allowed_mae: float = 1.5,
     strict_external_tools: bool = False,
@@ -211,7 +229,6 @@ def run_prepress_qa_gate(
         if page_count == 0:
             issues.append("Output PDF has 0 pages.")
 
-        # 1. Font subset & ToUnicode audit
         font_entries = _audit_fonts_pymupdf(doc)
         fonts_all_embedded = all(f.embedded for f in font_entries)
         fonts_all_unicode = all(f.has_to_unicode for f in font_entries)
@@ -227,7 +244,6 @@ def run_prepress_qa_gate(
         elif cli_font_issues:
             issues.extend(cli_font_issues)
 
-        # 2. Image colorspace audit
         image_entries = _audit_images_pymupdf(doc)
         allowed_set = set(allowed_colorspaces)
         bad_cs: List[str] = []
@@ -239,14 +255,12 @@ def run_prepress_qa_gate(
                     f"Unauthorized image colorspace '{img.colorspace}' on page {img.page_num}."
                 )
 
-        # 3. External veraPDF PDF/A-2u conformance check
         verapdf_status, verapdf_err = _run_verapdf_2u(target)
         if verapdf_status == "non_compliant":
             issues.append(f"veraPDF 2u validation failed: {verapdf_err}")
         elif verapdf_status == "tool_unavailable" and strict_external_tools:
             issues.append("Mandatory external tool 'verapdf' not found on PATH.")
 
-        # 4. Optional pixel-level visual regression gate
         max_mae: Optional[float] = None
         if golden_png_dir is not None:
             max_mae, diff_issues = compare_against_golden_pages(
