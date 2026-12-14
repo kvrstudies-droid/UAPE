@@ -24,6 +24,10 @@ dependencies = [
     "matplotlib>=3.9.0,<4.0.0",
     # Numerical array support required by Matplotlib and standard STEM plotting scripts
     "numpy>=1.26.0,<3.0.0",
+    # Headless alpha-channel contour extraction, morphological closing, and CIELAB conversion
+    "opencv-python-headless>=4.10.0.84,<5.0.0",
+    # Topological polygon union, Douglas-Peucker simplification, buffering, and scanline ops
+    "shapely>=2.0.5,<3.0.0",
 ]
 
 [project.optional-dependencies]
