@@ -343,6 +343,8 @@ The sandbox used Bubblewrap 0.13.1 built from `containers/bubblewrap` v0.13.1 wi
 
 Local strict QA ran against the active local mirror CLI JAR, not the CI-pinned CLI JAR; their hashes differ. CI ran against the CLI installed from the official installer downloaded from `software.verapdf.org`; it checked the downloaded ZIP and installed CLI against the pins above. Both pins came from third-party records; **neither pin has been verified against an upstream-published veraPDF checksum or signature**. The official-host download and matching pins do not establish upstream authenticity, and the local mirror QA result is not evidence for the CI artifact.
 
+Pins accepted as unverified third-party records on 2026-12-14. Upstream signature not verified; see TODO.
+
 ```bash
 export PATH="$PWD/.venv/bin:$PATH"
 bwrap --version
