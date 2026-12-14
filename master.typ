@@ -164,7 +164,7 @@
   let eff-align = get-override(block.id, "align", if "align" in block { block.align } else { "none" })
   let eff-wrap = if "wrap_mode" in block { block.wrap_mode } else { "none" }
   let gap-after = float(get-override(block.id, "gap_after_pt", 10.0))
-  let break-before = bool(get-override(block.id, "page_break_before", false))
+  let break-before = get-override(block.id, "page_break_before", false)
 
   if break-before {
     pagebreak(weak: true)
@@ -239,7 +239,7 @@
       let custom-h = get-override(block.id, "meander_box_height_pt", none)
 
       let contour-flow = [
-        #meander.reflow(placement: box, {
+        #meander.reflow({
           import meander: *
           opt.placement.spacing(below: 0.65em)
           placed(

@@ -1,42 +1,34 @@
-from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import asdict, dataclass
-import hashlib
-import json
+import multiprocessing
 import os
-from pathlib import Path
+import pickle
 import shutil
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-try:
-    from uape_layout.convergence_engine import (
-        ConvergenceConfig,
-        ConvergenceResult,
-        run_convergent_layout,
-    )
-    from uape_layout.schema import DocumentBlock, DocumentManifest, HeadingNode
-    from uape_layout.stage3_processor import Stage3BatchResult, enrich_manifest_geometry
-    from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
-    from uape_layout.typst_renderer import TypstCompileOutput, TypstMasterRenderer
-    from uape_layout.vision_critic import ArtDirectionPatchSet, SpreadAuditPackage
-except ImportError:
-    from convergence_engine import (
-        ConvergenceConfig,
-        ConvergenceResult,
-        run_convergent_layout,
-    )
-    from schema import DocumentBlock, DocumentManifest, HeadingNode
-    from stage3_processor import Stage3BatchResult, enrich_manifest_geometry
-    from stem_runner import SandboxPolicy, render_stem_blocks
-    from typst_renderer import TypstCompileOutput, TypstMasterRenderer
-    from vision_critic import ArtDirectionPatchSet, SpreadAuditPackage
-
+from convergence_engine import (
+    ConvergenceConfig,
+    ConvergenceResult,
+    run_convergent_layout,
+)
+from typst_renderer import (
+    TypstCompileOutput,
+    TypstMasterRenderer,
+    resolve_master_template,
+)
+from uape_layout.schema import DocumentBlock, DocumentManifest, HeadingNode
+from uape_layout.stage3_processor import Stage3BatchResult, enrich_manifest_geometry
+from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
+from vision_critic import ArtDirectionPatchSet, SpreadAuditPackage
 
 DEFAULT_UNIVERSE_PACKAGES: Tuple[Tuple[str, str], ...] = (
     ("mitex", "0.2.8"),
     ("meander", "0.4.6"),
     ("wrap-it", "0.1.1"),
+    ("hy-dro-gen", "0.1.1"),
 )
 
 
@@ -267,10 +259,10 @@ def vendor_typst_packages(
 
 def build_archival_book(
     manifest: DocumentManifest,
-    template_path: Path,
-    typst_root_dir: Path,
-    cache_dir: Path,
-    output_pdf_path: Path,
+    template_path: Optional[Path] = None,
+    typst_root_dir: Optional[Path] = None,
+    cache_dir: Optional[Path] = None,
+    output_pdf_path: Optional[Path] = None,
     font_paths: Optional[List[Path]] = None,
     ignore_system_fonts: bool = False,
     package_path: Optional[Path] = None,
@@ -290,12 +282,15 @@ def build_archival_book(
          inserting clean chapter page breaks for chapters >= 1 so intra-chapter
          pagination remains invariant.
       4. Runs one final book-wide archival PDF/A-2u compilation pass.
+    Omit template_path to resolve master.typ from the checkout or installed wheel.
+    Omitted working paths default to output/typst_root, .cache/uape and
+    output/final_book.pdf relative to the caller's working directory.
     """
     t_start = time.perf_counter()
-    tpl_path = template_path.resolve()
-    root_dir = typst_root_dir.resolve()
-    c_dir = cache_dir.resolve()
-    out_pdf = output_pdf_path.resolve()
+    tpl_path = resolve_master_template(template_path)
+    root_dir = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
+    c_dir = Path(cache_dir if cache_dir is not None else ".cache/uape").resolve()
+    out_pdf = Path(output_pdf_path if output_pdf_path is not None else "output/final_book.pdf").resolve()
     root_dir.mkdir(parents=True, exist_ok=True)
     c_dir.mkdir(parents=True, exist_ok=True)
 
@@ -332,8 +327,19 @@ def build_archival_book(
             chapter_outputs[idx] = (res_tuple[1], res_tuple[2], res_tuple[3])
     else:
         worker_count = min(max_workers, len(chapters))
+        if vlm_critic_fn is not None:
+            try:
+                pickle.dumps(vlm_critic_fn)
+            except (AttributeError, TypeError, pickle.PicklingError) as exc:
+                raise ValueError(
+                    "Parallel chapter workers require a picklable vlm_critic_fn; "
+                    "use a module-level callable or max_workers=1."
+                ) from exc
+        # Spawn fresh interpreters: fork can inherit locked native Typst/BLAS state
+        # after a prior compilation in the parent process.
         with ProcessPoolExecutor(
             max_workers=worker_count,
+            mp_context=multiprocessing.get_context("spawn"),
             initializer=_init_chapter_worker,
             initargs=(
                 str(tpl_path),
@@ -352,7 +358,7 @@ def build_archival_book(
                     ch_id,
                     ch_manifest.model_dump_json(),
                     cfg_dict,
-                    None,  # Keep worker payload strictly picklable across OS processes
+                    vlm_critic_fn,
                 )
                 for idx, (ch_id, ch_manifest) in enumerate(chapters)
             ]

@@ -1,63 +1,36 @@
-from dataclasses import dataclass, field
 import hashlib
 import json
+from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+
 import pymupdf
 
-try:
-    from uape_layout.line_split_auditor import (
-        audit_paragraph_splits,
-        detect_split_defects,
-        extract_canonical_paragraph_texts,
-    )
-    from uape_layout.pagination_dp import (
-        PageGeometrySpec,
-        merge_pagination_and_split_overrides,
-        probes_to_block_metrics,
-        schedule_contour_backfill,
-        solve_global_pagination,
-    )
-    from uape_layout.schema import StemPlotNode
-    from uape_layout.stage3_processor import Stage3BatchResult
-    from uape_layout.typst_renderer import TypstCompileOutput, TypstMasterRenderer
-    from uape_layout.vision_critic import (
-        AlignFlipPatch,
-        ArtDirectionPatchSet,
-        PaletteOverridePatch,
-        SpreadAuditPackage,
-        SwapBlocksPatch,
-        WidthScalePatch,
-        audit_ink_collisions,
-        audit_spread_tier1,
-        validate_patch_set,
-    )
-except ImportError:
-    from line_split_auditor import (
-        audit_paragraph_splits,
-        detect_split_defects,
-        extract_canonical_paragraph_texts,
-    )
-    from pagination_dp import (
-        PageGeometrySpec,
-        merge_pagination_and_split_overrides,
-        probes_to_block_metrics,
-        schedule_contour_backfill,
-        solve_global_pagination,
-    )
-    from schema import StemPlotNode
-    from stage3_processor import Stage3BatchResult
-    from typst_renderer import TypstCompileOutput, TypstMasterRenderer
-    from vision_critic import (
-        AlignFlipPatch,
-        ArtDirectionPatchSet,
-        PaletteOverridePatch,
-        SpreadAuditPackage,
-        SwapBlocksPatch,
-        WidthScalePatch,
-        audit_ink_collisions,
-        audit_spread_tier1,
-        validate_patch_set,
-    )
+from line_split_auditor import (
+    audit_paragraph_splits,
+    detect_split_defects,
+    extract_canonical_paragraph_texts,
+)
+from pagination_dp import (
+    PageGeometrySpec,
+    merge_pagination_and_split_overrides,
+    probes_to_block_metrics,
+    schedule_contour_backfill,
+    solve_global_pagination,
+)
+from typst_renderer import TypstCompileOutput, TypstMasterRenderer
+from uape_layout.schema import StemPlotNode
+from uape_layout.stage3_processor import Stage3BatchResult
+from vision_critic import (
+    AlignFlipPatch,
+    ArtDirectionPatchSet,
+    PaletteOverridePatch,
+    SpreadAuditPackage,
+    SwapBlocksPatch,
+    WidthScalePatch,
+    audit_ink_collisions,
+    audit_spread_tier1,
+    validate_patch_set,
+)
 
 
 @dataclass(frozen=True)
@@ -170,6 +143,7 @@ def run_convergent_layout(
             paragraph_bounds=compile_out.paragraph_bounds,
             ir_paragraphs=ir_paragraphs,
             col_width_pt=cfg.geometry.body_width_pt,
+            body_top_pt=cfg.geometry.margin_top_pt,
         )
         split_defects = detect_split_defects(
             metrics=split_metrics,

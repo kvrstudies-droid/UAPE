@@ -1,5 +1,6 @@
 import hashlib
 from typing import List, Optional
+
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin

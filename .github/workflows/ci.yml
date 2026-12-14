@@ -1,0 +1,90 @@
+name: Six-Stage Verification Gate
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-all-stages:
+    name: Verify all six stages
+    runs-on: ubuntu-latest
+    env:
+      UAPE_REQUIRE_STRICT_TOOLS: "1"
+      UAPE_VERAPDF_PROVENANCE: "official installer; ZIP/CLI hashes from third-party records; local reference: third-party mirror, upstream checksum unverified"
+      VERAPDF_ZIP_SHA256: b512bf24945503a33fc10738ecffc1f2dccaaf8593a448e94ee9ac86a9559a59
+      VERAPDF_CLI_SHA256: 19f6edd5c92841a38d9b3b018a555b7ba173b13e4e0d29edecc232e5ba6c1d70
+    steps:
+      - name: Check out repository for all six stages
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11 for all six stages
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Java 21 for Stage 6 strict QA
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Linux tools for Stage 2 sandbox and Stage 6 QA
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap util-linux poppler-utils unzip libcairo2-dev pkg-config python3-dev fonts-dejavu-core fonts-liberation
+          bwrap --version
+          prlimit --version
+          pdffonts -v
+          java -version 2>&1 | grep -E 'version "21([.]|")|openjdk 21([.]| )'
+          if ! bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev /bin/true; then
+            if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+              sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            fi
+            bwrap --unshare-all --die-with-parent --ro-bind / / --proc /proc --dev /dev /bin/true
+          fi
+
+      - name: Install pinned veraPDF 1.30.3 for Stage 6 strict QA
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 --show-error \
+            https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip \
+            --output "$RUNNER_TEMP/verapdf-installer.zip"
+          printf '%s  %s\n' "$VERAPDF_ZIP_SHA256" "$RUNNER_TEMP/verapdf-installer.zip" | sha256sum --check --strict -
+          unzip -q "$RUNNER_TEMP/verapdf-installer.zip" -d "$RUNNER_TEMP/verapdf-installer"
+          mkdir -p "$RUNNER_TEMP/verapdf"
+          cat > "$RUNNER_TEMP/verapdf-install.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <AutomatedInstallation langpack="eng">
+            <com.izforge.izpack.panels.htmlhello.HTMLHelloPanel id="welcome"/>
+            <com.izforge.izpack.panels.target.TargetPanel id="install_dir">
+              <installpath>$RUNNER_TEMP/verapdf</installpath>
+            </com.izforge.izpack.panels.target.TargetPanel>
+            <com.izforge.izpack.panels.packs.PacksPanel id="sdk_pack_select">
+              <pack index="0" name="veraPDF GUI" selected="false"/>
+              <pack index="1" name="veraPDF CLI" selected="true"/>
+              <pack index="2" name="veraPDF Documentation" selected="false"/>
+              <pack index="3" name="veraPDF Sample Plugins" selected="false"/>
+            </com.izforge.izpack.panels.packs.PacksPanel>
+            <com.izforge.izpack.panels.install.InstallPanel id="install"/>
+            <com.izforge.izpack.panels.finish.FinishPanel id="finish"/>
+          </AutomatedInstallation>
+          EOF
+          java -Djava.awt.headless=true -jar "$RUNNER_TEMP/verapdf-installer/verapdf-greenfield-1.30.3/verapdf-izpack-installer-1.30.3.jar" \
+            "$RUNNER_TEMP/verapdf-install.xml"
+          printf '%s  %s\n' "$VERAPDF_CLI_SHA256" "$RUNNER_TEMP/verapdf/bin/cli-1.30.3.jar" | sha256sum --check --strict -
+          chmod +x "$RUNNER_TEMP/verapdf/verapdf"
+          echo "$RUNNER_TEMP/verapdf" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/verapdf/verapdf" --version 2>&1 | grep -F '1.30.3'
+
+      - name: Install Python dependencies for all six stages
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install -e ".[dev]"
+
+      - name: Run all six stages and wheel test (strict external tools required)
+        run: python -m pytest -v

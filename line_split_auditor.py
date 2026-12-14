@@ -1,12 +1,10 @@
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, Dict, List, Tuple
-import unicodedata
+
 import pymupdf
 
-try:
-    from uape_layout.schema import DocumentManifest, MathSpan, ParagraphNode, TextSpan
-except ImportError:
-    from schema import DocumentManifest, MathSpan, ParagraphNode, TextSpan
+from uape_layout.schema import DocumentManifest, MathSpan, ParagraphNode, TextSpan
 
 
 @dataclass(frozen=True)
@@ -58,6 +56,7 @@ def audit_paragraph_splits(
     paragraph_bounds: List[Dict[str, Any]],
     ir_paragraphs: Dict[str, str],
     col_width_pt: float = 436.54,
+    body_top_pt: float = 70.87,
 ) -> Dict[str, ParagraphSplitMetrics]:
     """
     Inspects in-memory `pdf_bytes` via PyMuPDF using two-point <p_bound>
@@ -101,6 +100,8 @@ def audit_paragraph_splits(
                         y_mid = 0.5 * (float(y0) + float(y1))
                         if p_num == p_start and y_mid < (y_start - 2.0):
                             continue
+                        if p_num > p_start and y_mid < (body_top_pt - 2.0):
+                            continue
                         if p_num == p_end and y_mid > (y_end + 2.0):
                             continue
                         line_txt = "".join(
@@ -117,9 +118,12 @@ def audit_paragraph_splits(
                 for _, line_w, line_txt in page_lines:
                     last_line_width = line_w
                     norm_line = _normalize_rendered_line(line_txt)
-                    probe = norm_line[:-1] if norm_line.endswith("-") else norm_line
+                    probe = norm_line
                     if probe:
                         found = canonical_text.find(probe, cursor)
+                        if found == -1 and probe.endswith("-"):
+                            probe = probe[:-1]
+                            found = canonical_text.find(probe, cursor)
                         if found != -1:
                             cursor = found + len(probe)
                         else:
