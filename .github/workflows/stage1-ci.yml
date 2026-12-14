@@ -1,0 +1,27 @@
+name: Stage 1 Verification Gate
+
+on:
+  push:
+    branches: ["feat/**"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify-stage-1:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Stage 1 dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Run Stage 1 automated test suite
+        run: pytest -v
