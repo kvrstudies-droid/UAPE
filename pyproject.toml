@@ -20,6 +20,10 @@ dependencies = [
     "polars>=1.9.0,<3.0.0",
     # Native Excel (.xlsx) workbook reader
     "openpyxl>=3.1.5,<4.0.0",
+    # Deterministic headless SVG and 300 DPI RGBA raster rendering for STEM plots
+    "matplotlib>=3.9.0,<4.0.0",
+    # Numerical array support required by Matplotlib and standard STEM plotting scripts
+    "numpy>=1.26.0,<3.0.0",
 ]
 
 [project.optional-dependencies]
