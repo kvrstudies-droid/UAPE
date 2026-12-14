@@ -34,6 +34,8 @@ dependencies = [
     "uharfbuzz>=0.45.0,<1.0.0",
     # Headless vector PDF/SVG/PNG surface rendering for Stage 4B fixed-canvas cards
     "pycairo>=1.27.0,<2.0.0",
+    # In-memory PDF glyph/word bounding-box extraction and selective page rasterization
+    "pymupdf>=1.24.10,<2.0.0",
 ]
 
 [project.optional-dependencies]
