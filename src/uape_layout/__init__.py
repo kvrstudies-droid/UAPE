@@ -14,6 +14,14 @@ from uape_layout.schema import (
     TableNode,
     TextSpan,
 )
+from uape_layout.stem_runner import (
+    SandboxEnvironmentError,
+    SandboxPolicy,
+    Stage2BatchResult,
+    StemArtifactRecord,
+    compute_stem_cache_key,
+    render_stem_blocks,
+)
 
 __all__ = [
     "DiagnosticCalloutNode",
@@ -26,8 +34,14 @@ __all__ = [
     "ListNode",
     "MathSpan",
     "ParagraphNode",
+    "SandboxEnvironmentError",
+    "SandboxPolicy",
+    "Stage2BatchResult",
+    "StemArtifactRecord",
     "StemPlotNode",
     "TableCell",
     "TableNode",
     "TextSpan",
+    "compute_stem_cache_key",
+    "render_stem_blocks",
 ]
