@@ -20,28 +20,23 @@ FENCE = "`" * 3
 
 
 def test_deterministic_byte_identical_svg_and_png(tmp_path: Path) -> None:
-    md = "\n".join(
-        [
-            "# Signal Plot",
-            "",
-            f"{FENCE}python-stem",
-            "import numpy as np",
-            "import matplotlib.pyplot as plt",
-            "",
-            "x = np.linspace(0, 2 * np.pi, 100)",
-            "y = np.sin(x) + 0.05 * np.random.randn(100)",
-            "fig, ax = plt.subplots(figsize=(4, 2.5))",
-            'ax.plot(x, y, label="Noisy Sine")',
-            'ax.set_title("Deterministic Waveform")',
-            "ax.legend()",
-            "plt.show()",
-            'plt.close("all")',
-            FENCE,
-            "",
-        ]
+    md = (
+        "# Signal Plot\n\n"
+        f"{FENCE}python-stem\n"
+        "import numpy as np\n"
+        "import matplotlib.pyplot as plt\n\n"
+        "x = np.linspace(0, 2 * np.pi, 100)\n"
+        "y = np.sin(x) + 0.05 * np.random.randn(100)\n"
+        "fig, ax = plt.subplots(figsize=(4, 2.5))\n"
+        'ax.plot(x, y, label="Noisy Sine")\n'
+        'ax.set_title("Deterministic Waveform")\n'
+        "ax.legend()\n"
+        "plt.show()\n"
+        'plt.close("all")\n'
+        f"{FENCE}\n"
     )
     manifest = DocumentManifest(doc_title="Test", blocks=parse_markdown_to_ir(md))
-    policy = SandboxPolicy(mode="restricted_subprocess")
+    policy = SandboxPolicy(mode="auto")
 
     res1 = render_stem_blocks(
         manifest=manifest,
@@ -78,7 +73,7 @@ def test_cache_hit_and_palette_override_key_separation(tmp_path: Path) -> None:
         code="import matplotlib.pyplot as plt\nplt.plot([0, 1], [1, 2])\n",
     )
     manifest = DocumentManifest(blocks=[stem])
-    policy = SandboxPolicy(mode="restricted_subprocess")
+    policy = SandboxPolicy(mode="auto")
     cache_dir = tmp_path / "shared_cache"
 
     first = render_stem_blocks(manifest, tmp_path / "r1", cache_dir, policy=policy)
@@ -95,10 +90,7 @@ def test_cache_hit_and_palette_override_key_separation(tmp_path: Path) -> None:
         palette_overrides={stem.id: "okabe_ito"},
     )
     assert overridden.artifacts[stem.id].from_cache is False
-    assert (
-        overridden.artifacts[stem.id].cache_key
-        != first.artifacts[stem.id].cache_key
-    )
+    assert overridden.artifacts[stem.id].cache_key != first.artifacts[stem.id].cache_key
 
 
 def test_non_halting_resilience_on_ast_and_runtime_errors(tmp_path: Path) -> None:
@@ -121,7 +113,7 @@ def test_non_halting_resilience_on_ast_and_runtime_errors(tmp_path: Path) -> Non
         manifest,
         tmp_path / "root",
         tmp_path / "cache",
-        policy=SandboxPolicy(mode="restricted_subprocess"),
+        policy=SandboxPolicy(mode="auto"),
     )
 
     assert len(res.diagnostics) == 2
@@ -148,8 +140,5 @@ def test_strict_bwrap_fails_closed_when_unavailable(tmp_path: Path) -> None:
             manifest,
             tmp_path / "root",
             tmp_path / "cache",
-            policy=SandboxPolicy(
-                mode="strict_bwrap",
-                fail_closed_to_diagnostic=False,
-            ),
+            policy=SandboxPolicy(mode="strict_bwrap", fail_closed_to_diagnostic=False),
         )
