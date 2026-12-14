@@ -1,3 +1,16 @@
+from uape_layout.contour_engine import (
+    ContourExtractionEngine,
+    ContourExtractionError,
+    ContourVerticalSlice,
+    ExtractedContourResult,
+    rasterize_occupancy_grid,
+)
+from uape_layout.figure_telemetry import (
+    FigureTelemetry,
+    estimate_portrait_gaze_x,
+    extract_and_cache_telemetry,
+    extract_dominant_chromatic_lab,
+)
 from uape_layout.schema import (
     DiagnosticCalloutNode,
     DocumentBlock,
@@ -14,6 +27,7 @@ from uape_layout.schema import (
     TableNode,
     TextSpan,
 )
+from uape_layout.stage3_processor import Stage3BatchResult, enrich_manifest_geometry
 from uape_layout.stem_runner import (
     SandboxEnvironmentError,
     SandboxPolicy,
@@ -24,10 +38,15 @@ from uape_layout.stem_runner import (
 )
 
 __all__ = [
+    "ContourExtractionEngine",
+    "ContourExtractionError",
+    "ContourVerticalSlice",
     "DiagnosticCalloutNode",
     "DocumentBlock",
     "DocumentIR",
     "DocumentManifest",
+    "ExtractedContourResult",
+    "FigureTelemetry",
     "HeadingNode",
     "ImageNode",
     "InlineNode",
@@ -37,11 +56,17 @@ __all__ = [
     "SandboxEnvironmentError",
     "SandboxPolicy",
     "Stage2BatchResult",
+    "Stage3BatchResult",
     "StemArtifactRecord",
     "StemPlotNode",
     "TableCell",
     "TableNode",
     "TextSpan",
     "compute_stem_cache_key",
+    "enrich_manifest_geometry",
+    "estimate_portrait_gaze_x",
+    "extract_and_cache_telemetry",
+    "extract_dominant_chromatic_lab",
+    "rasterize_occupancy_grid",
     "render_stem_blocks",
 ]
