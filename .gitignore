@@ -1,0 +1,21 @@
+# Environments & Secrets
+.env
+.env.*
+.venv/
+venv/
+
+# Python & Test Caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Stage Caches & Generated Artifacts
+.cache/
+build/
+dist/
+output/
+*.pdf
+*.svg
+*.png
