@@ -1,0 +1,304 @@
+// master.typ — Deterministic Zero-Injection Typst v0.15 Production Template
+#import "@preview/mitex:0.2.8": mi, mitex
+#import "@preview/meander:0.4.6"
+#import "@preview/wrap-it:0.1.1": wrap-content
+
+#let manifest = json(bytes(sys.inputs.ir_json))
+#let layout-state = if "layout_state" in sys.inputs and sys.inputs.layout_state != "" {
+  json(bytes(sys.inputs.layout_state))
+} else {
+  (overrides: (:), block_order: none)
+}
+
+#let overrides = if "overrides" in layout-state and layout-state.overrides != none {
+  layout-state.overrides
+} else {
+  (:)
+}
+
+#let get-override(block-id, key, default-val) = {
+  if block-id in overrides {
+    let entry = overrides.at(block-id)
+    if key in entry and entry.at(key) != none {
+      entry.at(key)
+    } else {
+      default-val
+    }
+  } else {
+    default-val
+  }
+}
+
+#let doc-title = if "doc_title" in sys.inputs and sys.inputs.doc_title != "" {
+  sys.inputs.doc_title
+} else if "doc_title" in manifest {
+  manifest.doc_title
+} else {
+  "Production Document"
+}
+
+#let default-lang = if "default_lang" in manifest { manifest.default_lang } else { "en" }
+#let default-region = if "region" in manifest { manifest.region } else { "US" }
+
+#set page(
+  paper: "a4",
+  margin: (top: 2.5cm, bottom: 2.5cm, left: 2.8cm, right: 2.8cm),
+  header: context {
+    if counter(page).get().first() > 1 [
+      #grid(
+        columns: (1fr, 1fr),
+        align(left)[#smallcaps(doc-title)],
+        align(right)[#counter(page).display()],
+      )
+      #v(3pt)
+      #line(length: 100%, stroke: 0.5pt + luma(140))
+    ]
+  },
+)
+
+#set text(
+  lang: default-lang,
+  region: default-region,
+  costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%),
+)
+
+#set par(
+  justify: true,
+  leading: 0.65em,
+  linebreaks: "optimized",
+)
+
+#let render-spans(spans) = {
+  for span in spans {
+    if span.kind == "math" {
+      if span.display {
+        mitex(span.latex)
+      } else {
+        mi(span.latex)
+      }
+    } else {
+      let body = if span.code { raw(span.text) } else { [#span.text] }
+      let styled = if span.bold and span.italic {
+        strong(emph(body))
+      } else if span.bold {
+        strong(body)
+      } else if span.italic {
+        emph(body)
+      } else {
+        body
+      }
+      if span.link != none and span.link != "" {
+        link(span.link, styled)
+      } else {
+        styled
+      }
+    }
+  }
+}
+
+#let render-simple-block(block) = {
+  let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
+  let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
+  set text(lang: lang-code)
+  set par(leading: 0.65em * lead-mult)
+
+  if block.type == "heading" {
+    heading(level: block.level, render-spans(block.spans))
+  } else if block.type == "paragraph" {
+    context {
+      let pos = here().position()
+      [#metadata((id: block.id, edge: "start", page: pos.page, x: pos.x.pt(), y: pos.y.pt())) <p_bound>]
+    }
+    render-spans(block.spans)
+    parbreak()
+    context {
+      let pos = here().position()
+      [#metadata((id: block.id, edge: "end", page: pos.page, x: pos.x.pt(), y: pos.y.pt())) <p_bound>]
+    }
+  } else if block.type == "list" {
+    if block.ordered {
+      enum(..block.items.map(item => render-spans(item)))
+    } else {
+      list(..block.items.map(item => render-spans(item)))
+    }
+  } else if block.type == "table" {
+    table(
+      columns: block.column_widths.map(w => w * 1fr),
+      table.header(
+        ..block.headers.map(h => table.cell(
+          colspan: h.colspan,
+          rowspan: h.rowspan,
+          strong(render-spans(h.spans)),
+        ))
+      ),
+      ..for row in block.rows {
+        row.map(c => table.cell(
+          colspan: c.colspan,
+          rowspan: c.rowspan,
+          render-spans(c.spans),
+        ))
+      },
+    )
+  } else if block.type == "image" {
+    let w-scale = float(get-override(block.id, "width_scale", 1.0))
+    figure(
+      image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text),
+      caption: if block.caption != none [#block.caption],
+    )
+  } else if block.type == "diagnostic" {
+    block(
+      width: 100%,
+      inset: 10pt,
+      radius: 3pt,
+      fill: rgb("#FFF4F4"),
+      stroke: (left: 3pt + rgb("#C62828")),
+      [
+        *STEM Render Diagnostic (`#block.source_id`):* #block.summary \
+        #raw(block.stderr_excerpt, block: true)
+      ],
+    )
+  }
+}
+
+#let emit-probed-block(block, rendered) = {
+  let eff-align = get-override(block.id, "align", if "align" in block { block.align } else { "none" })
+  let eff-wrap = if "wrap_mode" in block { block.wrap_mode } else { "none" }
+  let gap-after = float(get-override(block.id, "gap_after_pt", 10.0))
+  let break-before = bool(get-override(block.id, "page_break_before", false))
+
+  if break-before {
+    pagebreak(weak: true)
+  }
+
+  layout(avail => context {
+    let pos = here().position()
+    let m = measure(width: avail.width, rendered)
+    [
+      #metadata((
+        id: block.id,
+        kind: block.type,
+        page: pos.page,
+        x: pos.x.pt(),
+        y: pos.y.pt(),
+        width_pt: m.width.pt(),
+        height_pt: m.height.pt(),
+        align: eff-align,
+        wrap_mode: eff-wrap,
+      )) <probe>
+      #rendered
+    ]
+  })
+  v(gap-after * 1pt, weak: true)
+}
+
+// Reorder blocks if Stage 5 supplied a backfill sequence in layout_state.block_order
+#let raw-blocks = manifest.blocks
+#let ordered-blocks = if "block_order" in layout-state and layout-state.block_order != none {
+  let by-id = (:)
+  for b in raw-blocks {
+    by-id.insert(b.id, b)
+  }
+  layout-state.block_order.filter(bid => bid in by-id).map(bid => by-id.at(bid))
+} else {
+  raw-blocks
+}
+
+#let idx = 0
+#while idx < ordered-blocks.len() {
+  let block = ordered-blocks.at(idx)
+
+  if block.type == "stem_plot" {
+    let eff-align = get-override(block.id, "align", block.align)
+    let w-scale = float(get-override(block.id, "width_scale", 1.0))
+    let pad-w = (if block.padded_width_pt != none { block.padded_width_pt } else { block.width_pt }) * w-scale
+    let pad-h = (if block.padded_height_pt != none { block.padded_height_pt } else { block.width_pt * 0.75 }) * w-scale
+    let pad-pt = block.padding_pt * w-scale
+
+    let fig-box = box(
+      width: pad-w * 1pt,
+      height: pad-h * 1pt,
+      inset: pad-pt * 1pt,
+      image(block.svg_rel_path, width: 100%, height: 100%, alt: block.alt_text),
+    )
+
+    if block.wrap_mode == "contour" and block.occupancy_grid != none {
+      let flow-blocks = ()
+      let lookahead = idx + 1
+      while (
+        lookahead < ordered-blocks.len()
+        and flow-blocks.len() < 3
+        and ordered-blocks.at(lookahead).type in ("paragraph", "list")
+      ) {
+        flow-blocks.push(ordered-blocks.at(lookahead))
+        lookahead += 1
+      }
+
+      let grid-data = block.occupancy_grid
+      let n = grid-data.len()
+      let side = if eff-align == "left" { top + left } else { top + right }
+      let custom-h = get-override(block.id, "meander_box_height_pt", none)
+
+      let contour-flow = [
+        #meander.reflow(placement: box, {
+          import meander: *
+          opt.placement.spacing(below: 0.65em)
+          placed(
+            side,
+            boundary: contour.grid(
+              div: n,
+              (x, y) => {
+                let row = calc.min(n - 1, calc.max(0, int(y * n)))
+                let col = calc.min(n - 1, calc.max(0, int(x * n)))
+                grid-data.at(row).at(col)
+              },
+            ),
+            fig-box,
+          )
+          if custom-h != none {
+            container(width: 100%, height: float(custom-h) * 1pt)
+          } else {
+            container(width: 100%)
+          }
+          content[
+            #for fb in flow-blocks {
+              render-simple-block(fb)
+            }
+          ]
+          opt.overflow.custom(data => {
+            parbreak()
+            data.styled
+          })
+        })
+        #if block.caption != none {
+          align(center)[#emph(block.caption)]
+        }
+      ]
+      emit-probed-block(block, contour-flow)
+      idx = lookahead
+    } else if (
+      block.wrap_mode == "rectangular"
+      and idx + 1 < ordered-blocks.len()
+      and ordered-blocks.at(idx + 1).type == "paragraph"
+    ) {
+      let side = if eff-align == "left" { left } else { right }
+      let rect-flow = wrap-content(
+        figure(fig-box, caption: if block.caption != none [#block.caption]),
+        render-simple-block(ordered-blocks.at(idx + 1)),
+        align: side,
+        column-gutter: 1em,
+      )
+      emit-probed-block(block, rect-flow)
+      idx += 2
+    } else {
+      let standalone-fig = figure(
+        fig-box,
+        caption: if block.caption != none [#block.caption],
+      )
+      emit-probed-block(block, standalone-fig)
+      idx += 1
+    }
+  } else {
+    emit-probed-block(block, render-simple-block(block))
+    idx += 1
+  }
+}
