@@ -28,6 +28,12 @@ dependencies = [
     "opencv-python-headless>=4.10.0.84,<5.0.0",
     # Topological polygon union, Douglas-Peucker simplification, buffering, and scanline ops
     "shapely>=2.0.5,<3.0.0",
+    # Official Python bindings to the Typst v0.15 compiler and query engine
+    "typst>=0.15.2,<0.16.0",
+    # HarfBuzz OpenType shaping and vector glyph outline extraction for Stage 4B
+    "uharfbuzz>=0.45.0,<1.0.0",
+    # Headless vector PDF/SVG/PNG surface rendering for Stage 4B fixed-canvas cards
+    "pycairo>=1.27.0,<2.0.0",
 ]
 
 [project.optional-dependencies]
