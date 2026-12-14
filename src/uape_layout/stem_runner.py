@@ -1,3 +1,4 @@
+# src/uape_layout/stem_runner.py
 import ctypes
 from dataclasses import dataclass
 import hashlib
@@ -62,7 +63,7 @@ class SandboxPolicy:
     mode: Literal["strict_bwrap", "auto", "restricted_subprocess"] = "strict_bwrap"
     cpu_seconds: int = 5
     wall_timeout_seconds: int = 10
-    memory_limit_bytes: int = 512 * 1024 * 1024  # 512 MiB
+    memory_limit_bytes: int = 1024 * 1024 * 1024  # 1 GiB virtual address ceiling
     max_file_bytes: int = 25 * 1024 * 1024  # 25 MiB output ceiling
     fail_closed_to_diagnostic: bool = True
 
@@ -113,9 +114,10 @@ def _build_harness_script(
     palette_colors = PALETTE_PRESETS.get(palette_override or "", None)
     palette_block = ""
     if palette_colors is not None:
+        colors_json = json.dumps(palette_colors)
         palette_block = (
             "from cycler import cycler\n"
-            f"matplotlib.rcParams['axes.prop_cycle'] = cycler(color={json.dumps(palette_colors)})\n"
+            f"matplotlib.rcParams['axes.prop_cycle'] = cycler(color={colors_json})\n"
         )
 
     return f"""import os
@@ -131,14 +133,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-# Deterministic RNG and vector/font invariants
 random.seed(0)
 np.random.seed(0)
 matplotlib.rcParams["font.family"] = "DejaVu Sans"
 matplotlib.rcParams["svg.fonttype"] = "path"
 matplotlib.rcParams["svg.hashsalt"] = "uape_static_v1"
 {palette_block}
-# Prevent user code from prematurely destroying or displaying figures
 _real_close = plt.close
 plt.close = lambda *args, **kwargs: None
 plt.show = lambda *args, **kwargs: None
@@ -184,6 +184,7 @@ def _scrubbed_worker_env(mpl_config_dir: str) -> Dict[str, str]:
         "MPLCONFIGDIR": mpl_config_dir,
         "PYTHONHASHSEED": "0",
         "PYTHONDONTWRITEBYTECODE": "1",
+        "MALLOC_ARENA_MAX": "2",
         "OPENBLAS_NUM_THREADS": "1",
         "OMP_NUM_THREADS": "1",
         "MKL_NUM_THREADS": "1",
@@ -205,10 +206,6 @@ def _run_windows_job_bounded(
     wall_timeout: int,
     memory_limit_bytes: int,
 ) -> None:
-    """
-    Runs a child process on Windows inside an OS Job Object enforcing a hard
-    per-process commit memory limit and automatic child termination on close.
-    """
     kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
@@ -342,10 +339,12 @@ def _execute_worker(
                 )
             except subprocess.TimeoutExpired as exc:
                 raise RuntimeError(
-                    f"STEM execution exceeded {policy.wall_timeout_seconds}s wall / {policy.cpu_seconds}s CPU ceiling."
+                    f"STEM execution exceeded {policy.wall_timeout_seconds}s ceiling."
                 ) from exc
             except subprocess.CalledProcessError as exc:
-                raise RuntimeError(exc.stderr.strip() or "Sandboxed worker exited non-zero.") from exc
+                raise RuntimeError(
+                    exc.stderr.strip() or "Sandboxed worker exited non-zero."
+                ) from exc
         else:
             mpl_tmp = sandbox_dir / "mplconfig"
             mpl_tmp.mkdir(parents=True, exist_ok=True)
@@ -373,7 +372,8 @@ def _execute_worker(
                 mem_kb = max(65536, policy.memory_limit_bytes // 1024)
                 fsize_blocks = max(1024, policy.max_file_bytes // 512)
                 shell_cmd = (
-                    f"ulimit -t {int(policy.cpu_seconds)} -v {int(mem_kb)} -f {int(fsize_blocks)}; "
+                    f"ulimit -t {int(policy.cpu_seconds)} "
+                    f"-v {int(mem_kb)} -f {int(fsize_blocks)}; "
                     f'exec "{sys.executable}" "{script_path}"'
                 )
                 try:
@@ -391,12 +391,14 @@ def _execute_worker(
                         f"STEM execution exceeded {policy.wall_timeout_seconds}s ceiling."
                     ) from exc
                 except subprocess.CalledProcessError as exc:
-                    raise RuntimeError(exc.stderr.strip() or "Restricted worker exited non-zero.") from exc
+                    raise RuntimeError(
+                        exc.stderr.strip() or "Restricted worker exited non-zero."
+                    ) from exc
 
         produced_svg = sandbox_dir / "out.svg"
         produced_png = sandbox_dir / "out_alpha.png"
         if not produced_svg.exists() or not produced_png.exists():
-            raise RuntimeError("Worker completed without emitting both SVG and alpha PNG artifacts.")
+            raise RuntimeError("Worker completed without emitting both SVG and alpha PNG.")
 
         out_svg.parent.mkdir(parents=True, exist_ok=True)
         out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -414,12 +416,6 @@ def render_stem_blocks(
     policy: Optional[SandboxPolicy] = None,
     palette_overrides: Optional[Dict[str, str]] = None,
 ) -> Stage2BatchResult:
-    """
-    Processes all StemPlotNode blocks in `manifest`, staging verified vector SVGs
-    under `typst_root_dir / stem_subdir` and maintaining 300 DPI RGBA alpha masks
-    for Stage 3 contour extraction. Failed blocks degrade non-fatally into
-    DiagnosticCalloutNode blocks.
-    """
     active_policy = policy or SandboxPolicy()
     overrides = palette_overrides or {}
     typst_root = typst_root_dir.resolve()
