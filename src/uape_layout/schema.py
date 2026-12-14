@@ -1,0 +1,113 @@
+from typing import Annotated, List, Literal, Optional, Tuple, Union
+from pydantic import BaseModel, Field
+
+
+class TextSpan(BaseModel):
+    kind: Literal["text"] = "text"
+    text: str
+    bold: bool = False
+    italic: bool = False
+    code: bool = False
+    link: Optional[str] = None
+
+
+class MathSpan(BaseModel):
+    kind: Literal["math"] = "math"
+    latex: str  # Rendered inside Typst via @preview/mitex:0.2.8
+    display: bool = False
+
+
+InlineNode = Annotated[Union[TextSpan, MathSpan], Field(discriminator="kind")]
+
+
+class BaseBlock(BaseModel):
+    id: str
+    lang: str = "en"
+
+
+class HeadingNode(BaseBlock):
+    type: Literal["heading"] = "heading"
+    level: int = Field(ge=1, le=6)
+    spans: List[InlineNode]
+
+
+class ParagraphNode(BaseBlock):
+    type: Literal["paragraph"] = "paragraph"
+    spans: List[InlineNode]
+
+
+class ListNode(BaseBlock):
+    type: Literal["list"] = "list"
+    ordered: bool = False
+    items: List[List[InlineNode]]
+
+
+class TableCell(BaseModel):
+    spans: List[InlineNode]
+    colspan: int = Field(default=1, ge=1)
+    rowspan: int = Field(default=1, ge=1)
+    is_header: bool = False
+
+
+class TableNode(BaseBlock):
+    type: Literal["table"] = "table"
+    headers: List[TableCell]
+    rows: List[List[TableCell]]
+    column_widths: List[float]  # Normalized fractional weights (e.g., [1.0, 2.0, 1.0])
+
+
+class ImageNode(BaseBlock):
+    type: Literal["image"] = "image"
+    asset_rel_path: str  # Relative to Typst --root
+    alt_text: str
+    caption: Optional[str] = None
+    width_pt: float = Field(default=360.0, gt=0.0)
+
+
+class StemPlotNode(BaseBlock):
+    type: Literal["stem_plot"] = "stem_plot"
+    code: str
+    alt_text: str = "Generated STEM figure"
+    caption: Optional[str] = None
+    width_pt: float = Field(default=240.0, gt=0.0)
+    align: Literal["left", "right", "center"] = "right"
+    wrap_mode: Literal["contour", "rectangular", "none"] = "contour"
+    padding_pt: float = Field(default=10.0, ge=0.0)
+    # Populated deterministically by Stages 2 and 3:
+    svg_rel_path: Optional[str] = None
+    padded_width_pt: Optional[float] = None
+    padded_height_pt: Optional[float] = None
+    polygon_points: Optional[List[Tuple[float, float]]] = None
+    occupancy_grid: Optional[List[List[bool]]] = None
+
+
+class DiagnosticCalloutNode(BaseBlock):
+    type: Literal["diagnostic"] = "diagnostic"
+    source_id: str
+    severity: Literal["warning", "error"] = "error"
+    summary: str
+    stderr_excerpt: str
+
+
+DocumentBlock = Annotated[
+    Union[
+        HeadingNode,
+        ParagraphNode,
+        ListNode,
+        TableNode,
+        ImageNode,
+        StemPlotNode,
+        DiagnosticCalloutNode,
+    ],
+    Field(discriminator="type"),
+]
+
+DocumentIR = List[DocumentBlock]
+
+
+class DocumentManifest(BaseModel):
+    schema_version: Literal["1.0.0"] = "1.0.0"
+    doc_title: str = "Untitled Document"
+    default_lang: str = "en"
+    region: str = "US"
+    blocks: DocumentIR
