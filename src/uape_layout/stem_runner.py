@@ -1,16 +1,17 @@
 # src/uape_layout/stem_runner.py
 import ctypes
-from dataclasses import dataclass
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
-from typing import Dict, List, Literal, Optional, Tuple
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Literal, Optional
+
 import matplotlib
 import numpy as np
 

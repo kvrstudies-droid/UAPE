@@ -1,25 +1,25 @@
 from pathlib import Path
 from typing import Dict, List
 
-from figure_telemetry import FigureTelemetry
+from convergence_engine import ConvergenceConfig, run_convergent_layout
 from line_split_auditor import (
     audit_paragraph_splits,
     detect_split_defects,
     extract_canonical_paragraph_texts,
 )
 from pagination_dp import BlockMetric, PageGeometrySpec, solve_global_pagination
-from parsers import parse_markdown_to_ir
-from schema import DocumentManifest, ParagraphNode, TextSpan
-from stage3_processor import Stage3BatchResult, enrich_manifest_geometry
-from stem_runner import SandboxPolicy, render_stem_blocks
 from typst_renderer import TypstMasterRenderer
+from uape_layout.figure_telemetry import FigureTelemetry
+from uape_layout.parsers import parse_markdown_to_ir
+from uape_layout.schema import DocumentManifest
+from uape_layout.stage3_processor import Stage3BatchResult, enrich_manifest_geometry
+from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
 from vision_critic import (
     AlignFlipPatch,
     PaletteOverridePatch,
     audit_spread_tier1,
     ciede2000,
 )
-from convergence_engine import ConvergenceConfig, run_convergent_layout
 
 
 def test_ciede2000_reference_and_tier1_spread_critics() -> None:
@@ -117,7 +117,7 @@ def test_closed_loop_convergence_and_line_split_auditor(tmp_path: Path) -> None:
     s2 = render_stem_blocks(manifest, root_dir, cache_dir, policy=SandboxPolicy(mode="auto"))
     s3: Stage3BatchResult = enrich_manifest_geometry(s2, root_dir, cache_dir)
 
-    template_src = Path(__file__).resolve().parent / "master.typ"
+    template_src = Path(__file__).resolve().parents[1] / "master.typ"
     renderer = TypstMasterRenderer(template_path=template_src, typst_root_dir=root_dir)
 
     conv = run_convergent_layout(
@@ -126,6 +126,7 @@ def test_closed_loop_convergence_and_line_split_auditor(tmp_path: Path) -> None:
         config=ConvergenceConfig(max_outer_passes=6),
     )
     assert conv.converged is True
+    assert conv.stop_reason == "fixed_point_reached"
     assert 1 <= conv.passes_executed <= 6
     assert len(conv.badness_history) == conv.passes_executed
 
@@ -136,4 +137,7 @@ def test_closed_loop_convergence_and_line_split_auditor(tmp_path: Path) -> None:
         ir_paragraphs=ir_texts,
     )
     assert len(split_map) == 8
+    assert all(sum(metrics.lines_per_page.values()) == 12 for metrics in split_map.values())
+    for block_id, metrics in split_map.items():
+        assert all(0 < offset < len(ir_texts[block_id]) for offset in metrics.split_char_offsets)
     _ = detect_split_defects(split_map)

@@ -1,6 +1,7 @@
 import hashlib
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
+
 from docx import Document
 from docx.oxml.ns import qn
 from docx.table import Table

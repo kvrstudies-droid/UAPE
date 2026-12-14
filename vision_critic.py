@@ -1,16 +1,12 @@
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Literal, Sequence, Tuple, Union
+
 import numpy as np
 import pymupdf
 from pydantic import BaseModel, Field
 
-try:
-    from uape_layout.figure_telemetry import FigureTelemetry
-    from uape_layout.pagination_dp import PageGeometrySpec
-except ImportError:
-    from figure_telemetry import FigureTelemetry
-    from pagination_dp import PageGeometrySpec
-
+from pagination_dp import PageGeometrySpec
+from uape_layout.figure_telemetry import FigureTelemetry
 
 # --- 1. Closed-Schema Layout Patches (Safe for Tier-1 CV or Tier-2 VLM) ---
 

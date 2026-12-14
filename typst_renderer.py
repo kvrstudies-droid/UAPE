@@ -1,19 +1,34 @@
+import json
+import shutil
+import sysconfig
 from dataclasses import dataclass
 from datetime import datetime, timezone
-import json
 from pathlib import Path
-import shutil
 from typing import Any, Dict, List, Optional
+
 import typst
 
-try:
-    from uape_layout.schema import DocumentManifest
-    from uape_layout.stage3_processor import Stage3BatchResult
-except ImportError:
-    from schema import DocumentManifest
-    from stage3_processor import Stage3BatchResult
+from uape_layout.schema import DocumentManifest
+from uape_layout.stage3_processor import Stage3BatchResult
 
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
+
+
+def resolve_master_template(template_path: Optional[Path] = None) -> Path:
+    """Resolve an explicit template or the bundled wheel/checkout default."""
+    if template_path is not None:
+        return Path(template_path).resolve()
+
+    candidates = (
+        Path(__file__).resolve().parent / "master.typ",
+        Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "master.typ",
+    )
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate.resolve()
+    raise FileNotFoundError(
+        "Bundled master.typ not found; pass template_path explicitly or reinstall the wheel."
+    )
 
 
 @dataclass(frozen=True)
@@ -34,14 +49,14 @@ class TypstMasterRenderer:
 
     def __init__(
         self,
-        template_path: Path,
-        typst_root_dir: Path,
+        template_path: Optional[Path] = None,
+        typst_root_dir: Optional[Path] = None,
         font_paths: Optional[List[Path]] = None,
         ignore_system_fonts: bool = False,
         package_path: Optional[Path] = None,
     ) -> None:
-        self.template_path = template_path.resolve()
-        self.typst_root = typst_root_dir.resolve()
+        self.template_path = resolve_master_template(template_path)
+        self.typst_root = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
         self.typst_root.mkdir(parents=True, exist_ok=True)
 
         self.staged_template = self.typst_root / "master.typ"
@@ -94,18 +109,14 @@ class TypstMasterRenderer:
         paragraph_bounds: List[Dict[str, Any]] = []
         if collect_probes:
             raw_probes = self.compiler.query(
-                input=str(self.staged_template),
                 selector="<probe>",
                 field="value",
-                sys_inputs=sys_inputs,
             )
             block_probes = json.loads(raw_probes)
 
             raw_bounds = self.compiler.query(
-                input=str(self.staged_template),
                 selector="<p_bound>",
                 field="value",
-                sys_inputs=sys_inputs,
             )
             paragraph_bounds = json.loads(raw_bounds)
 

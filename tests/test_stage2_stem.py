@@ -1,6 +1,12 @@
 # tests/test_stage2_stem.py
-from pathlib import Path
+import os
 import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
 import pytest
 
 from uape_layout.parsers import parse_markdown_to_ir
@@ -125,9 +131,10 @@ def test_non_halting_resilience_on_ast_and_runtime_errors(tmp_path: Path) -> Non
     assert isinstance(res.manifest.blocks[3], ParagraphNode)
 
 
-def test_strict_bwrap_fails_closed_when_unavailable(tmp_path: Path) -> None:
-    if shutil.which("bwrap") and shutil.which("prlimit"):
-        pytest.skip("Host provides bwrap and prlimit.")
+@pytest.mark.parametrize("missing_tool", ["bwrap", "prlimit"])
+def test_strict_bwrap_fails_closed_when_unavailable(tmp_path: Path, monkeypatch, missing_tool: str) -> None:
+    real_which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name: None if name == missing_tool else real_which(name))
 
     stem = StemPlotNode(
         id="stm_strict",
@@ -142,3 +149,106 @@ def test_strict_bwrap_fails_closed_when_unavailable(tmp_path: Path) -> None:
             tmp_path / "cache",
             policy=SandboxPolicy(mode="strict_bwrap", fail_closed_to_diagnostic=False),
         )
+
+    result = render_stem_blocks(
+        manifest,
+        tmp_path / "root",
+        tmp_path / "cache",
+        policy=SandboxPolicy(mode="strict_bwrap"),
+    )
+    assert not result.artifacts
+    assert len(result.diagnostics) == 1
+    assert isinstance(result.manifest.blocks[0], DiagnosticCalloutNode)
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux /bin/sh and ulimit fallback")
+@pytest.mark.parametrize("missing_tool", ["bwrap", "prlimit"])
+def test_auto_fallback_is_restricted_and_non_equivalent(tmp_path: Path, monkeypatch, missing_tool: str) -> None:
+    real_which = shutil.which
+    real_run = subprocess.run
+    commands = []
+    monkeypatch.setattr(shutil, "which", lambda name: None if name == missing_tool else real_which(name))
+
+    def record_run(cmd, *args, **kwargs):
+        commands.append(cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", record_run)
+    manifest = DocumentManifest(
+        blocks=[
+            StemPlotNode(id="allowed", code="import matplotlib.pyplot as plt\nplt.plot([0, 1])"),
+            StemPlotNode(id="forbidden", code="import os"),
+        ]
+    )
+    result = render_stem_blocks(
+        manifest,
+        tmp_path / "root",
+        tmp_path / "cache",
+        policy=SandboxPolicy(mode="auto"),
+    )
+    assert set(result.artifacts) == {"allowed"}
+    assert len(result.diagnostics) == 1
+    assert isinstance(result.manifest.blocks[1], DiagnosticCalloutNode)
+    assert commands and commands[0][0] == "/bin/sh"
+    assert "ulimit -t" in commands[0][2]
+    assert not any(cmd[0] == "bwrap" for cmd in commands)
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux" and os.environ.get("UAPE_REQUIRE_STRICT_TOOLS") != "1",
+    reason="Bubblewrap is Linux-only",
+)
+def test_strict_bwrap_executes_real_sandbox(tmp_path: Path, monkeypatch) -> None:
+    if sys.platform != "linux":
+        pytest.fail("Strict CI requires Linux Bubblewrap; provisioning failed.")
+    bwrap = shutil.which("bwrap")
+    if not bwrap:
+        sibling = Path(sys.executable).with_name("bwrap")
+        if sibling.is_file() and os.access(sibling, os.X_OK):
+            bwrap = str(sibling)
+    if not bwrap or not shutil.which("prlimit"):
+        if os.environ.get("UAPE_REQUIRE_STRICT_TOOLS") == "1":
+            pytest.fail("Strict CI requires bwrap and prlimit; provisioning failed.")
+        pytest.skip("bwrap/prlimit not provisioned on this host")
+
+    monkeypatch.setenv("PATH", str(Path(bwrap).parent) + os.pathsep + os.environ.get("PATH", ""))
+    real_run = subprocess.run
+    commands = []
+
+    def record_run(cmd, *args, **kwargs):
+        commands.append(cmd)
+        return real_run(cmd, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", record_run)
+    with tempfile.TemporaryDirectory(prefix="uape_bwrap_host_", dir="/tmp") as host_dir:
+        sentinel = Path(host_dir) / "sentinel.npy"
+        np.save(sentinel, np.array([1, 2]))
+        code = (
+            "import numpy as np\n"
+            "import matplotlib.pyplot as plt\n"
+            "try:\n"
+            f"    np.load({str(sentinel)!r})\n"
+            "except FileNotFoundError:\n"
+            "    pass\n"
+            "else:\n"
+            "    raise RuntimeError('host sentinel unexpectedly visible')\n"
+            "plt.plot([0, 1])\n"
+        )
+        stem = StemPlotNode(id="real_bwrap", code=code)
+        result = render_stem_blocks(
+            DocumentManifest(blocks=[stem]),
+            tmp_path / "root",
+            tmp_path / "cache",
+            policy=SandboxPolicy(mode="strict_bwrap", fail_closed_to_diagnostic=False),
+        )
+    assert not result.diagnostics
+    artifact = result.artifacts[stem.id]
+    assert artifact.svg_abs_path.read_bytes().startswith(b"<?xml")
+    assert artifact.alpha_png_path.read_bytes().startswith(b"\x89PNG")
+    assert commands and commands[0][0] == "bwrap"
+    assert "--unshare-all" in commands[0]
+    assert "--die-with-parent" in commands[0]
+    assert "--ro-bind" in commands[0] and "/usr" in commands[0]
+    assert "--tmpfs" in commands[0] and "/tmp" in commands[0]
+    assert "--bind" in commands[0] and "/work" in commands[0]
+    assert "prlimit" in commands[0] and "--cpu=5" in commands[0]

@@ -1,11 +1,19 @@
-from dataclasses import dataclass, field
-from pathlib import Path
+import os
 import re
 import shutil
 import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import List, Optional, Sequence, Tuple
+
 import numpy as np
 import pymupdf
+
+VERAPDF_MIRROR_PROVENANCE = "third-party mirror, upstream checksum unverified"
+
+
+def _verapdf_provenance() -> str:
+    return os.environ.get("UAPE_VERAPDF_PROVENANCE", VERAPDF_MIRROR_PROVENANCE)
 
 
 @dataclass(frozen=True)
@@ -39,6 +47,7 @@ class QaGateReport:
     unauthorized_colorspaces: List[str] = field(default_factory=list)
     max_visual_mae: Optional[float] = None
     issues: List[str] = field(default_factory=list)
+    verapdf_provenance: str = field(default_factory=_verapdf_provenance)
 
 
 def _audit_fonts_pymupdf(doc: pymupdf.Document) -> List[FontAuditEntry]:
@@ -166,14 +175,14 @@ def compare_against_golden_pages(
             pix.height, pix.width, 3
         )
 
-        golden_doc = pymupdf.open(str(golden_file))
-        try:
-            g_pix = golden_doc[0].get_pixmap(alpha=False)
-            expected = np.frombuffer(g_pix.samples, dtype=np.uint8).reshape(
-                g_pix.height, g_pix.width, 3
-            )
-        finally:
-            golden_doc.close()
+        g_pix = pymupdf.Pixmap(str(golden_file))
+        expected = np.frombuffer(g_pix.samples, dtype=np.uint8).reshape(
+            g_pix.height, g_pix.width, g_pix.n
+        )
+        if g_pix.n <= 2:
+            expected = np.repeat(expected[:, :, :1], 3, axis=2)
+        else:
+            expected = expected[:, :, :3]
 
         if actual.shape != expected.shape:
             issues.append(

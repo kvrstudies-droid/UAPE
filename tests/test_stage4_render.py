@@ -1,23 +1,21 @@
 from pathlib import Path
+
 import matplotlib
+import pymupdf
 from shapely.geometry import Polygon
 
-try:
-    from uape_layout.contour_engine import ContourExtractionEngine
-    from uape_layout.parsers import parse_markdown_to_ir
-    from uape_layout.schema import DocumentManifest, ParagraphNode, StemPlotNode, TextSpan
-    from uape_layout.stage3_processor import enrich_manifest_geometry
-    from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
-    from uape_layout.typst_renderer import TypstMasterRenderer
-    from uape_layout.vector_card import CardSpec, HarfBuzzCairoCardRenderer
-except ImportError:
-    from contour_engine import ContourExtractionEngine
-    from markdown_parser import parse_markdown_to_ir
-    from schema import DocumentManifest, ParagraphNode, StemPlotNode, TextSpan
-    from stage3_processor import enrich_manifest_geometry
-    from stem_runner import SandboxPolicy, render_stem_blocks
-    from typst_renderer import TypstMasterRenderer
-    from vector_card import CardSpec, HarfBuzzCairoCardRenderer
+from typst_renderer import TypstMasterRenderer
+from uape_layout.parsers import parse_markdown_to_ir
+from uape_layout.schema import (
+    DocumentManifest,
+    ParagraphNode,
+    TableCell,
+    TableNode,
+    TextSpan,
+)
+from uape_layout.stage3_processor import enrich_manifest_geometry
+from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
+from vector_card import CardSpec, HarfBuzzCairoCardRenderer
 
 FENCE = "`" * 3
 
@@ -47,6 +45,17 @@ def test_stage4a_typst_zero_injection_and_probes(tmp_path: Path) -> None:
         "| Frequency | 2.4 GHz |\n"
     )
     blocks = parse_markdown_to_ir(md)
+    blocks.append(
+        TableNode(
+            id="tbl_merged",
+            headers=[TableCell(spans=[TextSpan(text="Merged Header")], colspan=2), TableCell(spans=[TextSpan(text="Score")])],
+            rows=[
+                [TableCell(spans=[TextSpan(text="Group A")], rowspan=2), TableCell(spans=[TextSpan(text="Trial 1")]), TableCell(spans=[TextSpan(text="98.5")])],
+                [TableCell(spans=[TextSpan(text="Trial 2")]), TableCell(spans=[TextSpan(text="99.1")])],
+            ],
+            column_widths=[1.0, 1.0, 1.0],
+        )
+    )
     manifest = DocumentManifest(doc_title="Stage 4A Verification", blocks=blocks)
     root_dir = tmp_path / "typst_root"
     cache_dir = tmp_path / "cache"
@@ -54,7 +63,7 @@ def test_stage4a_typst_zero_injection_and_probes(tmp_path: Path) -> None:
     s2 = render_stem_blocks(manifest, root_dir, cache_dir, policy=SandboxPolicy(mode="auto"))
     s3 = enrich_manifest_geometry(s2, root_dir, cache_dir)
 
-    template_src = Path(__file__).resolve().parent / "master.typ"
+    template_src = Path(__file__).resolve().parents[1] / "master.typ"
     renderer = TypstMasterRenderer(template_path=template_src, typst_root_dir=root_dir)
     out_pdf = tmp_path / "out_stage4a.pdf"
 
@@ -71,6 +80,12 @@ def test_stage4a_typst_zero_injection_and_probes(tmp_path: Path) -> None:
     # Paragraph block emits matching start and end <p_bound> markers
     edges = {b["edge"] for b in res.paragraph_bounds}
     assert edges == {"start", "end"}
+    for block_id in {b["id"] for b in res.paragraph_bounds}:
+        assert {b["edge"] for b in res.paragraph_bounds if b["id"] == block_id} == {"start", "end"}
+    with pymupdf.open(stream=res.pdf_bytes, filetype="pdf") as doc:
+        text = "\n".join(page.get_text() for page in doc)
+    assert "#box[unsafe] @citation $100" in text
+    assert "Merged Header" in text and "Trial 2" in text
 
 
 def test_stage4a_layout_state_overrides_apply_cleanly(tmp_path: Path) -> None:
@@ -83,7 +98,7 @@ def test_stage4a_layout_state_overrides_apply_cleanly(tmp_path: Path) -> None:
     s2 = render_stem_blocks(manifest, root_dir, cache_dir, policy=SandboxPolicy(mode="auto"))
     s3 = enrich_manifest_geometry(s2, root_dir, cache_dir)
 
-    template_src = Path(__file__).resolve().parent / "master.typ"
+    template_src = Path(__file__).resolve().parents[1] / "master.typ"
     renderer = TypstMasterRenderer(template_path=template_src, typst_root_dir=root_dir)
 
     layout_state = {

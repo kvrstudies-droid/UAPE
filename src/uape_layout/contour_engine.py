@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Tuple
+
 import cv2
-import numpy as np
 import shapely
 from shapely.affinity import scale, translate
 from shapely.geometry import MultiPolygon, Polygon, box
@@ -137,12 +137,23 @@ class ContourExtractionEngine:
         placed_height_pt = float(img_h_px) * pt_scale
         scaled_geom = scale(raw_union, xfact=pt_scale, yfact=pt_scale, origin=(0.0, 0.0))
 
-        # 4. Adaptive Douglas-Peucker simplification (<= max_vertices unique vertices)
+        # 4. Adaptive Douglas-Peucker simplification (bounded even for many disconnected glyphs).
+        if max_vertices < 3:
+            raise ValueError("max_vertices must be at least 3.")
         tolerance = 0.75
+        max_tolerance = max(placed_width_pt, placed_height_pt)
         simplified = scaled_geom.simplify(tolerance, preserve_topology=True)
-        while self._vertex_count(simplified) > max_vertices:
+        unchanged = 0
+        while self._vertex_count(simplified) > max_vertices and tolerance < max_tolerance:
             tolerance *= 1.35
-            simplified = scaled_geom.simplify(tolerance, preserve_topology=True)
+            candidate = scaled_geom.simplify(tolerance, preserve_topology=True)
+            if self._vertex_count(candidate) == self._vertex_count(simplified):
+                unchanged += 1
+                if unchanged >= 3:
+                    break
+            else:
+                unchanged = 0
+            simplified = candidate
 
         # 5. Outward round buffer + origin translation so padded bounds sit on [0, W_pad] x [0, H_pad]
         buffered = shapely.make_valid(simplified.buffer(padding_pt, join_style="round"))
@@ -170,6 +181,19 @@ class ContourExtractionEngine:
             if not poly_parts:
                 raise ContourExtractionError("Buffered geometry yielded no valid polygon.")
             primary_poly = max(poly_parts, key=lambda g: g.area)
+
+        # Rounding a buffer adds vertices; cap the single-exterior output separately
+        # without discarding disconnected components from the occupancy grid.
+        tolerance = 0.75
+        while self._vertex_count(primary_poly) > max_vertices and tolerance < max_tolerance:
+            primary_poly = primary_poly.simplify(tolerance, preserve_topology=True)
+            tolerance *= 1.35
+        if self._vertex_count(primary_poly) > max_vertices:
+            primary_poly = primary_poly.convex_hull
+        if self._vertex_count(primary_poly) > max_vertices:
+            primary_poly = primary_poly.envelope
+        if self._vertex_count(primary_poly) > max_vertices:
+            raise ContourExtractionError("Cannot represent the primary contour within max_vertices.")
 
         polygon_points = [
             (round(float(x), 4), round(float(y), 4))

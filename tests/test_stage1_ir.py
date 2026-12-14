@@ -1,6 +1,7 @@
 from pathlib import Path
-from docx import Document
+
 import openpyxl
+from docx import Document
 
 from uape_layout.parsers import (
     parse_csv_to_ir,

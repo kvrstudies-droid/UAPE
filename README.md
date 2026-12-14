@@ -1,6 +1,6 @@
 # UAPE Deterministic Programmatic Typesetting & Layout Engine (`uape-layout-engine`)
 
-> **STATUS: UNTESTED / UNVERIFIED.** All modules and test suites across Stages 1–6 have been authored in a flat main-directory layout, and **zero tests or commands have been executed yet**. Every command in this document is marked `[UNVERIFIED]`.
+> **STATUS: CHECKED IN THIS CHECKOUT.** The repository uses a hybrid `src/` package, root-level Stage 4–6 modules, and a separate `tests/` directory. Commands below use the actual paths; external-tool and platform limitations are listed in Section 13.
 
 ---
 
@@ -50,36 +50,43 @@ All 6 architectural stages are complete in source form. There is no Stage 7.
 
 ## 4. Repository Structure
 
-All files were created directly in the **main project directory** (flat layout; no `src/` or `tests/` subdirectories):
+The repository root contains configuration, the Typst template, and Stage 4–6 modules. Stages 1–3 are packaged under `src/uape_layout/`; tests live under `tests/`:
 
 ```text
 main-project-dir/
-├── .gitignore                 # Ignores .env*, .venv/, caches, build artifacts, and generated .pdf/.svg/.png
-├── pyproject.toml             # Project metadata and pinned Python dependencies (Stages 1–5)
-├── schema.py                  # Stage 1: Pydantic v2 closed-union IR models (DocumentManifest, nodes, spans)
-├── markdown_parser.py         # Stage 1: CommonMark + dollarmath + python-stem fence parser
-├── docx_parser.py             # Stage 1: Word (.docx) heading, list, merged-table, and embedded image parser
-├── tabular_parser.py          # Stage 1: Polars (.csv) and OpenPyXL (.xlsx) table parser with fractional widths
-├── ast_guard.py               # Stage 2: Static AST import/builtin/dunder security validator for STEM code
-├── stem_runner.py             # Stage 2: Sandboxed deterministic Matplotlib runner with SHA-256 cache
-├── contour_engine.py          # Stage 3: Alpha contour union, px->pt scaling, 28x28 grid, scanline & slicer
-├── figure_telemetry.py        # Stage 3: Cached CIE L*a*b* dominant color centroids & portrait gaze_x detector
-├── stage3_processor.py        # Stage 3: Enriches Stage2BatchResult with contour geometry and figure telemetry
-├── master.typ                 # Stage 4A: Zero-injection Typst v0.15 master template (mitex, meander, wrap-it)
-├── typst_renderer.py          # Stage 4A: Python wrapper around typst.Compiler for PDF/A-2u and probe queries
-├── vector_card.py             # Stage 4B: Standalone single-page uharfbuzz + pycairo contoured card renderer
-├── line_split_auditor.py      # Stage 5: PyMuPDF rawdict character-offset split & widow/orphan/runt auditor
-├── pagination_dp.py           # Stage 5: Shortest-path DP chapter paginator & cross-page contour backfill
-├── vision_critic.py           # Stage 5: Tier-1 CIEDE2000/gaze-parity/ink-collision critics & VLM patch gate
-├── convergence_engine.py      # Stage 5: Externalized K-pass Probe -> Optimize -> Verify fixed-point loop
-├── batch_orchestrator.py      # Stage 6: Chapter splitter, parallel worker pool, package vendorer & book builder
-├── qa_gate.py                 # Stage 6: PDF/A-2u (veraPDF), font embedding/ToUnicode, colorspace & MAE QA gate
-├── test_stage1_ir.py          # Stage 1 unit tests [UNVERIFIED]
-├── test_stage2_stem.py        # Stage 2 unit tests [UNVERIFIED]
-├── test_stage3_geometry.py    # Stage 3 unit tests [UNVERIFIED]
-├── test_stage4_render.py      # Stage 4 unit tests [UNVERIFIED]
-├── test_stage5_critics.py     # Stage 5 unit tests [UNVERIFIED]
-└── test_stage6_batch.py       # Stage 6 end-to-end integration tests [UNVERIFIED]
+├── .github/workflows/ci.yml        # CI verifies all six stages and the wheel install
+├── .gitignore                       # Ignores environments, caches, build metadata and generated artifacts
+├── pyproject.toml                   # Dependency ranges, package layout and pytest paths
+├── master.typ                       # Stage 4A Typst v0.15 template
+├── typst_renderer.py                # Stage 4A compiler wrapper
+├── vector_card.py                   # Stage 4B HarfBuzz + Cairo single-page renderer
+├── line_split_auditor.py            # Stage 5 PyMuPDF paragraph auditor
+├── pagination_dp.py                 # Stage 5 DP paginator and contour backfill
+├── vision_critic.py                 # Stage 5 Tier-1 and patch-gate critics
+├── convergence_engine.py            # Stage 5 closed-loop controller
+├── batch_orchestrator.py            # Stage 6 chapter workers, package vendoring and book builder
+├── qa_gate.py                       # Stage 6 prepress and archival QA
+├── src/uape_layout/
+│   ├── __init__.py
+│   ├── schema.py                    # Stage 1 IR
+│   ├── parsers/
+│   │   ├── __init__.py
+│   │   ├── markdown_parser.py       # Stage 1 Markdown
+│   │   ├── docx_parser.py           # Stage 1 Word
+│   │   └── tabular_parser.py        # Stage 1 CSV / Excel
+│   ├── ast_guard.py                 # Stage 2 AST guard
+│   ├── stem_runner.py               # Stage 2 sandbox and cache
+│   ├── contour_engine.py            # Stage 3 geometry
+│   ├── figure_telemetry.py          # Stage 3 telemetry
+│   └── stage3_processor.py          # Stage 3 enrichment
+└── tests/
+    ├── test_stage1_ir.py
+    ├── test_stage2_stem.py
+    ├── test_stage3_geometry.py
+    ├── test_stage4_render.py
+    ├── test_stage5_critics.py
+    ├── test_stage6_batch.py
+    └── test_wheel_install.py
 ```
 
 ---
@@ -88,15 +95,15 @@ main-project-dir/
 
 1. **Full Multi-Chapter Book / Production Pipeline (`batch_orchestrator.py`):**
    - `build_archival_book(...) -> BookBuildResult`: Primary end-to-end entry point. Partitions a `DocumentManifest` at headings (`partition_manifest_into_chapters`), executes Stages 2–5 per chapter in parallel workers, merges converged `layout_state` and `palette_overrides`, and compiles the final `PDF/A-2u` book.
-   - `vendor_typst_packages(...) -> Dict[str, Path]`: Copies `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, and `@preview/wrap-it:0.1.1` from the host Typst cache into a local folder for offline air-gapped builds.
+   - `vendor_typst_packages(...) -> Dict[str, Path]`: Copies `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, `@preview/wrap-it:0.1.1`, and the transitive `@preview/hy-dro-gen:0.1.1` from the host Typst cache into a local folder for offline air-gapped builds. It does not download packages itself.
 2. **Prepress & Archival Verification Gate (`qa_gate.py`):**
    - `run_prepress_qa_gate(pdf_path, ...) -> QaGateReport`: Audits font embedding (`emb`), `ToUnicode` CMAPs, raster colorspaces, external `veraPDF --flavour 2u` compliance, and optional pixel-level MAE against golden PNG references.
 3. **Single-Chapter Closed-Loop Optimizer (`convergence_engine.py`):**
    - `run_convergent_layout(renderer, stage3_result, config, ...) -> ConvergenceResult`: Runs the externalized $K$-pass optimization loop on a single `Stage3BatchResult`.
 4. **Stage-by-Stage Library Entry Points:**
-   - Ingestion: `parse_markdown_to_ir` (`markdown_parser.py`), `parse_docx_to_ir` (`docx_parser.py`), `parse_csv_to_ir` / `parse_xlsx_to_ir` (`tabular_parser.py`).
-   - STEM Rendering: `render_stem_blocks` (`stem_runner.py`).
-   - Geometry & Telemetry: `enrich_manifest_geometry` (`stage3_processor.py`).
+   - Ingestion: `parse_markdown_to_ir`, `parse_docx_to_ir`, `parse_csv_to_ir` / `parse_xlsx_to_ir` from `uape_layout.parsers`.
+   - STEM Rendering: `render_stem_blocks` (`uape_layout.stem_runner`).
+   - Geometry & Telemetry: `enrich_manifest_geometry` (`uape_layout.stage3_processor`).
    - Direct Typst Compilation: `TypstMasterRenderer.render` (`typst_renderer.py` + `master.typ`).
    - Standalone Single-Page Cards: `HarfBuzzCairoCardRenderer.render_contoured_card` (`vector_card.py`).
 
@@ -106,9 +113,9 @@ main-project-dir/
 
 ### Language & Runtime
 - **Python:** `>= 3.11` (declared in `pyproject.toml`).
-- **Typst Engine:** Embedded via `typst` Python wheel (`>=0.15.2,<0.16.0`), plus Typst Universe packages `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, and `@preview/wrap-it:0.1.1`.
+- **Typst Engine:** Embedded via `typst` Python wheel (`>=0.15.2,<0.16.0`), plus Typst Universe packages `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, `@preview/wrap-it:0.1.1`, and the transitive `@preview/hy-dro-gen:0.1.1`.
 
-### Pinned Python Packages (`pyproject.toml`)
+### Declared Python Dependency Ranges (`pyproject.toml`)
 - `pydantic>=2.9.0,<3.0.0` (IR schema validation & canonical JSON serialization)
 - `markdown-it-py>=4.0.0,<5.0.0` and `mdit-py-plugins>=0.4.2,<1.0.0` (CommonMark + `dollarmath`)
 - `python-docx>=1.2.0,<2.0.0` (`.docx` parsing)
@@ -121,6 +128,7 @@ main-project-dir/
 - Dev extra: `pytest>=8.3.0,<9.0.0`
 
 ### Optional / Platform-Specific System Binaries
+- **Linux Cairo Build Requirements:** `pycairo` may build from source; install Cairo development headers and `pkg-config`, plus matching Python development headers (for example `libcairo2-dev`, `pkg-config`, and `python3-dev` on Debian/Ubuntu).
 - **Linux Sandbox Containment (Required if `SandboxPolicy.mode == "strict_bwrap"`):** `bwrap` (Bubblewrap) and `prlimit` (`util-linux`). On Windows/macOS or hosts without `bwrap`, use `SandboxPolicy(mode="auto")` or `sandbox_mode="auto"`.
 - **Optional External Prepress CLI Tools (`qa_gate.py`):** `verapdf` (ISO 19005-2 PDF/A-2u validator) and Poppler `pdffonts` (used automatically when present on `PATH`; required only when `strict_external_tools=True`).
 - **Optional Portrait Gaze Model (`figure_telemetry.py`):** `mediapipe` + local `.task` model file via `MEDIAPIPE_FACE_LANDMARKER_MODEL` (falls back offline to OpenCV's bundled Haar face/eye cascades when unset).
@@ -129,9 +137,9 @@ main-project-dir/
 
 ## 7. Install and Run Instructions
 
-All commands below assume the **working directory is the main project directory** containing `pyproject.toml` and all `.py`/`.typ` files.
+Repository setup and test commands assume the **working directory is the repository root** containing `pyproject.toml` and `master.typ`. The installed-wheel API can run from outside the checkout; no external template path is needed.
 
-### 1. Create Virtual Environment & Install Dependencies `[UNVERIFIED]`
+### 1. Create Virtual Environment & Install Dependencies
 ```bash
 python -m venv .venv
 # Linux / macOS:
@@ -140,32 +148,35 @@ source .venv/bin/activate
 # .\.venv\Scripts\Activate.ps1
 
 pip install --upgrade pip setuptools wheel
-pip install pydantic markdown-it-py mdit-py-plugins python-docx polars openpyxl matplotlib numpy opencv-python-headless shapely typst uharfbuzz pycairo pymupdf pytest
+python -m pip install -e ".[dev]"
 ```
-*(Note: Before running `pip install -e ".[dev]"`, inspect `pyproject.toml`—see Section 13 regarding `where = ["src"]` vs. flat directory layout.)*
+The editable install exposes `uape_layout` and the root-level Stage 4–6 modules without moving files. The dependency ranges are declared in `pyproject.toml`. The wheel bundles `master.typ` at `share/uape_layout/master.typ` and resolves it automatically; an explicit `template_path` remains an optional override. `build_archival_book` and `TypstMasterRenderer` use the bundled resource when `template_path` is omitted. The test `tests/test_wheel_install.py` builds the wheel, installs it in a clean venv, imports outside the checkout in isolated Python mode, and renders a PDF without an external template path.
 
-### 2. Pre-Cache Typst Universe Packages (Requires One-Time Internet Access) `[UNVERIFIED]`
+### 2. Pre-Cache Typst Universe Packages (Requires One-Time Internet Access)
 ```bash
+python -m pytest tests/test_stage4_render.py -v
 python -c "from pathlib import Path; from batch_orchestrator import vendor_typst_packages; print(vendor_typst_packages(Path('./vendored_packages')))"
 ```
-*(If the host Typst cache does not yet contain `mitex:0.2.8`, `meander:0.4.6`, and `wrap-it:0.1.1`, running `pytest test_stage4_render.py` once while online triggers Typst to download them automatically.)*
+The first compilation populates the host Typst cache when the Universe endpoint is reachable. `vendor_typst_packages` then copies the three direct packages and `hy-dro-gen:0.1.1`; it returns only packages already present in the cache.
 
-### 3. Run the Deferred Test Suite Stage-by-Stage `[UNVERIFIED]`
+### 3. Run the Test Suite Stage-by-Stage
 ```bash
-pytest test_stage1_ir.py -v
-pytest test_stage2_stem.py -v
-pytest test_stage3_geometry.py -v
-pytest test_stage4_render.py -v
-pytest test_stage5_critics.py -v
-pytest test_stage6_batch.py -v
+python -m pytest tests/test_stage1_ir.py -v
+python -m pytest tests/test_stage2_stem.py -v
+python -m pytest tests/test_stage3_geometry.py -v
+python -m pytest tests/test_stage4_render.py -v
+python -m pytest tests/test_stage5_critics.py -v
+python -m pytest tests/test_stage6_batch.py -v
+# Or run all stages:
+python -m pytest -v
 ```
 
-### 4. Example End-to-End Python Invocation `[UNVERIFIED]`
+### 4. Example End-to-End Python Invocation
 ```bash
-python -c "
+python - <<'PY'
 from pathlib import Path
-from markdown_parser import parse_markdown_to_ir
-from schema import DocumentManifest
+from uape_layout.parsers import parse_markdown_to_ir
+from uape_layout.schema import DocumentManifest
 from batch_orchestrator import build_archival_book
 from qa_gate import run_prepress_qa_gate
 
@@ -173,7 +184,6 @@ md = '# Chapter 1\n\nInline math $E = mc^2$ and body prose.\n'
 manifest = DocumentManifest(doc_title='Sample Book', blocks=parse_markdown_to_ir(md))
 res = build_archival_book(
     manifest=manifest,
-    template_path=Path('master.typ'),
     typst_root_dir=Path('./output/typst_root'),
     cache_dir=Path('./.cache/uape'),
     output_pdf_path=Path('./output/final_book.pdf'),
@@ -183,7 +193,8 @@ res = build_archival_book(
 )
 qa = run_prepress_qa_gate(res.output_pdf_path)
 print('Pages:', qa.page_count, 'QA Passed:', qa.passed, 'Issues:', qa.issues)
-"
+print('veraPDF provenance:', qa.verapdf_provenance)
+PY
 ```
 
 ---
@@ -194,12 +205,14 @@ print('Pages:', qa.page_count, 'QA Passed:', qa.passed, 'Issues:', qa.issues)
 | Variable | Purpose | Default / Behavior |
 | :--- | :--- | :--- |
 | `MEDIAPIPE_FACE_LANDMARKER_MODEL` | Optional path to a local MediaPipe `face_landmarker.task` binary for `figure_telemetry.py`. | Unset -> falls back offline to OpenCV bundled Haar cascades. |
+| `UAPE_REQUIRE_STRICT_TOOLS` | Set to `1` in CI to fail if Bubblewrap, `prlimit`, Poppler `pdffonts`, or veraPDF is unavailable. | Unset -> local tests may skip the real sandbox or strict QA when tools are unavailable; explicit strict QA still reports missing tools. |
+| `UAPE_VERAPDF_PROVENANCE` | Overrides the provenance printed in `QaGateReport`; CI identifies its official installer and third-party hash records. | `third-party mirror, upstream checksum unverified` (the conservative local default). |
 | `MPLBACKEND` / `MPLCONFIGDIR` | Set automatically inside `stem_runner.py` worker environments (`Agg` and isolated temp dir). | Managed internally by `stem_runner.py`. |
 | `PYTHONHASHSEED` | Pinned to `"0"` inside `stem_runner.py` worker environments for deterministic SVG/PNG output. | Managed internally by `stem_runner.py`. |
-| `OPENBLAS_NUM_THREADS` / `OMP_NUM_THREADS` / `MKL_NUM_THREADS` / `NUMEXPR_NUM_THREADS` | Pinned to `"1"` inside `stem_runner.py` so BLAS/OpenMP thread pools do not exhaust the `512 MiB` `RLIMIT_AS` virtual memory ceiling. | Managed internally by `stem_runner.py`. |
+| `OPENBLAS_NUM_THREADS` / `OMP_NUM_THREADS` / `MKL_NUM_THREADS` / `NUMEXPR_NUM_THREADS` | Pinned to `"1"` inside `stem_runner.py` so BLAS/OpenMP thread pools do not exhaust the `1 GiB` `RLIMIT_AS` virtual memory ceiling. | Managed internally by `stem_runner.py`. |
 
 ### Key Configuration Dataclasses
-- `SandboxPolicy` (`stem_runner.py`): `mode` (`"strict_bwrap"` | `"auto"` | `"restricted_subprocess"`), `cpu_seconds=5`, `wall_timeout_seconds=10`, `memory_limit_bytes=536870912` (`512 MiB`), `max_file_bytes=26214400` (`25 MiB`), `fail_closed_to_diagnostic=True`.
+- `SandboxPolicy` (`stem_runner.py`): `mode` (`"strict_bwrap"` | `"auto"` | `"restricted_subprocess"`; default `"strict_bwrap"`), `cpu_seconds=5`, `wall_timeout_seconds=10`, `memory_limit_bytes=1073741824` (`1 GiB`), `max_file_bytes=26214400` (`25 MiB`), `fail_closed_to_diagnostic=True`.
 - `PageGeometrySpec` (`pagination_dp.py`): Defaults match `master.typ` A4 (`595.28 x 841.89 pt`, `margin_top_pt=70.87`, `margin_bottom_pt=70.87`, `margin_left_pt=79.37`, `margin_right_pt=79.37`, printable body `436.54 x 700.15 pt`).
 - `ConvergenceConfig` (`convergence_engine.py`): `max_outer_passes=8` (`4` in `batch_orchestrator.py`), `min_lines_per_side=2`, `min_last_line_ratio=0.22`, `vlm_render_dpi=108`.
 
@@ -279,7 +292,7 @@ print('Pages:', qa.page_count, 'QA Passed:', qa.passed, 'Issues:', qa.issues)
 
 - **Stage 1 (`test_stage1_ir.py`):** Round-trip JSON serialization of `DocumentManifest` is byte-identical; `python-stem` fences map to `StemPlotNode`; Word merged cells deduplicate into accurate `colspan`/`rowspan` counts; Excel/CSV columns produce normalized `fr` weights.
 - **Stage 2 (`test_stage2_stem.py`):** Cold renders of identical STEM code produce identical `.svg` and `_alpha.png` bytes; repeat calls hit cache (`from_cache=True`); `plt.show()` and `plt.close("all")` inside user snippets do not blank the output; disallowed imports (`import os`) and empty figures degrade to `DiagnosticCalloutNode`; `strict_bwrap` raises `SandboxEnvironmentError` when `bwrap`/`prlimit` are absent and `fail_closed_to_diagnostic=False`.
-- **Stage 3 (`test_stage3_geometry.py`):** Multi-component alpha masks (plot + disconnected legend) union cleanly; normalized polygon vertices lie strictly within `[0, padded_width_pt] x [0, padded_height_pt]`; 1D X-shadow scanline math blocks the full intrusion width of sloped edges across `line_height`; `slice_contour_vertically` partitions oversized figures cleanly; `extract_and_cache_telemetry` hits cache on repeat calls.
+- **Stage 3 (`test_stage3_geometry.py`):** Multi-component alpha masks (plot + disconnected legend) retain both components in the occupancy grid; `polygon_points` represents the largest component, not a hull around all disconnected parts. Normalized polygon vertices lie within `[0, padded_width_pt] x [0, padded_height_pt]`; 1D X-shadow scanline math blocks the full intrusion width of sloped edges across `line_height`; `slice_contour_vertically` partitions oversized figures cleanly; `extract_and_cache_telemetry` hits cache on repeat calls.
 - **Stage 4 (`test_stage4_render.py`):** `TypstMasterRenderer.render` compiles Markdown, LaTeX math (`mitex`), merged tables, and `meander` contoured plots to `%PDF-` bytes with non-empty `block_probes` and paired `start`/`end` `paragraph_bounds`; `layout_state` overrides (`block_order`, `page_break_before`) reorder and paginate blocks; `HarfBuzzCairoCardRenderer` emits valid `.svg` and `.pdf` contoured cards.
 - **Stage 5 (`test_stage5_critics.py`):** `ciede2000` returns `0.0` for identical colors and flags discordant adjacent charts; `audit_spread_tier1` flips recto right-column portraits with `gaze_x > 0.15` to `left`; `solve_global_pagination` never ends an interior page on a `heading`; `audit_paragraph_splits` extracts exact per-page line counts; `run_convergent_layout` reaches a SHA-256 fixed point (`converged=True`).
 - **Stage 6 (`test_stage6_batch.py`):** `partition_manifest_into_chapters` splits cleanly at Level-1 headings; `build_archival_book` converges all chapters and produces byte-identical `PDF/A-2u` files across runs; `run_prepress_qa_gate` passes with `fonts_all_embedded=True`, `fonts_all_unicode_mapped=True`, and zero unauthorized colorspaces.
@@ -290,38 +303,75 @@ print('Pages:', qa.page_count, 'QA Passed:', qa.passed, 'Issues:', qa.issues)
 
 The testing agent should execute these concrete checks in order:
 
-1. **Import & Module Resolution Check:** Verify that every `.py` file in the main directory imports cleanly without `ModuleNotFoundError` (see Section 13 item 1).
+1. **Import & Module Resolution Check:** Verify that every root `.py` module and `src/uape_layout/` module imports cleanly without `ModuleNotFoundError` (see Section 13 item 1).
 2. **File Integrity Check:** Confirm `qa_gate.py` contains only the complete implementation (and no partial draft header) and `master.typ` sits in the main directory alongside `typst_renderer.py`.
-3. **Unit Tests (Stages 1–5):** Run `pytest test_stage1_ir.py test_stage2_stem.py test_stage3_geometry.py test_stage4_render.py test_stage5_critics.py -v` and log any failures by stage.
-4. **End-to-End Integration Test (Stage 6):** Run `pytest test_stage6_batch.py -v` and inspect the generated PDF page count, text extractability, and QA report.
-5. **Typst Universe Package Resolution:** Verify `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, and `@preview/wrap-it:0.1.1` download and compile without Typst API/signature mismatches (especially `meander.reflow` and `contour.grid`).
+3. **Unit Tests (Stages 1–5):** Run `python -m pytest tests/test_stage1_ir.py tests/test_stage2_stem.py tests/test_stage3_geometry.py tests/test_stage4_render.py tests/test_stage5_critics.py -v` and log any failures by stage.
+4. **End-to-End Integration Test (Stage 6):** Run `python -m pytest tests/test_stage6_batch.py -v` and inspect the generated PDF page count, text extractability, and QA report.
+5. **Typst Universe Package Resolution:** Verify `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, `@preview/wrap-it:0.1.1`, and transitive `@preview/hy-dro-gen:0.1.1` download and compile without Typst API/signature mismatches (especially `meander.reflow` and `contour.grid`).
 6. **Sandbox Mode Verification:** Test `SandboxPolicy(mode="auto")` on the host OS and verify `SandboxPolicy(mode="strict_bwrap")` behavior on Linux vs. non-Linux hosts.
-7. **Parallel Worker Picklability (`max_workers=2`):** Run `build_archival_book` with `max_workers=2` (in addition to `max_workers=1` in `test_stage6_batch.py`) to verify `ProcessPoolExecutor` initialization and cross-process serialization on the host OS.
+7. **Parallel Worker Picklability (`max_workers=2`):** Run `build_archival_book` with `max_workers=2` (covered by `tests/test_stage6_batch.py`) to verify `ProcessPoolExecutor` initialization and cross-process serialization on the host OS. Workers use `spawn` to avoid inheriting native locks. Optional VLM callbacks must be picklable (for example, a module-level function or `functools.partial`); use `max_workers=1` for a closure or non-picklable callback.
 
 ---
 
 ## 13. Known Assumptions, Limitations, and Open Issues
 
-1. **CRITICAL — Flat Directory Imports vs. `uape_layout.*` Package Imports (`UNVERIFIED`):**
-   - Stage 1 (`markdown_parser.py`, `docx_parser.py`, `tabular_parser.py`), Stage 2 (`stem_runner.py`), and Stage 3 (`stage3_processor.py`) contain bare `from uape_layout.<module> import ...` statements (originally written for a `src/uape_layout/` package layout), whereas Stages 4–6 use `try: from uape_layout.<module> import ... except ImportError: from <module> import ...`.
-   - Additionally, `test_stage4_render.py` and `test_stage5_critics.py` import `from parsers import parse_markdown_to_ir`, whereas in the flat main directory the file is named `markdown_parser.py` (no `parsers.py` wrapper exists in the root).
-   - Finally, `pyproject.toml` still specifies `[tool.setuptools.packages.find] where = ["src"]`.
-   - **Action for Testing Agent:** Either update those imports to match the flat main-directory layout (or expose a local package/shim) and update `pyproject.toml` before running `pytest`.
-2. **All Runtime Behavior Is Unverified:** No code has been executed against live `typst` (`0.15.2`), `meander` (`0.4.6`), `mitex` (`0.2.8`), `wrap-it` (`0.1.1`), `uharfbuzz`, `pycairo`, or `pymupdf` binaries yet.
-3. **Network Access Required Once for Typst Universe Packages:** First-time Typst compilation requires internet access to fetch `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, and `@preview/wrap-it:0.1.1` into the local Typst cache before `vendor_typst_packages` can mirror them for offline builds.
+1. **Hybrid Layout and Imports:** Stages 1–3 import from `uape_layout.*` under `src/`; Stages 4–6 are root modules and import their root siblings by name. `pyproject.toml` explicitly packages the root modules and maps `uape_layout` to `src/uape_layout`. Install with `python -m pip install -e ".[dev]"` for checkout development or install the wheel for outside-checkout use; the wheel includes `master.typ`.
+2. **Runtime and Optional Tools:** The tests exercise live Typst, Meander, MiTeX, wrap-it, HarfBuzz, Cairo and PyMuPDF. The Python `typst` wheel reports `0.15.2`; its generated PDF metadata reports `Typst 0.15.1`. External `veraPDF` and Poppler `pdffonts` are optional; when absent, the QA gate reports `verapdf_status="tool_unavailable"` and uses PyMuPDF font checks. `strict_external_tools=True` requires both binaries.
+3. **Network Access Required Once for Typst Universe Packages:** First-time Typst compilation needs access to the Universe endpoint to populate the host cache. The three direct packages and the transitive `hy-dro-gen:0.1.1` must be present before `vendor_typst_packages` can mirror them for offline builds. The verification host could not reach `packages.typst.org` directly; package sources were pre-cached from the allowed GitHub mirror for the tests.
 4. **Heuristic Portrait Gaze Fallback:** When `MEDIAPIPE_FACE_LANDMARKER_MODEL` is unset, `figure_telemetry.py` falls back to OpenCV Haar cascades (`haarcascade_frontalface_default.xml` + `haarcascade_eye.xml`), which only detect near-frontal faces and return `None` for profile views or illustrations.
 5. **No Automated CMYK Offset Prepress Pass:** `master.typ` and Matplotlib emit `DeviceRGB` / `ICCBased` sRGB colors suitable for `PDF/A-2u` archival and digital print; commercial CMYK offset runs require an external ICC profile conversion pass.
+
+### Follow-up Certification and Platform Notes
+
+- **Sandbox modes are not equivalent.** `strict_bwrap` requires `bwrap` and `prlimit`; if unavailable, it raises `SandboxEnvironmentError` when `fail_closed_to_diagnostic=False`, or substitutes a diagnostic when that flag is true. `auto` uses Bubblewrap when both tools are present. Otherwise it intentionally executes allowed snippets in a restricted subprocess: `/bin/sh` plus `ulimit` on POSIX, or Windows Job Objects on Windows. This fallback is **not filesystem/network namespace isolation**. Forbidden AST and worker errors still degrade to diagnostics; the fallback is not a replacement for strict Bubblewrap certification.
+- **Platform coverage:** The IR, geometry, rendering, critics, and process-pool tests are designed to be portable, but were executed only on Debian 12/Linux. Bubblewrap and `prlimit` are Linux-only; `/bin/sh` plus `ulimit` is POSIX-only; Windows Job Objects and Windows/macOS Typst-cache discovery are untested. The `spawn` process-pool path was tested on Linux only.
+- **VLM and portraits:** The VLM test forwards a picklable callback to a spawned worker and verifies PNG/probe delivery and rejection of a local closure. It calls no model and does not certify service behavior, latency, credentials, patch quality, or privacy. A real integration needs an approved endpoint/model, credentials supplied outside Git, a picklable adapter returning `ArtDirectionPatchSet`, and representative spreads with expected patch/timeout behavior. MediaPipe is optional and was not installed; the bundled OpenCV Haar cascades are a heuristic fallback, not a portrait-accuracy certification.
+
+### Reproducible Strict QA (Linux)
+
+The minimal host needs Python 3.11, `bwrap` plus `prlimit`, Poppler `pdffonts`, Java 21 for this verification, and a veraPDF CLI on `PATH`. A normal Debian/Ubuntu host can install the OS tools with `sudo apt-get update && sudo apt-get install -y bubblewrap util-linux poppler-utils`. The exact upstream installer for CI is `https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip` (the upstream tag also documents the unversioned `https://software.verapdf.org/rel/verapdf-installer.zip`). The sandbox had empty apt indexes and the release host was outside its allowlist, so the tools below were provisioned locally instead; no system packages were installed.
+
+The sandbox used Bubblewrap 0.13.1 built from `containers/bubblewrap` v0.13.1 with local libcap 2.25; `prlimit` was already present. Poppler `pdffonts` 24.08.0 came from npm `pdf-poppler-binaries-linux@0.1.0-beta` and required its bundled `lib/` on `LD_LIBRARY_PATH`. **Local strict-QA provenance: `third-party mirror, upstream checksum unverified`.** veraPDF 1.30.3 was run as the Maven CLI JAR (`Main-Class: org.verapdf.apps.GreenfieldCliWrapper`) mirrored in `pdfix/action-validate-pdf-verapdf-docker` at commit `da1b68fc69a48013fe5074daafc91c4fa0365f6c`; its SHA-256 is `4195dfb6a31907bcf06f554c445936c16434c9dd1a86f6cec9e247f4dac99038`. This is the mirror revision before its later WCAG-modified fat JAR; the embedded release metadata identifies veraPDF 1.30.3. The upstream release host and checksum were unavailable in this sandbox. Java was Temurin 21.0.13.1 from PyPI `jdk4py==21.0.13.1`. The wrapper and symlinks are ignored workspace-local tools, not repository dependencies; no mirror artifact is committed or used in CI.
+
+```bash
+export PATH="$PWD/.venv/bin:$PATH"
+bwrap --version
+prlimit --version
+pdffonts -v
+verapdf --version
+verapdf --flavour 2u --format text output/final_book.pdf
+python -m pytest -v
+```
+
+The tested README PDF returned `PASS ... 2u`; strict QA also reported embedded/Unicode fonts and no issues. The Stage 6 E2E test invokes strict QA when both tools are available, and fails if either is missing when `UAPE_REQUIRE_STRICT_TOOLS=1` (set in GitHub Actions). The real Bubblewrap test similarly fails in that mode if `bwrap` or `prlimit` is unavailable. The QA report exposes `verapdf_provenance`; its default is `third-party mirror, upstream checksum unverified`. CI downloads the exact official installer, not the local mirror, and pins the ZIP SHA-256 `b512bf24945503a33fc10738ecffc1f2dccaaf8593a448e94ee9ac86a9559a59` and installed CLI JAR SHA-256 `19f6edd5c92841a38d9b3b018a555b7ba173b13e4e0d29edecc232e5ba6c1d70`; these hashes came from third-party records, not an independently verified upstream checksum. A download, hash mismatch or version mismatch fails CI; it never substitutes the local mirror or skips strict tests. This is machine validation of the tested PDFs, not an independently certified PDF/A-2u claim or a blanket compliance claim for arbitrary inputs. The optional VLM and portrait paths are not certified by this QA result.
+
+**TODO for a certified upstream veraPDF run (out of scope):** independently obtain and verify upstream-published checksum/signature material before running; do not use the local mirror or infer upstream integrity from third-party records. The exact official installer URL is `https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip`. The upstream installation guide is `https://docs.verapdf.org/install/`; the upstream key endpoint is `https://software.verapdf.org/keys/KEY`. The expected detached-signature URL to confirm at upstream is `https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip.asc`. Steps (on an authorized host):
+
+```bash
+curl -fL -o verapdf-greenfield-1.30.3-installer.zip https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip
+curl -fL -o verapdf-greenfield-1.30.3-installer.zip.asc https://software.verapdf.org/releases/1.30/verapdf-greenfield-1.30.3-installer.zip.asc
+curl -fL -o verapdf-KEY https://software.verapdf.org/keys/KEY
+sha256sum verapdf-greenfield-1.30.3-installer.zip
+# Compare to a checksum independently retrieved from upstream-published release material.
+# Confirm the key fingerprint against the upstream guide before trusting it.
+gpg --show-keys --with-fingerprint verapdf-KEY
+gpg --import verapdf-KEY
+gpg --verify verapdf-greenfield-1.30.3-installer.zip.asc verapdf-greenfield-1.30.3-installer.zip
+# Only after successful upstream verification, run strict QA and record the provenance.
+```
+
+No upstream checksum or signature was fetched or verified in this sandbox; `gpg` was unavailable locally. The above commands are a TODO, not a claim that certification was performed.
 
 ---
 
 ## 14. Handoff Notes
 
 ### What the Testing Agent Should Inspect First
-1. **Inspect `pyproject.toml` and cross-file imports first** (`markdown_parser.py`, `docx_parser.py`, `tabular_parser.py`, `stem_runner.py`, `stage3_processor.py`, `test_stage4_render.py`, `test_stage5_critics.py`) to resolve the flat main-directory import paths (`uape_layout.*` and `parsers`) before running `pytest`.
+1. **Inspect `pyproject.toml` and cross-file imports first**: `src/uape_layout/` contains Stages 1–3; root modules contain Stages 4–6; tests are under `tests/`.
 2. **Inspect `qa_gate.py`** to confirm only the single complete module definition is present.
-3. **Run tests incrementally from Stage 1 to Stage 6** (`test_stage1_ir.py` -> `test_stage6_batch.py`) rather than all at once, so any dependency or Typst template issue is isolated to its exact stage.
+3. **Run tests incrementally from Stage 1 to Stage 6** (`tests/test_stage1_ir.py` -> `tests/test_stage6_batch.py`) rather than all at once, so any dependency or Typst template issue is isolated to its exact stage.
 
 ### What Not to Assume
-- **Do NOT assume any stage has passed tests or syntax/type checks.** Treat every file as freshly written, unexecuted source code.
+- **Do NOT assume any stage has passed tests or syntax/type checks.** Re-run checks on each host and dependency combination.
 - **Do NOT assume `bwrap` or `verapdf` / `pdffonts` are installed on the test machine.** Check host OS capabilities first (`shutil.which("bwrap")`, `shutil.which("verapdf")`, `shutil.which("pdffonts")`).
 - **Do NOT assume Typst Universe packages are pre-cached offline** unless a prior online Typst run or `vendored_packages/` directory already exists on the host.

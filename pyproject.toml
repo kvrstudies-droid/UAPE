@@ -43,5 +43,24 @@ dev = [
     "pytest>=8.3.0,<9.0.0",
 ]
 
+[tool.setuptools]
+py-modules = [
+    "batch_orchestrator",
+    "convergence_engine",
+    "line_split_auditor",
+    "pagination_dp",
+    "qa_gate",
+    "typst_renderer",
+    "vector_card",
+    "vision_critic",
+]
+package-dir = {"" = ".", "uape_layout" = "src/uape_layout"}
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.data-files]
+"share/uape_layout" = ["master.typ"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]

@@ -1,16 +1,14 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Literal, Optional, Sequence, Tuple
+
 import cairo
+import uharfbuzz as hb
 from shapely.affinity import translate
 from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
-import uharfbuzz as hb
 
-try:
-    from uape_layout.contour_engine import ContourExtractionEngine
-except ImportError:
-    from contour_engine import ContourExtractionEngine
+from uape_layout.contour_engine import ContourExtractionEngine
 
 
 @dataclass(frozen=True)
@@ -137,7 +135,7 @@ class HarfBuzzCairoCardRenderer:
             funcs.set_cubic_to_func(cubic_to, None)
             funcs.set_close_path_func(close_path, None)
 
-            self.hb_font.draw_glyph_with_pen(gid, funcs)
+            self.hb_font.draw_glyph(gid, funcs)
             ctx.fill()
             pen_x += x_adv
 

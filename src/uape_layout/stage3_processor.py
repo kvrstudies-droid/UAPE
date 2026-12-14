@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
+
 from shapely.geometry import Polygon, box
 
 from uape_layout.contour_engine import ContourExtractionEngine, ContourExtractionError

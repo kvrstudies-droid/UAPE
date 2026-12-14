@@ -1,10 +1,7 @@
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-try:
-    from uape_layout.line_split_auditor import SplitDefect
-except ImportError:
-    from line_split_auditor import SplitDefect
+from line_split_auditor import SplitDefect
 
 
 @dataclass(frozen=True)
@@ -115,7 +112,9 @@ def solve_global_pagination(
                     capacity = max(1.0, max_h - nom_h)
                     ratio = min(1.0, deficit / capacity)
                     unfilled = max(0.0, page_height_pt - max_h)
-                    cost = 120.0 * (ratio ** 2) + 25.0 * (unfilled ** 2)
+                    # Normalize residual whitespace in nominal line units so a small
+                    # unavoidable gap (e.g. keep-with-next) is not a 1000+ penalty.
+                    cost = 120.0 * (ratio ** 2) + 25.0 * ((unfilled / 12.0) ** 2)
                     gap_out = nominal_gap_pt + ratio * (max_gap_pt - nominal_gap_pt)
                     lead_mult = 1.0 + 0.08 * ratio
                 else:
@@ -244,9 +243,15 @@ def merge_pagination_and_split_overrides(
         for k in range(plan.start_idx, plan.end_idx):
             blk = blocks[k]
             entry = updated.setdefault(blk.id, {})
-            entry["gap_after_pt"] = plan.calibrated_gap_pt
+            gap = round(plan.calibrated_gap_pt, 1)
+            old_gap = entry.get("gap_after_pt")
+            if old_gap is None or abs(gap - float(old_gap)) > 0.5:
+                entry["gap_after_pt"] = gap
             if blk.is_prose:
-                entry["leading_mult"] = plan.leading_multiplier
+                leading = round(plan.leading_multiplier, 2)
+                old_leading = entry.get("leading_mult")
+                if old_leading is None or abs(leading - float(old_leading)) > 0.02:
+                    entry["leading_mult"] = leading
 
     # Repair multi-line orphan/widow and short runt defects via bounded leading nudges
     for defect in split_defects:
