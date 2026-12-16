@@ -65,6 +65,10 @@ class ImageNode(BaseBlock):
     width_pt: float = Field(default=360.0, gt=0.0)
     fallback_summary: Optional[str] = None
     figure_id: Optional[str] = None
+    # Source-aware critic intent: exact labels the renderer must preserve
+    # (node/edge labels for diagrams, categories/titles for charts).
+    # Empty for externally supplied assets with no declarative source.
+    expected_labels: List[str] = Field(default_factory=list)
 
 
 class StemPlotNode(BaseBlock):

@@ -708,6 +708,30 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
     return None
 
 
+def figure_expected_labels(language: str, code: str) -> List[str]:
+    """Exact rendered labels the source-aware critic must find in the PDF.
+
+    Returns node + edge labels for Fletcher DAGs and titles + categories +
+    values for Vega-Lite bars. Empty for unsupported/invalid specs (the
+    parser will already have raised or degraded in that case).
+    """
+    try:
+        if language == "fletcher":
+            spec = parse_fletcher(code)
+            labels = list(spec.nodes.values())
+            labels.extend(label for _, _, label in spec.edges if label)
+            return labels
+        if language == "vega-lite":
+            chart = parse_vega_lite(code)
+            labels = [item for item in (chart.title, chart.x_title, chart.y_title) if item]
+            labels.extend(label for label, _ in chart.rows)
+            labels.extend(str(value) for _, value in chart.rows)
+            return labels
+    except FigureSpecError:
+        return []
+    return []
+
+
 def fallback_markdown_figure(
     language: str, code: str, figure_id: str, lang: str, caption: Optional[str]
 ) -> Optional[List[DocumentBlock]]:

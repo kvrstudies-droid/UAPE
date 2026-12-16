@@ -8,7 +8,7 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
-from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_semantic_summary, render_markdown_figure
+from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_expected_labels, figure_semantic_summary, render_markdown_figure
 from uape_layout.rendering_harness import FigurePolicy, FigureSpecError, figure_policy as validate_figure_policy, log_figure_failure, should_degrade
 from uape_layout.schema import (
     DiagnosticCalloutNode,
@@ -325,6 +325,7 @@ def _parse_markdown_body_to_ir(
                             width_pt=width_pt,
                             fallback_summary=figure_semantic_summary(lang_info, code_body),
                             figure_id=external_id,
+                            expected_labels=figure_expected_labels(lang_info, code_body),
                         )
                     )
                 block_counter += 1

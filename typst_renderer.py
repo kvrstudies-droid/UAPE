@@ -11,6 +11,7 @@ import typst
 from uape_layout.rendering_harness import FigureOutputError, FigurePolicy, audit_pdf_figures, figure_fallback_blocks, figure_policy as validate_figure_policy, log_figure_failure
 from uape_layout.schema import DiagnosticCalloutNode, DocumentManifest, ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult
+from uape_layout.typst_preflight import audit_text_font_coverage, audit_typst_warnings, manifest_texts
 
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
 
@@ -57,8 +58,17 @@ class TypstMasterRenderer:
         ignore_system_fonts: bool = False,
         package_path: Optional[Path] = None,
         figure_policy: FigurePolicy = "strict",
+        fail_on_warnings: bool = True,
+        check_font_coverage: bool = True,
     ) -> None:
         self.figure_policy = validate_figure_policy(figure_policy)
+        # Typst exits 0 on warnings; fail closed so unknown-font and other
+        # warnings cannot ship silently (there is no --strict/deny-warnings
+        # flag in the pinned compiler; warnings are enforced here).
+        self.fail_on_warnings = fail_on_warnings
+        self.check_font_coverage = check_font_coverage
+        self.font_paths = [Path(p).resolve() for p in (font_paths or [])]
+        self.ignore_system_fonts = ignore_system_fonts
         self.template_path = resolve_master_template(template_path)
         self.typst_root = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
         self.typst_root.mkdir(parents=True, exist_ok=True)
@@ -103,7 +113,26 @@ class TypstMasterRenderer:
         if archival_pdfa:
             compile_kwargs["pdf_standards"] = ["a-2u"]
 
-        pdf_bytes: bytes = self.compiler.compile(**compile_kwargs)
+        if self.check_font_coverage:
+            coverage_issues = audit_text_font_coverage(
+                manifest_texts(manifest.blocks),
+                self.font_paths,
+                self.ignore_system_fonts,
+            )
+            coverage_errors = [issue for issue in coverage_issues if issue.severity == "error"]
+            if coverage_errors:
+                raise FigureOutputError(
+                    "Font coverage preflight failed: "
+                    + "; ".join(f"{issue.code}: {issue.detail}" for issue in coverage_errors)
+                )
+
+        pdf_bytes, warnings = self.compiler.compile_with_warnings(**compile_kwargs)
+        warning_issues = audit_typst_warnings(warnings)
+        if self.fail_on_warnings and warning_issues:
+            raise FigureOutputError(
+                "Typst preflight failed: "
+                + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
+            )
 
         has_figures = any(isinstance(block, (ImageNode, StemPlotNode)) for block in manifest.blocks)
         block_probes: List[Dict[str, Any]] = []

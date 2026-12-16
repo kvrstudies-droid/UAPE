@@ -11,6 +11,7 @@ import pymupdf
 
 from uape_layout.rendering_harness import audit_pdf_figures
 from uape_layout.schema import DocumentManifest
+from uape_layout.visual_regression import compare_pdfs
 
 VERAPDF_MIRROR_PROVENANCE = "third-party mirror, upstream checksum unverified"
 
@@ -52,6 +53,8 @@ class QaGateReport:
     issues: List[str] = field(default_factory=list)
     verapdf_provenance: str = field(default_factory=_verapdf_provenance)
     figure_issues: List[str] = field(default_factory=list)
+    visual_issues: List[str] = field(default_factory=list)
+    visual_baseline_status: str = "skipped"  # "skipped" | "pass" | "fail"
 
 
 def _audit_fonts_pymupdf(doc: pymupdf.Document) -> List[FontAuditEntry]:
@@ -219,14 +222,20 @@ def run_prepress_qa_gate(
     strict_external_tools: bool = False,
     figure_manifest: Optional[DocumentManifest] = None,
     figure_probes: Optional[Sequence[dict]] = None,
+    visual_baseline_pdf: Optional[Path] = None,
+    visual_critic: bool = True,
 ) -> QaGateReport:
     """
-    Executes archival PDF/A-2u, font embedding/ToUnicode, raster colorspace, and
-    optional golden-image visual regression verification on `pdf_path`.
+    Executes archival PDF/A-2u, font embedding/ToUnicode, raster colorspace,
+    optional golden-image visual regression, the deterministic visual critic
+    (text geometry / labels / contrast / masks), and optional full PDF-to-PDF
+    perceptual baseline regression on `pdf_path`.
     """
     target = pdf_path.resolve()
     issues: List[str] = []
     figure_issues: List[str] = []
+    visual_issues: List[str] = []
+    visual_baseline_status = "skipped"
 
     if not target.is_file():
         return QaGateReport(
@@ -292,6 +301,80 @@ def run_prepress_qa_gate(
                 max_allowed_mae=max_allowed_mae,
             )
             issues.extend(diff_issues)
+
+        # Deterministic visual critic: the incident-class checks that a
+        # green compile and the font/colorspace gates cannot see (clipped
+        # text, page-edge overflow, collisions, missing caption text,
+        # contrast, silent substitution, blank figures, opaque SVG masks,
+        # and source-vs-render figure fidelity). Only caption text is
+        # asserted as PDF text: Typst pathifies SVG-internal labels on
+        # embed, so those are covered by the fidelity check, renderer
+        # label-lane geometry, and VLM/baseline gates instead.
+        if visual_critic and figure_probes:
+            from urllib.parse import unquote
+
+            from uape_layout.schema import ImageNode, StemPlotNode
+            from vision_critic import (
+                audit_figure_fidelity,
+                audit_pdf_text_geometry,
+                audit_svg_masks,
+            )
+
+            expected_labels: dict = {}
+            svg_sources: dict = {}
+            if figure_manifest is not None:
+                for block in figure_manifest.blocks:
+                    if isinstance(block, (ImageNode, StemPlotNode)) and block.caption:
+                        expected_labels[block.id] = [block.caption]
+                    if isinstance(block, ImageNode) and block.asset_rel_path.startswith(
+                        "data:image/svg+xml,"
+                    ):
+                        raw = block.asset_rel_path.split(",", 1)[1]
+                        svg_sources[block.id] = (
+                            raw if raw.lstrip().startswith("<") else unquote(raw)
+                        )
+            for defect in audit_pdf_text_geometry(
+                pdf_bytes=target.read_bytes(),
+                figure_probes=figure_probes,
+                expected_labels=expected_labels,
+            ):
+                prefix = f"{defect.figure_id}: " if defect.figure_id else ""
+                visual_issues.append(f"[{defect.severity}] {defect.kind}: {prefix}{defect.message}")
+            for figure_id, svg_text in svg_sources.items():
+                for defect in audit_svg_masks(svg_text, figure_id=figure_id):
+                    visual_issues.append(
+                        f"[{defect.severity}] {defect.kind}: {figure_id}: {defect.message}"
+                    )
+            for defect in audit_figure_fidelity(
+                pdf_bytes=target.read_bytes(),
+                figure_probes=figure_probes,
+                source_by_figure=svg_sources,
+            ):
+                prefix = f"{defect.figure_id}: " if defect.figure_id else ""
+                visual_issues.append(
+                    f"[{defect.severity}] {defect.kind}: {prefix}{defect.message}"
+                )
+        issues.extend(
+            message for message in visual_issues if message.startswith("[error]")
+        )
+
+        # Full-resolution perceptual baseline regression (pixel/SSIM/pHash).
+        if visual_baseline_pdf is not None:
+            baseline_path = Path(visual_baseline_pdf).resolve()
+            if not baseline_path.is_file():
+                visual_baseline_status = "fail"
+                issues.append(f"Visual baseline PDF missing: {baseline_path}")
+            else:
+                report = compare_pdfs(target.read_bytes(), baseline_path.read_bytes())
+                visual_baseline_status = "pass" if report.passed else "fail"
+                if not report.passed:
+                    for page_result in report.results:
+                        if page_result.verdict != "pass":
+                            issues.append(
+                                f"Visual baseline regression on page {page_result.page}: "
+                                f"ssim={page_result.ssim:.4f} local_p01={page_result.local_p01:.4f} "
+                                f"bad_fraction={page_result.local_bad_fraction:.4f}"
+                            )
     finally:
         doc.close()
 
@@ -308,4 +391,6 @@ def run_prepress_qa_gate(
         max_visual_mae=max_mae,
         issues=issues,
         figure_issues=figure_issues,
+        visual_issues=visual_issues,
+        visual_baseline_status=visual_baseline_status,
     )

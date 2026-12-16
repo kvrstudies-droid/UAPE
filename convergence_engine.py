@@ -20,7 +20,7 @@ from pagination_dp import (
     solve_global_pagination,
 )
 from typst_renderer import TypstCompileOutput, TypstMasterRenderer
-from uape_layout.schema import StemPlotNode
+from uape_layout.schema import ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult
 from vision_critic import (
     AlignFlipPatch,
@@ -28,9 +28,15 @@ from vision_critic import (
     PaletteOverridePatch,
     SpreadAuditPackage,
     SwapBlocksPatch,
+    VisualDefect,
     WidthScalePatch,
+    audit_figure_fidelity,
     audit_ink_collisions,
+    audit_pdf_text_geometry,
     audit_spread_tier1,
+    audit_svg_masks,
+    build_spread_audit_package,
+    package_fingerprint,
     validate_patch_set,
 )
 
@@ -40,7 +46,9 @@ class ConvergenceConfig:
     max_outer_passes: int = 8
     min_lines_per_side: int = 2
     min_last_line_ratio: float = 0.22
-    vlm_render_dpi: int = 108
+    # Full-resolution evidence for the VLM. The old 108 DPI downscale made
+    # 8pt labels ~12px and hid the incident class; 300 DPI is the floor.
+    vlm_render_dpi: int = 300
     geometry: PageGeometrySpec = PageGeometrySpec()
 
 
@@ -53,6 +61,8 @@ class ConvergenceResult:
     converged: bool
     stop_reason: str
     badness_history: List[float] = field(default_factory=list)
+    visual_defects: List[VisualDefect] = field(default_factory=list)
+    audit_trail: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def _state_fingerprint(
@@ -92,6 +102,56 @@ def _apply_patch_set(
     return next_ov, next_pal, next_order
 
 
+def _figure_intent(
+    stage3_result: Stage3BatchResult,
+) -> Tuple[Dict[str, str], Dict[str, List[str]], Dict[str, str], Dict[str, List[str]]]:
+    """Editable source, expected labels, intent, and PDF-text labels per figure.
+
+    ``expected_labels`` (all source labels incl. internal vector labels) feeds
+    the VLM package, which sees pixels. ``pdf_text_labels`` (captions only)
+    feeds the deterministic PDF audit: Typst pathifies SVG-internal labels on
+    embed, so they are not extractable as PDF text and must not be asserted
+    there — they are covered by the renderer's label-lane geometry, the
+    source mask audit, the figure-fidelity check, and VLM/baseline gates.
+    """
+    from urllib.parse import unquote
+
+    source_by_figure: Dict[str, str] = {}
+    expected_labels: Dict[str, List[str]] = {}
+    figure_intents: Dict[str, str] = {}
+    pdf_text_labels: Dict[str, List[str]] = {}
+    for block in stage3_result.manifest.blocks:
+        if isinstance(block, ImageNode):
+            asset = block.asset_rel_path
+            if asset.startswith("data:image/svg+xml,"):
+                raw = asset.split(",", 1)[1]
+                source_by_figure[block.id] = raw if raw.lstrip().startswith("<") else unquote(raw)
+            else:
+                source_by_figure[block.id] = asset
+            labels = list(block.expected_labels)
+            if block.caption:
+                labels.append(block.caption)
+            expected_labels[block.id] = labels
+            if block.caption:
+                pdf_text_labels[block.id] = [block.caption]
+            intent_parts = [block.alt_text]
+            if block.caption:
+                intent_parts.append(f"Caption: {block.caption}")
+            if block.fallback_summary:
+                intent_parts.append(block.fallback_summary)
+            figure_intents[block.id] = ". ".join(part for part in intent_parts if part)
+        elif isinstance(block, StemPlotNode):
+            source_by_figure[block.id] = block.code
+            labels = []
+            if block.caption:
+                labels.append(block.caption)
+            expected_labels[block.id] = labels
+            if block.caption:
+                pdf_text_labels[block.id] = [block.caption]
+            figure_intents[block.id] = block.alt_text
+    return source_by_figure, expected_labels, figure_intents, pdf_text_labels
+
+
 def run_convergent_layout(
     renderer: TypstMasterRenderer,
     stage3_result: Stage3BatchResult,
@@ -126,6 +186,8 @@ def run_convergent_layout(
     best_state: Dict[str, Any] = layout_state
     best_palettes: Dict[str, str] = palette_overrides
     best_badness = float("inf")
+    best_defects: List[VisualDefect] = []
+    audit_trail: List[Dict[str, Any]] = []
 
     converged = False
     stop_reason = "max_outer_passes_reached"
@@ -170,14 +232,52 @@ def run_convergent_layout(
             figure_probes=compile_out.block_probes,
         )
 
+        # 3b. Source-aware deterministic visual critic (the incident class):
+        # clipped/overflowing text, container/page-edge violations, colliding
+        # runs, tofu, silent substitution, low contrast, broken/blank
+        # figures, missing caption text, downscale illegibility, opaque
+        # masks, and source-vs-render figure fidelity.
+        source_by_figure, expected_labels, figure_intents, pdf_text_labels = _figure_intent(active_s3)
+        visual_defects = audit_pdf_text_geometry(
+            pdf_bytes=compile_out.pdf_bytes,
+            figure_probes=compile_out.block_probes,
+            expected_labels=pdf_text_labels,
+            dpi=cfg.vlm_render_dpi,
+        )
+        for figure_id, svg_text in source_by_figure.items():
+            if svg_text.lstrip().startswith("<svg"):
+                visual_defects.extend(audit_svg_masks(svg_text, figure_id=figure_id))
+        visual_defects.extend(
+            audit_figure_fidelity(
+                pdf_bytes=compile_out.pdf_bytes,
+                figure_probes=compile_out.block_probes,
+                source_by_figure=source_by_figure,
+                dpi=cfg.vlm_render_dpi,
+            )
+        )
+        error_defects = [d for d in visual_defects if d.severity == "error"]
+        warning_defects = [d for d in visual_defects if d.severity == "warning"]
+
         total_badness = round(
             dp_badness
             + 500.0 * len(split_defects)
             + 500.0 * len(reader_breaks)
-            + 2000.0 * sum(d.colliding_words for d in ink_defects),
+            + 2000.0 * sum(d.colliding_words for d in ink_defects)
+            + 5000.0 * len(error_defects)
+            + 500.0 * len(warning_defects),
             3,
         )
         badness_history.append(total_badness)
+        audit_trail.append(
+            {
+                "pass": pass_idx + 1,
+                "badness": total_badness,
+                "ink_collisions": sum(d.colliding_words for d in ink_defects),
+                "visual_errors": len(error_defects),
+                "visual_warnings": len(warning_defects),
+                "defects": [d.model_dump(mode="json") for d in visual_defects],
+            }
+        )
 
         if total_badness < best_badness:
             best_badness = total_badness
@@ -187,6 +287,7 @@ def run_convergent_layout(
                 "block_order": list(layout_state["block_order"]),
             }
             best_palettes = dict(palette_overrides)
+            best_defects = list(visual_defects)
 
         # Group probes by page to evaluate facing spreads
         probes_by_page: Dict[int, List[Dict[str, Any]]] = {}
@@ -205,50 +306,55 @@ def run_convergent_layout(
         next_palettes = dict(palette_overrides)
         next_order = list(layout_state["block_order"])
 
-        # Apply Tier-1 spread critics & optional Tier-2 VLM critic on complex spreads
-        pdf_doc = pymupdf.open(stream=compile_out.pdf_bytes, filetype="pdf") if vlm_critic_fn else None
-        try:
-            for s_idx, page_nums in enumerate(spreads):
-                spread_figs = [
-                    pr
-                    for p in page_nums
-                    for pr in probes_by_page.get(p, [])
-                    if pr.get("kind") in ("stem_plot", "image")
-                ]
-                t1_patches = audit_spread_tier1(
-                    page_numbers=page_nums,
-                    geom=cfg.geometry,
-                    figure_probes=spread_figs,
-                    figure_telemetry=active_s3.figure_telemetry,
-                )
-                valid_t1 = validate_patch_set(t1_patches, valid_ids, stem_ids)
-                next_overrides, next_palettes, next_order = _apply_patch_set(
-                    valid_t1, next_overrides, next_palettes, next_order
-                )
+        # Apply Tier-1 spread critics & optional Tier-2 VLM critic.
+        # The VLM runs on every spread that contains a figure (not only
+        # "complex" ones): a single-figure spread was exactly the incident
+        # blind spot. The package carries editable source + expected labels
+        # + full-resolution crops/tiles, never a lone 108 DPI downscale.
+        for s_idx, page_nums in enumerate(spreads):
+            spread_figs = [
+                pr
+                for p in page_nums
+                for pr in probes_by_page.get(p, [])
+                if pr.get("kind") in ("stem_plot", "image")
+            ]
+            t1_patches = audit_spread_tier1(
+                page_numbers=page_nums,
+                geom=cfg.geometry,
+                figure_probes=spread_figs,
+                figure_telemetry=active_s3.figure_telemetry,
+            )
+            valid_t1 = validate_patch_set(t1_patches, valid_ids, stem_ids)
+            next_overrides, next_palettes, next_order = _apply_patch_set(
+                valid_t1, next_overrides, next_palettes, next_order
+            )
 
-                is_complex = len(spread_figs) >= 2 or any(
-                    f.get("wrap_mode") == "contour" for f in spread_figs
+            if spread_figs and vlm_critic_fn is not None:
+                pkg = build_spread_audit_package(
+                    pdf_bytes=compile_out.pdf_bytes,
+                    page_numbers=page_nums,
+                    figure_probes=spread_figs,
+                    spread_index=s_idx,
+                    dpi=cfg.vlm_render_dpi,
+                    source_by_figure=source_by_figure,
+                    expected_labels=expected_labels,
+                    figure_intents=figure_intents,
                 )
-                if is_complex and vlm_critic_fn is not None and pdf_doc is not None:
-                    pngs = [
-                        pdf_doc[p - 1].get_pixmap(dpi=cfg.vlm_render_dpi, alpha=False).tobytes("png")
-                        for p in page_nums
-                        if 1 <= p <= len(pdf_doc)
-                    ]
-                    pkg = SpreadAuditPackage(
-                        spread_index=s_idx,
-                        page_numbers=page_nums,
-                        png_bytes_list=pngs,
-                        figure_probes=spread_figs,
-                    )
-                    raw_vlm_patches = vlm_critic_fn(pkg)
-                    valid_vlm = validate_patch_set(raw_vlm_patches, valid_ids, stem_ids)
-                    next_overrides, next_palettes, next_order = _apply_patch_set(
-                        valid_vlm, next_overrides, next_palettes, next_order
-                    )
-        finally:
-            if pdf_doc is not None:
-                pdf_doc.close()
+                audit_trail.append(
+                    {
+                        "pass": pass_idx + 1,
+                        "spread": s_idx,
+                        "vlm_package_fingerprint": package_fingerprint(pkg),
+                        "crops": len(pkg.figure_crops),
+                        "tiles": len(pkg.figure_tiles),
+                        "dpi": pkg.render_dpi,
+                    }
+                )
+                raw_vlm_patches = vlm_critic_fn(pkg)
+                valid_vlm = validate_patch_set(raw_vlm_patches, valid_ids, stem_ids)
+                next_overrides, next_palettes, next_order = _apply_patch_set(
+                    valid_vlm, next_overrides, next_palettes, next_order
+                )
 
         # 4. Cross-page contour backfill scheduling
         backfilled_order = schedule_contour_backfill(
@@ -292,15 +398,24 @@ def run_convergent_layout(
         prev_fp = _state_fingerprint(layout_state, palette_overrides)
 
         if fp == prev_fp:
-            converged = True
-            stop_reason = "fixed_point_reached"
+            # A fixed point with error defects is not convergence: the
+            # renderer (not the layout patches) owns the repair, so report
+            # the defects instead of claiming success.
+            if error_defects:
+                converged = False
+                stop_reason = "visual_defects_remain"
+            else:
+                converged = True
+                stop_reason = "fixed_point_reached"
             layout_state = next_state
             palette_overrides = next_palettes
             break
 
         if fp in seen_hashes:
-            converged = True
-            stop_reason = "cycle_detected_best_state_selected"
+            converged = not error_defects
+            stop_reason = (
+                "visual_defects_remain" if error_defects else "cycle_detected_best_state_selected"
+            )
             break
 
         seen_hashes.add(fp)
@@ -308,6 +423,10 @@ def run_convergent_layout(
         palette_overrides = next_palettes
 
     assert best_output is not None
+    if best_defects and any(d.severity == "error" for d in best_defects):
+        converged = False
+        if stop_reason in ("fixed_point_reached", "cycle_detected_best_state_selected"):
+            stop_reason = "visual_defects_remain"
     return ConvergenceResult(
         final_output=best_output,
         layout_state=best_state,
@@ -316,4 +435,6 @@ def run_convergent_layout(
         converged=converged,
         stop_reason=stop_reason,
         badness_history=badness_history,
+        visual_defects=best_defects,
+        audit_trail=audit_trail,
     )

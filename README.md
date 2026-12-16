@@ -25,7 +25,7 @@ Figure-specific implementation details, the FIG-CANOV-01 incident explanation, p
 - **Dual Composition Backends:**
   - **Stage 4A (Primary):** Zero-injection Typst v0.15 master template (`master.typ`) using `@preview/mitex:0.2.8`, `@preview/meander:0.4.6`, and `@preview/wrap-it:0.1.1`.
   - **Stage 4B (Standalone Card Engine):** Single-page fixed-canvas `uharfbuzz` + `pycairo` vector renderer (`vector_card.py`).
-- **Closed-Loop Optimization & Prepress QA:** Externalized $K$-pass convergence loop (`typst.Compiler` + `query()`), `PyMuPDF` sub-paragraph line-split auditor, shortest-path Dynamic Programming (DP) chapter paginator, Tier-1 deterministic CV critics (`CIEDE2000`, recto/verso gaze parity, ink collision) + optional schema-constrained Tier-2 VLM patch gate, chapter-parallel book assembly, offline package vendoring, and `PDF/A-2u` QA gating.
+- **Closed-Loop Optimization & Prepress QA:** Externalized $K$-pass convergence loop (`typst.Compiler` + `query()`), `PyMuPDF` sub-paragraph line-split auditor, shortest-path Dynamic Programming (DP) chapter paginator, Tier-1 deterministic CV critics (`CIEDE2000`, recto/verso gaze parity, ink collision) + a source-aware visual critic (page-edge/container/collision/tofu/substitution/contrast audits, opaque-mask detection, source-vs-render figure fidelity, expected-caption verification) with explicit `pass`/`warn`/`fail` verdicts, fail-closed Typst warning and font-coverage preflight, dependency-free pixel/SSIM/pHash visual regression, optional schema-constrained Tier-2 VLM patch gate on full-resolution (300 DPI) source-aware packages, chapter-parallel book assembly, offline package vendoring, and `PDF/A-2u` QA gating.
 
 ### Explicit Non-Goals
 - **Not a GUI / WYSIWYG Desktop Editor:** Headless batch/CLI/library execution only; no interactive visual canvas or browser UI.
@@ -80,7 +80,9 @@ main-project-dir/
 │   ├── stem_runner.py               # Stage 2 sandbox and cache
 │   ├── contour_engine.py            # Stage 3 geometry
 │   ├── figure_telemetry.py          # Stage 3 telemetry
-│   └── stage3_processor.py          # Stage 3 enrichment
+│   ├── stage3_processor.py          # Stage 3 enrichment
+│   ├── typst_preflight.py           # Fail-closed Typst warnings, font coverage, package gate
+│   └── visual_regression.py         # Pixel/SSIM/pHash baseline comparison
 └── tests/
     ├── test_stage1_ir.py
     ├── test_stage2_stem.py
@@ -88,6 +90,7 @@ main-project-dir/
     ├── test_stage4_render.py
     ├── test_stage5_critics.py
     ├── test_stage6_batch.py
+    ├── test_fig_canov_critic.py
     └── test_wheel_install.py
 ```
 
@@ -218,7 +221,7 @@ PY
 ### Key Configuration Dataclasses
 - `SandboxPolicy` (`stem_runner.py`): `mode` (`"strict_bwrap"` | `"auto"` | `"restricted_subprocess"`; default `"strict_bwrap"`), `cpu_seconds=5`, `wall_timeout_seconds=10`, `memory_limit_bytes=1073741824` (`1 GiB`), `max_file_bytes=26214400` (`25 MiB`), `fail_closed_to_diagnostic=True`.
 - `PageGeometrySpec` (`pagination_dp.py`): Defaults match `master.typ` A4 (`595.28 x 841.89 pt`, `margin_top_pt=70.87`, `margin_bottom_pt=70.87`, `margin_left_pt=79.37`, `margin_right_pt=79.37`, printable body `436.54 x 700.15 pt`).
-- `ConvergenceConfig` (`convergence_engine.py`): `max_outer_passes=8` (`4` in `batch_orchestrator.py`), `min_lines_per_side=2`, `min_last_line_ratio=0.22`, `vlm_render_dpi=108`.
+- `ConvergenceConfig` (`convergence_engine.py`): `max_outer_passes=8` (`4` in `batch_orchestrator.py`), `min_lines_per_side=2`, `min_last_line_ratio=0.22`, `vlm_render_dpi=300` (full-resolution VLM evidence; the old 108 DPI downscale hid 8pt labels).
 
 ---
 
