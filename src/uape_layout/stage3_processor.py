@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
+from urllib.parse import unquote, urlsplit
 
 from shapely.geometry import Polygon, box
 
 from uape_layout.contour_engine import ContourExtractionEngine, ContourExtractionError
 from uape_layout.figure_telemetry import FigureTelemetry, extract_and_cache_telemetry
+from uape_layout.rendering_harness import FigureOutputError, audit_svg, figure_fallback_blocks
 from uape_layout.schema import (
     DiagnosticCalloutNode,
     DocumentBlock,
@@ -60,9 +62,11 @@ def enrich_manifest_geometry(
                     severity="error",
                     summary="Missing Stage 2 alpha raster artifact for Stage 3 geometry extraction.",
                     stderr_excerpt=f"No alpha PNG found for block '{block.id}'.",
+                    reader_message="Figure unavailable. The remaining content is retained.",
                 )
+                fallback, diag = figure_fallback_blocks(block, diag)
                 diagnostics.append(diag)
-                updated_blocks.append(diag)
+                updated_blocks.extend(fallback)
                 continue
 
             try:
@@ -115,23 +119,55 @@ def enrich_manifest_geometry(
                     severity="error",
                     summary="STEM figure contour extraction failed; diagnostic block substituted.",
                     stderr_excerpt=str(exc)[:600],
+                    reader_message="Figure unavailable. The remaining content is retained.",
                 )
+                fallback, diag = figure_fallback_blocks(block, diag)
                 diagnostics.append(diag)
-                updated_blocks.append(diag)
+                updated_blocks.extend(fallback)
 
         elif isinstance(block, ImageNode):
-            asset_abs = (typst_root / block.asset_rel_path).resolve()
-            if asset_abs.is_file():
-                try:
-                    telem = extract_and_cache_telemetry(
-                        image_path=asset_abs,
-                        cache_dir=cache_root,
-                        detect_portrait_gaze=True,
-                    )
-                    telemetry_map[block.id] = telem
-                except ValueError:
-                    pass
-            updated_blocks.append(block)
+            # Inline SVGs are vector; external raster assets retain telemetry.
+            # Missing, unsafe, or unreadable assets degrade without aborting the book.
+            try:
+                if block.asset_rel_path.startswith("data:"):
+                    if not block.asset_rel_path.startswith("data:image/svg+xml,"):
+                        raise FigureOutputError("Only inline SVG data assets are supported; stage raster assets as local files.")
+                    raw = block.asset_rel_path.split(",", 1)[1]
+                    audit_svg(raw if raw.lstrip().startswith("<") else unquote(raw))
+                else:
+                    parsed = urlsplit(block.asset_rel_path)
+                    if parsed.scheme or parsed.netloc:
+                        raise FigureOutputError("External image URLs are unsupported; stage the asset locally.")
+                    asset_abs = (typst_root / block.asset_rel_path).resolve()
+                    if not asset_abs.is_relative_to(typst_root):
+                        raise FigureOutputError("Image path escapes the Typst root.")
+                    if not asset_abs.is_file():
+                        raise FigureOutputError("Image asset does not exist in the Typst root.")
+                    suffix = asset_abs.suffix.lower()
+                    if suffix == ".svg":
+                        audit_svg(asset_abs.read_bytes())
+                    elif suffix == ".pdf":
+                        if not asset_abs.read_bytes().startswith(b"%PDF-"):
+                            raise FigureOutputError("Image asset is not a valid PDF.")
+                    elif suffix in {".png", ".jpg", ".jpeg", ".gif", ".webp"}:
+                        telem = extract_and_cache_telemetry(
+                            image_path=asset_abs,
+                            cache_dir=cache_root,
+                            detect_portrait_gaze=True,
+                        )
+                        telemetry_map[block.id] = telem
+                    else:
+                        raise FigureOutputError(f"Unsupported image asset extension {suffix!r}.")
+                updated_blocks.append(block)
+            except (FigureOutputError, OSError, ValueError) as exc:
+                diag = DiagnosticCalloutNode(
+                    id=f"diag_{block.id}", lang=block.lang, source_id=block.id,
+                    severity="error", summary="Image asset validation failed.", stderr_excerpt=str(exc)[:600],
+                    reader_message="Figure unavailable. The remaining content is retained.",
+                )
+                fallback, diag = figure_fallback_blocks(block, diag)
+                diagnostics.append(diag)
+                updated_blocks.extend(fallback)
 
         else:
             updated_blocks.append(block)

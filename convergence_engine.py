@@ -12,6 +12,8 @@ from line_split_auditor import (
 )
 from pagination_dp import (
     PageGeometrySpec,
+    find_reader_group_breaks,
+    find_redundant_reader_breaks,
     merge_pagination_and_split_overrides,
     probes_to_block_metrics,
     schedule_contour_backfill,
@@ -117,6 +119,7 @@ def run_convergent_layout(
     palette_overrides: Dict[str, str] = {}
 
     seen_hashes: Set[str] = {_state_fingerprint(layout_state, palette_overrides)}
+    reader_break_ids: Set[str] = set()
     badness_history: List[float] = []
 
     best_output: Optional[TypstCompileOutput] = None
@@ -152,10 +155,13 @@ def run_convergent_layout(
         )
 
         # 2. Shortest-path DP chapter pagination cost & plan
-        block_metrics = probes_to_block_metrics(compile_out.block_probes)
+        block_metrics = probes_to_block_metrics(compile_out.block_probes, active_s3.manifest.blocks)
         page_plans, dp_badness = solve_global_pagination(
             blocks=block_metrics,
             page_height_pt=cfg.geometry.body_height_pt,
+        )
+        reader_breaks = find_reader_group_breaks(
+            active_s3.manifest.blocks, compile_out.block_probes, cfg.geometry
         )
 
         # 3. Tier-1 deterministic ink-collision & spread visual critics
@@ -167,6 +173,7 @@ def run_convergent_layout(
         total_badness = round(
             dp_badness
             + 500.0 * len(split_defects)
+            + 500.0 * len(reader_breaks)
             + 2000.0 * sum(d.colliding_words for d in ink_defects),
             3,
         )
@@ -260,6 +267,18 @@ def run_convergent_layout(
             page_plans=page_plans,
             split_defects=split_defects,
         )
+        for block_id in reader_breaks:
+            if not next_overrides.get(block_id, {}).get("page_break_before"):
+                reader_break_ids.add(block_id)
+            next_overrides.setdefault(block_id, {})["page_break_before"] = True
+        split_break_ids = {d.block_id for d in split_defects if d.defect_type == "orphan_lines"}
+        for block_id in find_redundant_reader_breaks(
+            active_s3.manifest.blocks, compile_out.block_probes, cfg.geometry, sorted(reader_break_ids)
+        ):
+            if block_id in split_break_ids:
+                continue
+            next_overrides.setdefault(block_id, {}).pop("page_break_before", None)
+            reader_break_ids.discard(block_id)
 
         # If a chart palette was overridden and a rerender hook was supplied, refresh Stage 2/3 assets
         if next_palettes != palette_overrides and rerender_stem_fn is not None:

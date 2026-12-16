@@ -6,6 +6,8 @@
 
 ## 1. Project Purpose
 
+Figure-specific implementation details, the FIG-CANOV-01 incident explanation, policy matrix, and the CI/agent-triggering harness are documented in [Figure rendering safeguards](docs/rendering-safeguards.md).
+
 `uape-layout-engine` is a deterministic, multi-stage document composition and archival publishing pipeline built in Python and Typst (`v0.15+`).
 
 - **Problem Solved:** Standard LLM-to-PDF pipelines suffer from Typst/LaTeX markup injection crashes, untrusted plotting code execution, rectangular-only figure wrapping around irregular charts, single-pass pagination limits (orphan headings, multi-line widows/orphans, underfull trailing pages), and visual layout defects (text-over-ink collisions, portraits gazing off the outer trim, discordant adjacent chart palettes).
@@ -106,6 +108,7 @@ main-project-dir/
    - Geometry & Telemetry: `enrich_manifest_geometry` (`uape_layout.stage3_processor`).
    - Direct Typst Compilation: `TypstMasterRenderer.render` (`typst_renderer.py` + `master.typ`).
    - Standalone Single-Page Cards: `HarfBuzzCairoCardRenderer.render_contoured_card` (`vector_card.py`).
+   - Agent-triggering figure harness: `uape-figure-harness` (`uape_layout.rendering_harness`); see [Figure rendering safeguards](docs/rendering-safeguards.md).
 
 ---
 
@@ -118,6 +121,7 @@ main-project-dir/
 ### Declared Python Dependency Ranges (`pyproject.toml`)
 - `pydantic>=2.9.0,<3.0.0` (IR schema validation & canonical JSON serialization)
 - `markdown-it-py>=4.0.0,<5.0.0` and `mdit-py-plugins>=0.4.2,<1.0.0` (CommonMark + `dollarmath`)
+- `PyYAML>=6.0.2,<7.0.0` (safe front matter and Fletcher fence parsing)
 - `python-docx>=1.2.0,<2.0.0` (`.docx` parsing)
 - `polars>=1.9.0,<3.0.0` and `openpyxl>=3.1.5,<4.0.0` (`.csv` and `.xlsx` parsing)
 - `matplotlib>=3.9.0,<4.0.0` and `numpy>=1.26.0,<3.0.0` (deterministic SVG + 300 DPI RGBA PNG rendering)

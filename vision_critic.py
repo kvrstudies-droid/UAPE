@@ -175,7 +175,11 @@ def audit_ink_collisions(
             fx0 = float(fig.get("x", 0.0)) + inset_tolerance_pt
             fy0 = float(fig.get("y", 0.0)) + inset_tolerance_pt
             fx1 = fx0 + max(0.0, float(fig.get("width_pt", 0.0)) - 2.0 * inset_tolerance_pt)
-            fy1 = fy0 + max(0.0, float(fig.get("height_pt", 0.0)) - 2.0 * inset_tolerance_pt)
+            caption_h = max(0.0, float(fig.get("caption_height_pt", 0.0)))
+            fy1 = fy0 + max(
+                0.0,
+                float(fig.get("height_pt", 0.0)) - 2.0 * inset_tolerance_pt - caption_h,
+            )
             fig_rect = pymupdf.Rect(fx0, fy0, fx1, fy1)
             if fig_rect.is_empty:
                 continue

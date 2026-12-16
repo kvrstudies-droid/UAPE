@@ -5,7 +5,7 @@ import shutil
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -19,7 +19,8 @@ from typst_renderer import (
     TypstMasterRenderer,
     resolve_master_template,
 )
-from uape_layout.schema import DocumentBlock, DocumentManifest, HeadingNode
+from uape_layout.rendering_harness import FigurePolicy, figure_policy as validate_figure_policy
+from uape_layout.schema import DiagnosticCalloutNode, DocumentBlock, DocumentManifest, HeadingNode, ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult, enrich_manifest_geometry
 from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
 from vision_critic import ArtDirectionPatchSet, SpreadAuditPackage
@@ -42,6 +43,7 @@ class ChapterExecutionSummary:
     stop_reason: str
     final_badness: float
     elapsed_ms: float
+    diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
 
 
 @dataclass
@@ -52,6 +54,7 @@ class BookBuildResult:
     merged_palette_overrides: Dict[str, str]
     chapter_summaries: List[ChapterExecutionSummary]
     total_elapsed_ms: float
+    diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
 
 
 # Worker-local persistent renderer keeping Typst's comemo cache and font tables warm
@@ -59,6 +62,7 @@ _WORKER_RENDERER: Optional[TypstMasterRenderer] = None
 _WORKER_ROOT_DIR: Optional[Path] = None
 _WORKER_CACHE_DIR: Optional[Path] = None
 _WORKER_SANDBOX_MODE: str = "strict_bwrap"
+_WORKER_FIGURE_POLICY: FigurePolicy = "auto"
 
 
 def _init_chapter_worker(
@@ -69,17 +73,20 @@ def _init_chapter_worker(
     ignore_system_fonts: bool,
     package_path_str: Optional[str],
     sandbox_mode: str,
+    figure_policy: FigurePolicy = "auto",
 ) -> None:
-    global _WORKER_RENDERER, _WORKER_ROOT_DIR, _WORKER_CACHE_DIR, _WORKER_SANDBOX_MODE
+    global _WORKER_RENDERER, _WORKER_ROOT_DIR, _WORKER_CACHE_DIR, _WORKER_SANDBOX_MODE, _WORKER_FIGURE_POLICY
     _WORKER_ROOT_DIR = Path(typst_root_str)
     _WORKER_CACHE_DIR = Path(cache_dir_str)
     _WORKER_SANDBOX_MODE = sandbox_mode
+    _WORKER_FIGURE_POLICY = validate_figure_policy(figure_policy)
     _WORKER_RENDERER = TypstMasterRenderer(
         template_path=Path(template_path_str),
         typst_root_dir=_WORKER_ROOT_DIR,
         font_paths=[Path(p) for p in font_path_strs],
         ignore_system_fonts=ignore_system_fonts,
         package_path=Path(package_path_str) if package_path_str else None,
+        figure_policy=_WORKER_FIGURE_POLICY,
     )
 
 
@@ -147,6 +154,10 @@ def _run_single_chapter_task(
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
     final_badness = conv.badness_history[-1] if conv.badness_history else 0.0
+    diagnostics = list(s3.diagnostics)
+    for diag in [*conv.final_output.diagnostics, *(block for block in s3.manifest.blocks if isinstance(block, DiagnosticCalloutNode))]:
+        if all(item.id != diag.id for item in diagnostics):
+            diagnostics.append(diag)
     summary = ChapterExecutionSummary(
         chapter_id=chapter_id,
         chapter_index=chapter_index,
@@ -156,6 +167,7 @@ def _run_single_chapter_task(
         stop_reason=conv.stop_reason,
         final_badness=final_badness,
         elapsed_ms=elapsed_ms,
+        diagnostics=diagnostics,
     )
     return chapter_index, conv.layout_state, conv.palette_overrides, summary
 
@@ -272,6 +284,8 @@ def build_archival_book(
     split_heading_level: int = 1,
     archival_pdfa: bool = True,
     vlm_critic_fn: Optional[Callable[[SpreadAuditPackage], ArtDirectionPatchSet]] = None,
+    figure_policy: FigurePolicy = "auto",
+    raise_on_figure_diagnostics: bool = False,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -287,6 +301,7 @@ def build_archival_book(
     output/final_book.pdf relative to the caller's working directory.
     """
     t_start = time.perf_counter()
+    figure_policy = validate_figure_policy(figure_policy)
     tpl_path = resolve_master_template(template_path)
     root_dir = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
     c_dir = Path(cache_dir if cache_dir is not None else ".cache/uape").resolve()
@@ -315,6 +330,7 @@ def build_archival_book(
             ignore_system_fonts,
             pkg_str,
             sandbox_mode,
+            figure_policy,
         )
         for idx, (ch_id, ch_manifest) in enumerate(chapters):
             res_tuple = _run_single_chapter_task(
@@ -349,6 +365,7 @@ def build_archival_book(
                 ignore_system_fonts,
                 pkg_str,
                 sandbox_mode,
+                figure_policy,
             ),
         ) as pool:
             futures = [
@@ -371,10 +388,14 @@ def build_archival_book(
     merged_block_order: List[str] = []
     merged_palettes: Dict[str, str] = {}
     summaries: List[ChapterExecutionSummary] = []
+    chapter_diagnostics: List[DiagnosticCalloutNode] = []
 
     for idx in range(len(chapters)):
         l_state, p_ov, summ = chapter_outputs[idx]
         summaries.append(summ)
+        for diag in summ.diagnostics:
+            if all(item.id != diag.id for item in chapter_diagnostics):
+                chapter_diagnostics.append(diag)
         ch_overrides = l_state.get("overrides", {})
         for bid, ov in ch_overrides.items():
             merged_overrides[str(bid)] = dict(ov)
@@ -406,21 +427,35 @@ def build_archival_book(
         cache_dir=c_dir,
     )
 
+    diagnostics = list(final_s3.diagnostics)
+    for diag in chapter_diagnostics:
+        if all(item.id != diag.id for item in diagnostics):
+            diagnostics.append(diag)
+    for block in final_s3.manifest.blocks:
+        if isinstance(block, DiagnosticCalloutNode) and all(item.id != block.id for item in diagnostics):
+            diagnostics.append(block)
+    if raise_on_figure_diagnostics and diagnostics:
+        raise RuntimeError("Figure diagnostics were produced: " + "; ".join(item.summary for item in diagnostics))
+
     final_renderer = TypstMasterRenderer(
         template_path=tpl_path,
         typst_root_dir=root_dir,
         font_paths=font_paths,
         ignore_system_fonts=ignore_system_fonts,
         package_path=package_path,
+        figure_policy="strict" if raise_on_figure_diagnostics else figure_policy,
     )
     final_compile = final_renderer.render(
         stage3_result=final_s3,
         output_pdf_path=out_pdf,
         layout_state=merged_layout_state,
         archival_pdfa=archival_pdfa,
-        collect_probes=False,
+        collect_probes=any(isinstance(block, (ImageNode, StemPlotNode)) for block in final_s3.manifest.blocks),
     )
 
+    for diag in final_compile.diagnostics:
+        if all(item.id != diag.id for item in diagnostics):
+            diagnostics.append(diag)
     total_ms = round((time.perf_counter() - t_start) * 1000.0, 2)
     return BookBuildResult(
         output_pdf_path=out_pdf,
@@ -429,4 +464,5 @@ def build_archival_book(
         merged_palette_overrides=merged_palettes,
         chapter_summaries=summaries,
         total_elapsed_ms=total_ms,
+        diagnostics=diagnostics,
     )

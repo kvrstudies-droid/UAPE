@@ -1,14 +1,15 @@
 import json
 import shutil
 import sysconfig
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import typst
 
-from uape_layout.schema import DocumentManifest
+from uape_layout.rendering_harness import FigureOutputError, FigurePolicy, audit_pdf_figures, figure_fallback_blocks, figure_policy as validate_figure_policy, log_figure_failure
+from uape_layout.schema import DiagnosticCalloutNode, DocumentManifest, ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult
 
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
@@ -37,6 +38,7 @@ class TypstCompileOutput:
     pdf_path: Optional[Path]
     block_probes: List[Dict[str, Any]]
     paragraph_bounds: List[Dict[str, Any]]
+    diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
 
 
 class TypstMasterRenderer:
@@ -54,7 +56,9 @@ class TypstMasterRenderer:
         font_paths: Optional[List[Path]] = None,
         ignore_system_fonts: bool = False,
         package_path: Optional[Path] = None,
+        figure_policy: FigurePolicy = "strict",
     ) -> None:
+        self.figure_policy = validate_figure_policy(figure_policy)
         self.template_path = resolve_master_template(template_path)
         self.typst_root = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
         self.typst_root.mkdir(parents=True, exist_ok=True)
@@ -78,7 +82,9 @@ class TypstMasterRenderer:
         layout_state: Optional[Dict[str, Any]] = None,
         archival_pdfa: bool = False,
         collect_probes: bool = True,
+        figure_policy: Optional[FigurePolicy] = None,
     ) -> TypstCompileOutput:
+        policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
         sys_inputs: Dict[str, str] = {
             "ir_json": manifest.model_dump_json(),
@@ -99,30 +105,62 @@ class TypstMasterRenderer:
 
         pdf_bytes: bytes = self.compiler.compile(**compile_kwargs)
 
+        has_figures = any(isinstance(block, (ImageNode, StemPlotNode)) for block in manifest.blocks)
+        block_probes: List[Dict[str, Any]] = []
+        paragraph_bounds: List[Dict[str, Any]] = []
+        if collect_probes or has_figures:
+            raw_probes = self.compiler.query(selector="<probe>", field="value")
+            block_probes = json.loads(raw_probes)
+        if has_figures:
+            issues = audit_pdf_figures(pdf_bytes, manifest.blocks, block_probes)
+            if issues:
+                error = FigureOutputError("; ".join(f"{issue.external_id or issue.figure_id}: {issue.code}: {issue.detail}" for issue in issues))
+                if policy == "strict":
+                    raise error
+                failed = {issue.figure_id for issue in issues}
+                replacements: Dict[str, List[Any]] = {}
+                diagnostics = list(stage3_result.diagnostics)
+                for block in manifest.blocks:
+                    if block.id not in failed:
+                        continue
+                    if not isinstance(block, (ImageNode, StemPlotNode)):
+                        continue
+                    log_figure_failure("typst", block.id, error)
+                    diag = DiagnosticCalloutNode(
+                        id=f"diag_{block.id}", lang=block.lang, source_id=block.id,
+                        summary="Figure failed final PDF verification.", stderr_excerpt=str(error)[:600],
+                        reader_message="Figure unavailable. The remaining content is retained.",
+                    )
+                    replacement, diag = figure_fallback_blocks(block, diag)
+                    diagnostics.append(diag)
+                    replacements[block.id] = replacement
+                if not replacements:
+                    raise error
+                blocks = [item for block in manifest.blocks for item in (replacements.get(block.id) or [block])]
+                fallback_manifest = manifest.model_copy(update={"blocks": blocks})
+                fallback_layout = None
+                if layout_state is not None and layout_state.get("block_order") is not None:
+                    order = [new.id for bid in layout_state["block_order"] for new in (replacements.get(bid) or [next((b for b in manifest.blocks if b.id == bid), None)]) if new is not None]
+                    fallback_layout = {**layout_state, "block_order": order}
+                return self.render(
+                    replace(stage3_result, manifest=fallback_manifest, diagnostics=diagnostics),
+                    output_pdf_path=output_pdf_path, layout_state=fallback_layout if fallback_layout is not None else layout_state,
+                    archival_pdfa=archival_pdfa, collect_probes=collect_probes, figure_policy="strict",
+                )
+        if collect_probes:
+            raw_bounds = self.compiler.query(selector="<p_bound>", field="value")
+            paragraph_bounds = json.loads(raw_bounds)
+
         written_path: Optional[Path] = None
         if output_pdf_path is not None:
             written_path = output_pdf_path.resolve()
             written_path.parent.mkdir(parents=True, exist_ok=True)
             written_path.write_bytes(pdf_bytes)
 
-        block_probes: List[Dict[str, Any]] = []
-        paragraph_bounds: List[Dict[str, Any]] = []
-        if collect_probes:
-            raw_probes = self.compiler.query(
-                selector="<probe>",
-                field="value",
-            )
-            block_probes = json.loads(raw_probes)
-
-            raw_bounds = self.compiler.query(
-                selector="<p_bound>",
-                field="value",
-            )
-            paragraph_bounds = json.loads(raw_bounds)
-
         return TypstCompileOutput(
             pdf_bytes=pdf_bytes,
             pdf_path=written_path,
-            block_probes=block_probes,
+            block_probes=block_probes if collect_probes else [],
             paragraph_bounds=paragraph_bounds,
+            diagnostics=list(stage3_result.diagnostics),
         )

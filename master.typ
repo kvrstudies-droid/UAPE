@@ -141,22 +141,40 @@
     )
   } else if block.type == "image" {
     let w-scale = float(get-override(block.id, "width_scale", 1.0))
-    figure(
-      image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text),
-      caption: if block.caption != none [#block.caption],
-    )
+    let inline-prefix = "data:image/svg+xml,"
+    let inline-svg = block.asset_rel_path.starts-with(inline-prefix)
+    let asset = if inline-svg {
+      image(
+        bytes(block.asset_rel_path.slice(inline-prefix.len())),
+        format: "svg",
+        width: (block.width_pt * w-scale) * 1pt,
+        alt: block.alt_text,
+      )
+    } else {
+      image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text)
+    }
+    if inline-svg {
+      // Declarative fences already carry the manuscript's numbered caption.
+      figure(asset, caption: if block.caption != none [#block.caption], supplement: none, numbering: none)
+    } else {
+      figure(asset, caption: if block.caption != none [#block.caption])
+    }
   } else if block.type == "diagnostic" {
-    block(
-      width: 100%,
-      inset: 10pt,
-      radius: 3pt,
-      fill: rgb("#FFF4F4"),
-      stroke: (left: 3pt + rgb("#C62828")),
-      [
-        *STEM Render Diagnostic (`#block.source_id`):* #block.summary \
-        #raw(block.stderr_excerpt, block: true)
-      ],
-    )
+    if not ("reader_visible" in block) or block.reader_visible {
+      let message = if "reader_message" in block and block.reader_message != none {
+        block.reader_message
+      } else {
+        "Figure unavailable. The remaining content is retained."
+      }
+      std.block(
+        width: 100%,
+        inset: 10pt,
+        radius: 3pt,
+        fill: rgb("#FFF4F4"),
+        stroke: (left: 3pt + rgb("#C62828")),
+        [#message],
+      )
+    }
   }
 }
 
@@ -173,6 +191,9 @@
   layout(avail => context {
     let pos = here().position()
     let m = measure(width: avail.width, rendered)
+    let caption-height = if "caption" in block and block.caption != none {
+      measure(width: avail.width, text(size: 0.85em)[#block.caption]).height.pt() + 7.0
+    } else { 0.0 }
     [
       #metadata((
         id: block.id,
@@ -182,6 +203,8 @@
         y: pos.y.pt(),
         width_pt: m.width.pt(),
         height_pt: m.height.pt(),
+        available_width_pt: avail.width.pt(),
+        caption_height_pt: caption-height,
         align: eff-align,
         wrap_mode: eff-wrap,
       )) <probe>
@@ -206,6 +229,11 @@
 #let idx = 0
 #while idx < ordered-blocks.len() {
   let block = ordered-blocks.at(idx)
+
+  if block.type == "diagnostic" and "reader_visible" in block and not block.reader_visible {
+    idx += 1
+    continue
+  }
 
   if block.type == "stem_plot" {
     let eff-align = get-override(block.id, "align", block.align)
