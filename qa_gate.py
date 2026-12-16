@@ -9,6 +9,9 @@ from typing import List, Optional, Sequence, Tuple
 import numpy as np
 import pymupdf
 
+from uape_layout.rendering_harness import audit_pdf_figures
+from uape_layout.schema import DocumentManifest
+
 VERAPDF_MIRROR_PROVENANCE = "third-party mirror, upstream checksum unverified"
 
 
@@ -48,6 +51,7 @@ class QaGateReport:
     max_visual_mae: Optional[float] = None
     issues: List[str] = field(default_factory=list)
     verapdf_provenance: str = field(default_factory=_verapdf_provenance)
+    figure_issues: List[str] = field(default_factory=list)
 
 
 def _audit_fonts_pymupdf(doc: pymupdf.Document) -> List[FontAuditEntry]:
@@ -213,6 +217,8 @@ def run_prepress_qa_gate(
     golden_png_dir: Optional[Path] = None,
     max_allowed_mae: float = 1.5,
     strict_external_tools: bool = False,
+    figure_manifest: Optional[DocumentManifest] = None,
+    figure_probes: Optional[Sequence[dict]] = None,
 ) -> QaGateReport:
     """
     Executes archival PDF/A-2u, font embedding/ToUnicode, raster colorspace, and
@@ -220,6 +226,7 @@ def run_prepress_qa_gate(
     """
     target = pdf_path.resolve()
     issues: List[str] = []
+    figure_issues: List[str] = []
 
     if not target.is_file():
         return QaGateReport(
@@ -270,6 +277,13 @@ def run_prepress_qa_gate(
         elif verapdf_status == "tool_unavailable" and strict_external_tools:
             issues.append("Mandatory external tool 'verapdf' not found on PATH.")
 
+        if (figure_manifest is None) != (figure_probes is None):
+            figure_issues.append("Figure QA requires both a manifest and compiler probes.")
+        elif figure_manifest is not None and figure_probes is not None:
+            for issue in audit_pdf_figures(target.read_bytes(), figure_manifest.blocks, figure_probes):
+                figure_issues.append(f"{issue.external_id or issue.figure_id}: {issue.code}: {issue.detail}")
+        issues.extend(figure_issues)
+
         max_mae: Optional[float] = None
         if golden_png_dir is not None:
             max_mae, diff_issues = compare_against_golden_pages(
@@ -293,4 +307,5 @@ def run_prepress_qa_gate(
         unauthorized_colorspaces=bad_cs,
         max_visual_mae=max_mae,
         issues=issues,
+        figure_issues=figure_issues,
     )

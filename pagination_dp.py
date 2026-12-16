@@ -1,7 +1,9 @@
+import re
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from line_split_auditor import SplitDefect
+from uape_layout.schema import DocumentBlock, HeadingNode, MathSpan, ParagraphNode, TextSpan
 
 
 @dataclass(frozen=True)
@@ -33,6 +35,7 @@ class BlockMetric:
     kind: str
     height_pt: float
     is_prose: bool
+    keep_with_next: bool = False
 
 
 @dataclass(frozen=True)
@@ -43,16 +46,152 @@ class PagePlan:
     leading_multiplier: float
 
 
-def probes_to_block_metrics(block_probes: List[Dict[str, Any]]) -> List[BlockMetric]:
+def _paragraph_text(block: DocumentBlock) -> str:
+    if not isinstance(block, ParagraphNode):
+        return ""
+    return "".join(span.text if isinstance(span, TextSpan) else " " if isinstance(span, MathSpan) else "" for span in block.spans).strip()
+
+
+def _question_prompt(block: DocumentBlock) -> bool:
+    return bool(re.match(r"^\[Q\d+[.\]]", _paragraph_text(block), re.IGNORECASE))
+
+
+def _reader_metadata(block: DocumentBlock) -> bool:
+    return bool(re.match(
+        r"^(?:Ministry/body|Value|Source|Date|Target exam|Sections|Exam|Paper|Unit|Prior topics|Edition|Author|Subject|Exam targets)\s*:",
+        _paragraph_text(block),
+        re.IGNORECASE,
+    ))
+
+
+def _reader_groups(manifest_blocks: Sequence[DocumentBlock]) -> List[Tuple[int, int]]:
+    groups: List[Tuple[int, int]] = []
+    n = len(manifest_blocks)
+    for idx, block in enumerate(manifest_blocks):
+        if _question_prompt(block):
+            end = idx + 1
+            while end < n and not isinstance(manifest_blocks[end], HeadingNode) and not _question_prompt(manifest_blocks[end]):
+                end += 1
+            if end > idx + 1:
+                groups.append((idx, end))
+        elif isinstance(block, HeadingNode):
+            end = idx + 1
+            current_level = block.level
+            while end < n and isinstance(manifest_blocks[end], HeadingNode) and manifest_blocks[end].level > current_level:
+                current_level = manifest_blocks[end].level
+                end += 1
+            while end < n and _reader_metadata(manifest_blocks[end]):
+                end += 1
+            if end < n and not isinstance(manifest_blocks[end], HeadingNode):
+                end += 1
+            if end > idx + 1:
+                groups.append((idx, end))
+    return groups
+
+
+def find_reader_group_breaks(
+    manifest_blocks: Sequence[DocumentBlock],
+    block_probes: List[Dict[str, Any]],
+    geometry: PageGeometrySpec,
+    nominal_gap_pt: float = 10.0,
+) -> List[str]:
+    """Move a split, page-sized reader group intact to the following page.
+
+    Question prompts stay with their statements, options and answer. Headings
+    stay with nested headings, short source/metadata lines and the first body
+    block. Only groups that actually straddle pages and fit on one page are
+    moved; ordinary DP boundaries remain advisory.
+    """
+    probes = {str(pr["id"]): pr for pr in block_probes}
+    breaks: List[str] = []
+    covered_until = -1
+    for start, end in sorted(_reader_groups(manifest_blocks)):
+        if start < covered_until:
+            continue
+        group = manifest_blocks[start:end]
+        if any(block.id not in probes for block in group):
+            continue
+        group_probes = [probes[block.id] for block in group]
+        pages = {int(pr.get("page", 1)) for pr in group_probes}
+        if len(pages) < 2:
+            continue
+        if float(group_probes[0].get("y", geometry.margin_top_pt)) <= geometry.margin_top_pt + 2.0:
+            continue
+        height = sum(max(1.0, float(pr.get("height_pt", 12.0))) for pr in group_probes)
+        height += max(0, len(group_probes) - 1) * nominal_gap_pt
+        if height > geometry.body_height_pt - 10.0:
+            continue
+        breaks.append(group[0].id)
+        covered_until = end
+    return breaks
+
+
+def find_redundant_reader_breaks(
+    manifest_blocks: Sequence[DocumentBlock],
+    block_probes: List[Dict[str, Any]],
+    geometry: PageGeometrySpec,
+    active_breaks: Sequence[str],
+    nominal_gap_pt: float = 10.0,
+) -> List[str]:
+    """Release a reader break when the whole group now fits on the prior page."""
+    probes = {str(pr["id"]): pr for pr in block_probes}
+    group_by_id = {manifest_blocks[start].id: (start, end) for start, end in _reader_groups(manifest_blocks)}
+    redundant: List[str] = []
+    for block_id in active_breaks:
+        if block_id not in group_by_id or block_id not in probes:
+            continue
+        start, end = group_by_id[block_id]
+        group = manifest_blocks[start:end]
+        if any(block.id not in probes for block in group):
+            continue
+        group_probes = [probes[block.id] for block in group]
+        page = int(group_probes[0].get("page", 1))
+        if page <= 1 or any(int(pr.get("page", 1)) != page for pr in group_probes):
+            continue
+        if float(group_probes[0].get("y", geometry.margin_top_pt)) > geometry.margin_top_pt + 5.0:
+            continue
+        previous = [
+            probes[block.id] for block in manifest_blocks[:start]
+            if block.id in probes and int(probes[block.id].get("page", 1)) == page - 1
+        ]
+        if not previous:
+            continue
+        bottom = max(float(pr.get("y", 0.0)) + float(pr.get("height_pt", 0.0)) for pr in previous)
+        remaining = geometry.bottom_limit_y_pt - bottom
+        height = sum(max(1.0, float(pr.get("height_pt", 12.0))) for pr in group_probes)
+        height += max(0, len(group_probes) - 1) * nominal_gap_pt
+        if remaining >= height + nominal_gap_pt + 15.0:
+            redundant.append(block_id)
+    return redundant
+
+
+def probes_to_block_metrics(
+    block_probes: List[Dict[str, Any]], manifest_blocks: Optional[Sequence[DocumentBlock]] = None
+) -> List[BlockMetric]:
+    by_id = {block.id: block for block in (manifest_blocks or [])}
+    ordered = list(manifest_blocks or [])
+    next_kind = {
+        block.id: ordered[idx + 1].type if idx + 1 < len(ordered) else ""
+        for idx, block in enumerate(ordered)
+    }
     metrics: List[BlockMetric] = []
     for pr in block_probes:
         kind = str(pr.get("kind", "paragraph"))
+        block_id = str(pr["id"])
+        block = by_id.get(block_id)
+        text = _paragraph_text(block) if block is not None else ""
+        question_prompt = _question_prompt(block) if block is not None else False
+        short_label = bool(text.endswith(":") and len(text) <= 160)
+        before_list_or_table = bool(
+            next_kind.get(block_id) in {"list", "table"} and len(text) <= 160 and text
+        )
         metrics.append(
             BlockMetric(
-                id=str(pr["id"]),
+                id=block_id,
                 kind=kind,
                 height_pt=max(1.0, float(pr.get("height_pt", 12.0))),
                 is_prose=(kind in ("paragraph", "list")),
+                keep_with_next=bool(question_prompt or short_label or before_list_or_table),
             )
         )
     return metrics
@@ -82,8 +221,9 @@ def solve_global_pagination(
     dp[0] = 0.0
 
     for j in range(1, n + 1):
-        # Keep-with-next: forbid ending an interior page on a heading
-        if blocks[j - 1].kind == "heading" and j < n:
+        # Keep headings, question prompts and short list/table labels with
+        # their following content instead of creating a nearly empty page.
+        if j < n and (blocks[j - 1].kind == "heading" or blocks[j - 1].keep_with_next):
             continue
 
         for i in range(j - 1, -1, -1):
@@ -234,12 +374,12 @@ def merge_pagination_and_split_overrides(
         k: dict(v) for k, v in existing_overrides.items()
     }
 
-    for page_idx, plan in enumerate(page_plans):
-        if page_idx > 0 and plan.start_idx < len(blocks):
-            first_blk = blocks[plan.start_idx]
-            if first_blk.kind != "heading":
-                updated.setdefault(first_blk.id, {})["page_break_before"] = True
-
+    for plan in page_plans:
+        # DP boundaries are advisory for ordinary flow. Typst already breaks
+        # paragraphs/lists at their natural positions; forcing every planned
+        # non-heading boundary can leave an almost empty page when measured
+        # block heights differ from actual in-flow heights. Explicit split
+        # defects below still force a break when a real orphan is detected.
         for k in range(plan.start_idx, plan.end_idx):
             blk = blocks[k]
             entry = updated.setdefault(blk.id, {})

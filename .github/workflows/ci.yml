@@ -88,3 +88,19 @@ jobs:
 
       - name: Run all six stages and wheel test (strict external tools required)
         run: python -m pytest -v
+
+      - name: Emit cross-renderer agent-trigger evidence
+        if: always()
+        run: >-
+          uape-figure-harness
+          --markdown tests/fixtures/rendering_harness.md
+          --output-dir output/figure-harness
+          --report output/figure-harness/report.json
+
+      - name: Upload cross-renderer agent-trigger evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: figure-harness
+          path: output/figure-harness/
+          if-no-files-found: warn

@@ -1,12 +1,19 @@
 import hashlib
-from typing import List, Optional
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
+from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_semantic_summary, render_markdown_figure
+from uape_layout.rendering_harness import FigurePolicy, FigureSpecError, figure_policy as validate_figure_policy, log_figure_failure, should_degrade
 from uape_layout.schema import (
+    DiagnosticCalloutNode,
     DocumentIR,
+    DocumentManifest,
     HeadingNode,
     ImageNode,
     InlineNode,
@@ -73,11 +80,133 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
     return spans
 
 
-def parse_markdown_to_ir(markdown_text: str, default_lang: str = "en") -> DocumentIR:
-    """
-    Parses CommonMark + tables + dollarmath ($...$ / $$...$$) into a validated
-    DocumentIR list. Fenced blocks tagged `python-stem` become StemPlotNode.
-    """
+def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any]]:
+    lines = markdown_text.splitlines(keepends=True)
+    if lines and lines[0].startswith("\ufeff"):
+        lines[0] = lines[0][1:]
+
+    start = 0
+    while start < len(lines) and not lines[start].strip():
+        start += 1
+    if start == len(lines) or lines[start].strip() != "---":
+        return markdown_text, {}
+
+    closing = next(
+        (i for i in range(start + 1, len(lines)) if lines[i].strip() in {"---", "..."}),
+        None,
+    )
+    if closing is None:
+        return markdown_text, {}
+
+    raw_metadata = "".join(lines[start + 1 : closing])
+    try:
+        metadata = yaml.safe_load(raw_metadata)
+    except yaml.YAMLError as exc:
+        raise ValueError("Invalid Markdown YAML front matter.") from exc
+    if metadata is None and not raw_metadata.strip():
+        metadata = {}
+    if not isinstance(metadata, dict):
+        # Two Markdown horizontal rules around ordinary prose are not front matter.
+        return markdown_text, {}
+    return "".join(lines[closing + 1 :]), metadata
+
+
+def _string_value(value: Any) -> Optional[str]:
+    if isinstance(value, str) and value.strip():
+        return value
+    return None
+
+
+def _title_value(value: Any) -> Optional[str]:
+    if isinstance(value, dict):
+        for key in ("te", "en"):
+            title = _string_value(value.get(key))
+            if title is not None:
+                return title
+        return None
+    return _string_value(value)
+
+
+def _manifest_fields(metadata: Dict[str, Any]) -> Dict[str, str]:
+    fields: Dict[str, str] = {}
+    title = _title_value(metadata.get("document_title")) or _title_value(metadata.get("title"))
+    if title is not None:
+        fields["doc_title"] = title
+
+    language_mode = _string_value(metadata.get("language_mode"))
+    if language_mode is not None:
+        parts = language_mode.split("-")
+        if parts[0].isalpha():
+            fields["default_lang"] = parts[0].lower()
+            for part in parts[1:]:
+                if len(part) == 2 and part.isalpha():
+                    fields["region"] = part.upper()
+                    break
+
+    for key in ("document_id", "page_preset", "font_primary_te", "font_sans_te"):
+        value = _string_value(metadata.get(key))
+        if value is not None:
+            fields[key] = value
+    return fields
+
+
+_FIGURE_METADATA = re.compile(
+    r"^\s*(?:\*\*)?(Fig-ID|Alt-Text|Caption)(?:\*\*)?\s*:(?:\*\*)?\s*(.*?)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _figure_metadata(tokens: List[Token], start: int) -> Tuple[Dict[str, str], int]:
+    """Read adjacent figure metadata without consuming ordinary prose."""
+    metadata: Dict[str, str] = {}
+    idx = start
+    while idx + 2 < len(tokens) and tokens[idx].type == "paragraph_open":
+        inline = tokens[idx + 1]
+        if inline.type != "inline" or tokens[idx + 2].type != "paragraph_close":
+            break
+        lines = (inline.content or "").splitlines()
+        parsed = [_FIGURE_METADATA.match(line) for line in lines]
+        if not lines or any(match is None for match in parsed):
+            break
+        for match in parsed:
+            assert match is not None
+            key = match.group(1).lower()
+            value = match.group(2).strip()
+            if value:
+                metadata[key] = value
+        idx += 3
+        if {"fig-id", "alt-text", "caption"}.issubset(metadata):
+            break
+    return metadata, idx
+
+
+def _figure_failure(
+    language: str, code: str, figure_id: str, lang: str, caption: Optional[str], error: Exception,
+    external_id: Optional[str] = None,
+) -> DocumentIR:
+    fallback = fallback_markdown_figure(language, code, figure_id, lang, caption)
+    blocks: DocumentIR = []
+    if fallback is not None:
+        blocks.extend(fallback)
+    elif caption:
+        blocks.append(ParagraphNode(id=f"{figure_id}_caption", lang=lang, spans=[TextSpan(text=caption, bold=True)]))
+    blocks.append(DiagnosticCalloutNode(
+        id=f"diag_{figure_id}", lang=lang, source_id=figure_id, severity="error",
+        summary=f"{language} figure could not be rendered.", stderr_excerpt=str(error)[:600],
+        reader_visible=fallback is None, reader_message="Figure unavailable. The remaining content is retained.",
+        figure_id=external_id,
+    ))
+    return blocks
+
+
+_UNSUPPORTED_DIAGRAM_LANGUAGES = {"mermaid", "graphviz", "dot", "plantuml", "d2", "tikz", "vega", "diagram"}
+
+
+def _parse_markdown_body_to_ir(
+    markdown_text: str, default_lang: str, figure_font_paths: Optional[Sequence[Path]] = None,
+    figure_policy: FigurePolicy = "auto",
+) -> DocumentIR:
+    policy = validate_figure_policy(figure_policy)
     md = (
         MarkdownIt("commonmark")
         .enable("table")
@@ -155,7 +284,7 @@ def parse_markdown_to_ir(markdown_text: str, default_lang: str = "en") -> Docume
             idx += 1
             continue
 
-        # 4. Fenced Code Blocks (`python-stem` vs standard code)
+        # 4. Fenced Code Blocks (`python-stem`, declarative figures, standard code)
         if tok.type == "fence":
             lang_info = (tok.info or "").strip().lower()
             code_body = tok.content.rstrip("\n")
@@ -167,14 +296,50 @@ def parse_markdown_to_ir(markdown_text: str, default_lang: str = "en") -> Docume
                         code=code_body,
                     )
                 )
-            else:
-                blocks.append(
-                    ParagraphNode(
-                        id=_deterministic_id("cod", block_counter, code_body),
-                        lang=default_lang,
-                        spans=[TextSpan(text=code_body, code=True)],
+                block_counter += 1
+                idx += 1
+                continue
+            if lang_info in {"fletcher", "vega-lite"} | _UNSUPPORTED_DIAGRAM_LANGUAGES:
+                metadata, next_idx = _figure_metadata(tokens, idx + 1)
+                external_id = metadata.get("fig-id")
+                figure_id = _deterministic_id("img", block_counter, external_id or code_body)
+                try:
+                    if lang_info in _UNSUPPORTED_DIAGRAM_LANGUAGES:
+                        raise FigureSpecError(f"Markdown diagram language {lang_info!r} has no supported renderer; use fletcher or vega-lite.")
+                    svg, width_pt, derived_alt = render_markdown_figure(
+                        lang_info, code_body, font_paths=figure_font_paths
                     )
+                except Exception as exc:
+                    if not should_degrade(exc, policy):
+                        raise
+                    log_figure_failure(lang_info, external_id or figure_id, exc)
+                    blocks.extend(_figure_failure(lang_info, code_body, figure_id, default_lang, metadata.get("caption"), exc, external_id))
+                else:
+                    blocks.append(
+                        ImageNode(
+                            id=figure_id,
+                            lang=default_lang,
+                            asset_rel_path=SVG_DATA_PREFIX + svg,
+                            alt_text=metadata.get("alt-text") or derived_alt,
+                            caption=metadata.get("caption"),
+                            width_pt=width_pt,
+                            fallback_summary=figure_semantic_summary(lang_info, code_body),
+                            figure_id=external_id,
+                        )
+                    )
+                block_counter += 1
+                # Fig-ID seeds the internal node ID; Alt-Text is passed to the
+                # image for accessibility. Neither is reader-facing prose. The
+                # caption alone is rendered visibly by Typst.
+                idx = next_idx
+                continue
+            blocks.append(
+                ParagraphNode(
+                    id=_deterministic_id("cod", block_counter, code_body),
+                    lang=default_lang,
+                    spans=[TextSpan(text=code_body, code=True)],
                 )
+            )
             block_counter += 1
             idx += 1
             continue
@@ -258,3 +423,37 @@ def parse_markdown_to_ir(markdown_text: str, default_lang: str = "en") -> Docume
         idx += 1
 
     return blocks
+
+
+def parse_markdown_to_ir(
+    markdown_text: str, default_lang: str = "en", figure_font_paths: Optional[Sequence[Path]] = None,
+    figure_policy: FigurePolicy = "auto",
+) -> DocumentIR:
+    """Parse Markdown to blocks, stripping front matter and preserving the list API.
+
+    `python-stem` fences become StemPlotNode; `fletcher` and `vega-lite` fences
+    become inline SVG ImageNode assets. Pass figure_font_paths for non-system fonts.
+    `auto` degrades runtime errors; `strict` raises all errors; `diagnostic` also
+    degrades malformed/unsupported input without exposing raw source to readers.
+    """
+    body, _ = _split_front_matter(markdown_text)
+    return _parse_markdown_body_to_ir(body, default_lang, figure_font_paths, figure_policy)
+
+
+def parse_markdown_to_manifest(
+    markdown_text: str,
+    default_lang: Optional[str] = None,
+    figure_font_paths: Optional[Sequence[Path]] = None,
+    figure_policy: FigurePolicy = "auto",
+) -> DocumentManifest:
+    """Parse Markdown and leading YAML metadata into a validated DocumentManifest.
+
+    `figure_font_paths` supplies fonts for declarative SVG labels; it may also
+    be configured with the UAPE_FONT_PATHS environment variable.
+    """
+    body, metadata = _split_front_matter(markdown_text)
+    fields = _manifest_fields(metadata)
+    if default_lang is not None:
+        fields["default_lang"] = default_lang
+    blocks = _parse_markdown_body_to_ir(body, fields.get("default_lang", "en"), figure_font_paths, figure_policy)
+    return DocumentManifest(blocks=blocks, **fields)

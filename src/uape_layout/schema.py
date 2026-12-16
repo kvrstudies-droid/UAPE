@@ -63,6 +63,8 @@ class ImageNode(BaseBlock):
     alt_text: str
     caption: Optional[str] = None
     width_pt: float = Field(default=360.0, gt=0.0)
+    fallback_summary: Optional[str] = None
+    figure_id: Optional[str] = None
 
 
 class StemPlotNode(BaseBlock):
@@ -88,6 +90,9 @@ class DiagnosticCalloutNode(BaseBlock):
     severity: Literal["warning", "error"] = "error"
     summary: str
     stderr_excerpt: str
+    reader_visible: bool = True
+    reader_message: Optional[str] = None
+    figure_id: Optional[str] = None
 
 
 DocumentBlock = Annotated[
@@ -112,3 +117,7 @@ class DocumentManifest(BaseModel):
     default_lang: str = "en"
     region: str = "US"
     blocks: DocumentIR
+    document_id: Optional[str] = None
+    page_preset: Optional[str] = None
+    font_primary_te: Optional[str] = None
+    font_sans_te: Optional[str] = None

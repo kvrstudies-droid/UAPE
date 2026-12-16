@@ -16,6 +16,7 @@ import matplotlib
 import numpy as np
 
 from uape_layout.ast_guard import StemSecurityViolation, validate_stem_ast
+from uape_layout.rendering_harness import FigureOutputError, audit_png, audit_svg, figure_fallback_blocks
 from uape_layout.schema import (
     DiagnosticCalloutNode,
     DocumentBlock,
@@ -23,7 +24,7 @@ from uape_layout.schema import (
     StemPlotNode,
 )
 
-HARNESS_SCHEMA_VERSION = "2.0.0"
+HARNESS_SCHEMA_VERSION = "3.0.0"
 RENDER_DPI = 300
 
 PALETTE_PRESETS: Dict[str, List[str]] = {
@@ -153,12 +154,12 @@ if not fignums:
 target_fig = None
 for fnum in reversed(fignums):
     candidate = plt.figure(fnum)
-    if candidate.get_axes():
+    if any(ax.has_data() or ax.images or ax.collections or ax.patches or ax.texts or ax.tables or ax.artists for ax in candidate.get_axes()):
         target_fig = candidate
         break
 
 if target_fig is None:
-    raise RuntimeError("STEM figure contains zero populated axes.")
+    raise RuntimeError("STEM figure contains zero populated axes or drawable artists.")
 
 target_fig.savefig(
     {json.dumps(svg_target)},
@@ -400,6 +401,7 @@ def _execute_worker(
         produced_png = sandbox_dir / "out_alpha.png"
         if not produced_svg.exists() or not produced_png.exists():
             raise RuntimeError("Worker completed without emitting both SVG and alpha PNG.")
+        _validate_stem_outputs(produced_svg, produced_png)
 
         out_svg.parent.mkdir(parents=True, exist_ok=True)
         out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -407,6 +409,11 @@ def _execute_worker(
         shutil.move(str(produced_png), str(out_png))
     finally:
         shutil.rmtree(sandbox_dir, ignore_errors=True)
+
+
+def _validate_stem_outputs(svg: Path, png: Path) -> None:
+    audit_svg(svg.read_bytes())
+    audit_png(png.read_bytes())
 
 
 def render_stem_blocks(
@@ -445,10 +452,20 @@ def render_stem_blocks(
         staged_svg_rel = f"{stem_subdir.strip('/')}/{staged_svg_name}"
 
         try:
+            # AST validation must run even for a pre-existing content-addressed cache hit.
+            validate_stem_ast(block.code)
+            if palette_name is not None and palette_name not in PALETTE_PRESETS:
+                raise ValueError(f"Unknown STEM palette preset {palette_name!r}.")
+            from_cache = False
             if cached_svg.exists() and cached_png.exists():
-                shutil.copy2(cached_svg, staged_svg_abs)
-                from_cache = True
-            else:
+                try:
+                    _validate_stem_outputs(cached_svg, cached_png)
+                except (OSError, FigureOutputError):
+                    cached_svg.unlink(missing_ok=True)
+                    cached_png.unlink(missing_ok=True)
+                else:
+                    from_cache = True
+            if not from_cache:
                 _execute_worker(
                     user_code=block.code,
                     out_svg=cached_svg,
@@ -456,8 +473,7 @@ def render_stem_blocks(
                     palette_override=palette_name,
                     policy=active_policy,
                 )
-                shutil.copy2(cached_svg, staged_svg_abs)
-                from_cache = False
+            shutil.copy2(cached_svg, staged_svg_abs)
 
             elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             updated_node = block.model_copy(update={"svg_rel_path": staged_svg_rel})
@@ -481,9 +497,11 @@ def render_stem_blocks(
                 severity="error",
                 summary="Strict sandbox containment unavailable on host; execution blocked.",
                 stderr_excerpt="bwrap/prlimit required when SandboxPolicy.mode == 'strict_bwrap'.",
+                reader_message="Figure unavailable. The remaining content is retained.",
             )
+            fallback, diag = figure_fallback_blocks(block, diag)
             diagnostics.append(diag)
-            updated_blocks.append(diag)
+            updated_blocks.extend(fallback)
         except (StemSecurityViolation, Exception) as exc:
             summary = (
                 "STEM block rejected by static AST security policy."
@@ -497,9 +515,11 @@ def render_stem_blocks(
                 severity="error",
                 summary=summary,
                 stderr_excerpt=str(exc)[:600],
+                reader_message="Figure unavailable. The remaining content is retained.",
             )
+            fallback, diag = figure_fallback_blocks(block, diag)
             diagnostics.append(diag)
-            updated_blocks.append(diag)
+            updated_blocks.extend(fallback)
 
     updated_manifest = manifest.model_copy(update={"blocks": updated_blocks})
     return Stage2BatchResult(
