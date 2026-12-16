@@ -30,6 +30,79 @@ The SVG audit is static: it rejects active content, external references, unsafe 
 
 Reader-visible diagnostics contain only: `Figure unavailable. The remaining content is retained.` When a semantic list, table or summary exists, the diagnostic is hidden from readers but remains available to agents. Captions are preserved. `Fig-ID` and `Alt-Text` are not reader-facing prose; `Fig-ID` is retained as internal metadata and `Alt-Text` is passed to the PDF image for assistive technology.
 
+## Source-aware visual critic and fail-closed gates
+
+The original incident passed every gate that existed at the time: Typst
+exited 0, fonts were embedded, and the Tier-1 ink-collision audit only
+compared body words against figure rectangles — it could not see inside a
+figure. The critic now has source, intent, and an explicit verdict, and
+every layer fails closed:
+
+- **Expected labels from source.** The Markdown parser records each
+  figure's exact source labels (Fletcher node/edge labels, Vega-Lite
+  titles/categories/values) on `ImageNode.expected_labels`. Typst
+  pathifies SVG-internal labels when embedding, so those strings are not
+  extractable as PDF text: they are verified instead by the renderer's
+  label-lane geometry (overlap/fit is a render-time error), the
+  source-vs-render fidelity check below, and the VLM/baseline gates which
+  see pixels. Captions — which are real PDF text — are asserted with the
+  proven Telugu-tolerant matcher against the centered figure box, and a
+  missing caption is a `missing_label` error, not a silent pass.
+- **Deterministic PDF geometry audit** (`vision_critic.audit_pdf_text_geometry`):
+  page-edge/safety-margin violations, text escaping a figure container
+  (area-fraction gated so contour-wrapped text does not false-positive),
+  colliding text runs (both-axes ≥2pt, so Telugu bbox padding from
+  complex-script extraction cannot fail the build), U+FFFD tofu, silent
+  font substitution (e.g. Telugu set in DejaVu), WCAG 1.4.3/1.4.11
+  contrast, blank/broken figures, and downscale illegibility at the
+  configured DPI. Figure boxes are centered exactly the way `master.typ`
+  places non-contour images, matching `audit_pdf_figures`; drawing rects
+  are padded so axis-aligned strokes (zero-height bboxes in PyMuPDF)
+  count as ink.
+- **Figure fidelity** (`vision_critic.audit_figure_fidelity`): each
+  non-contour inline-SVG figure is re-rendered from its editable source
+  through the same Typst engine and SSIM-compared against its crop in the
+  delivered PDF (error <0.90, warning <0.97). A label erased by a mask,
+  clipped at embed time, or scaled out of its box makes the crop diverge
+  from the source render even though no PDF text exists to inspect.
+- **SVG mask audit** (`vision_critic.audit_svg_masks`): any opaque white
+  fill smaller than the canvas is an `opaque_mask` error — the exact
+  FIG-CANOV-01 signature of masks erasing connectors. A full-canvas white
+  background is allowed.
+- **Verdict plumbing.** `verdict_from_defects` maps defects to
+  `pass`/`warn`/`fail`. `run_convergent_layout` folds error defects into
+  the badness score, records an audit trail (including a SHA-256
+  fingerprint of the VLM evidence), and reports
+  `stop_reason="visual_defects_remain"` with `converged=False` instead of
+  claiming a fixed point while error defects persist.
+- **Full-resolution VLM packages.** The convergence engine now renders
+  evidence at 300 DPI (not 108), builds a package per figure-bearing
+  spread — not only "complex" spreads, because a single-figure spread was
+  the incident blind spot — and carries editable source, expected labels,
+  per-figure intents, native-resolution crops, and overlapping full-res
+  tiles. The VLM judges the render against that intent, never pixels
+  alone. Fingerprints are recorded for auditability.
+- **Typst preflight** (`uape_layout.typst_preflight`): the pinned Typst
+  has no `--strict`/deny-warnings flag and exits 0 on warnings, so the
+  renderer uses `compile_with_warnings` and raises on any warning
+  (unknown font family included). A font-coverage gate fails when any
+  manifest codepoint has no covering font (tofu / silent substitution
+  would otherwise ship). `typst-package-check` and `typst-lens --strict`
+  are used when installed; their absence degrades to the local
+  manifest/coverage checks and is recorded, never silently passed.
+- **Visual regression** (`uape_layout.visual_regression`): dependency-free
+  pixel diff + SSIM (global and local tiles) + 64-bit pHash against an
+  approved baseline PDF. The verdict requires all gates to hold so a high
+  global SSIM cannot mask a small defect; thresholds are documented
+  starting points and must be calibrated on known-good/known-bad pairs.
+  `run_prepress_qa_gate(..., visual_baseline_pdf=..., visual_critic=True)`
+  wires both the critic and the baseline into the prepress gate.
+
+`ChapterExecutionSummary.visual_defects` carries the defect list for every
+chapter so batch builds can gate on it. QA reports never claim PDF/UA
+certification: `verapdf_status` can be `tool_unavailable`, and a clean
+`typst-lens` report is a layout preflight pass only.
+
 ## Agent-triggering harness
 
 Install the checkout, then run:

@@ -276,6 +276,25 @@ def _color_is_visible(color: Any) -> bool:
     return False
 
 
+def _padded_drawing_rect(drawing: dict, pad: float = 0.75) -> "pymupdf.Rect":
+    """Drawing rect padded so axis-aligned strokes still intersect.
+
+    PyMuPDF reports a horizontal/vertical line's bbox with zero height/width
+    and treats such rects as empty, so a plain ``intersects`` misses them —
+    a figure whose only ink is an axis-aligned stroke would look blank.
+    """
+    import pymupdf
+
+    rect = pymupdf.Rect(drawing["rect"])
+    if rect.y0 == rect.y1:
+        rect.y0 -= pad
+        rect.y1 += pad
+    if rect.x0 == rect.x1:
+        rect.x0 -= pad
+        rect.x1 += pad
+    return rect
+
+
 def audit_pdf_figures(
     pdf_bytes: bytes,
     blocks: Sequence[DocumentBlock],
@@ -334,7 +353,7 @@ def audit_pdf_figures(
             drawings = page.get_drawings()
             visible = [
                 drawing for drawing in drawings
-                if pymupdf.Rect(drawing["rect"]).intersects(rect)
+                if _padded_drawing_rect(drawing).intersects(rect)
                 and (_color_is_visible(drawing.get("color")) or _color_is_visible(drawing.get("fill")))
             ]
             images = [image for image in page.get_image_info() if pymupdf.Rect(image["bbox"]).intersects(rect)]

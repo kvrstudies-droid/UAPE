@@ -44,6 +44,7 @@ class ChapterExecutionSummary:
     final_badness: float
     elapsed_ms: float
     diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
+    visual_defects: List[Dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
@@ -141,7 +142,7 @@ def _run_single_chapter_task(
         max_outer_passes=int(config_dict.get("max_outer_passes", 4)),
         min_lines_per_side=int(config_dict.get("min_lines_per_side", 2)),
         min_last_line_ratio=float(config_dict.get("min_last_line_ratio", 0.22)),
-        vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 108)),
+        vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 300)),
     )
 
     conv: ConvergenceResult = run_convergent_layout(
@@ -168,6 +169,7 @@ def _run_single_chapter_task(
         final_badness=final_badness,
         elapsed_ms=elapsed_ms,
         diagnostics=diagnostics,
+        visual_defects=[d.model_dump(mode="json") for d in conv.visual_defects],
     )
     return chapter_index, conv.layout_state, conv.palette_overrides, summary
 
@@ -316,7 +318,7 @@ def build_archival_book(
         "max_outer_passes": max_outer_passes,
         "min_lines_per_side": 2,
         "min_last_line_ratio": 0.22,
-        "vlm_render_dpi": 108,
+        "vlm_render_dpi": 300,
     }
 
     chapter_outputs: Dict[int, Tuple[Dict[str, Any], Dict[str, str], ChapterExecutionSummary]] = {}
