@@ -8,6 +8,8 @@
 
 Figure-specific implementation details, the FIG-CANOV-01 incident explanation, policy matrix, and the CI/agent-triggering harness are documented in [Figure rendering safeguards](docs/rendering-safeguards.md).
 
+The markdown ingestion contract decision (FICS partial adoption: raw-HTML and `:::`-fence fail-fast lints, math/currency conformance vectors, rejected clauses, and non-claims) is recorded in [ADR-0001](docs/ingestion-contract-decision.md).
+
 `uape-layout-engine` is a deterministic, multi-stage document composition and archival publishing pipeline built in Python and Typst (`v0.15+`).
 
 - **Problem Solved:** Standard LLM-to-PDF pipelines suffer from Typst/LaTeX markup injection crashes, untrusted plotting code execution, rectangular-only figure wrapping around irregular charts, single-pass pagination limits (orphan headings, multi-line widows/orphans, underfull trailing pages), and visual layout defects (text-over-ink collisions, portraits gazing off the outer trim, discordant adjacent chart palettes).
