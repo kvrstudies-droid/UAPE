@@ -79,6 +79,16 @@ fail closed (`LCC-FNT-001`).
 5. `block_order` MUST equal the IR block order unless a placement
    decision records an explicit, provenance-carrying reorder; IR order is
    the default and the tested case.
+6. **Opt-in entry point (R-LCC-3.5):** layout composition is opt-in
+   via `plan_to_layout_state(plan)` passed to
+   `renderer.render(layout_state=...)` — the state carries `lcc_plan`
+   provenance plus derived `overrides`/`block_order`. Without the
+   opt-in (no `layout_state`, or empty), the render MUST be
+   **byte-identical** to the pre-LCC default path (SHA-256 pinned in
+   `tests/baselines/lcc_probe_v1.json`, control
+   `test_default_path_byte_identity`). With the opt-in, the plan MUST
+   be consumed: the state reaches `sys_inputs` and the output differs
+   from the default path (`test_optin_consumes_plan`).
 
 ## 4. Measurement contract (Typst is the source of truth)
 
@@ -95,6 +105,13 @@ fail closed (`LCC-FNT-001`).
 4. Hint-vs-measure divergence MUST be reported in the verification
    report (informational, non-fatal); only measured values feed
    constraint checks.
+5. **Available space and `1fr` (workaround consistency):** available
+   space MUST be computed in Python as page − margins from `PageSetup`
+   and cross-checked against a Typst `layout` probe (they MUST agree);
+   `measure` MUST NEVER be called on a `1fr` block — `measure` of a
+   `1fr` block returns `0.0` (verified fact, §3 capability table), so
+   remaining-height questions use `layout`. The engine's probe generator
+   contains no `1fr` (grep control) — **R-LCC-4.5**.
 
 ## 5. Solver contract (bounded, deterministic, fail-closed)
 
@@ -156,16 +173,40 @@ fail closed (`LCC-FNT-001`).
 6. Face detection, seam carving, colorthief, `cv2.saliency` module: NOT
    used (ADR-0005 §5 — module absent from this OpenCV build; others
    deferred/rejected).
+7. **Calibration fixture (anti-drift):** the saliency/quiet-zone
+   calibration is committed under `tests/baselines/lcc_calibration/`
+   (synthetic images + expected peaks/quiet zones + tolerances +
+   reason). The gate MUST fail if measured values drift from the
+   manifest beyond tolerance, or if the manifest's calibration
+   constants disagree with this module's constants —
+   **R-LCC-7.6**.
 
 ## 8. Visual verification (in the loop)
 
-1. `visual_regression.py` (`compare_page`) MUST be wired as a test: a
-   committed deterministic probe baseline (`tests/baselines/lcc_probe_v1.png`)
-   compared against a fresh render at 150 dpi with the existing
-   thresholds (SSIM ≥ 0.995 / blurred ≥ 0.999 / tile gates / pixel
-   fraction ≤ 0.005 / pHash evidence-only) — **R-LCC-11.1**.
+1. `visual_regression.py` (`compare_page_images`) MUST be wired as a
+   test: a committed deterministic probe baseline
+   (`tests/baselines/lcc_probe_v1.png`) compared against a fresh render
+   at 150 dpi with the existing thresholds (SSIM ≥ 0.995 / blurred ≥
+   0.999 / tile gates / pixel fraction ≤ 0.005 / pHash evidence-only) —
+   **R-LCC-11.1**. Thresholds are resolution-independent **ratios**;
+   page-size generalization (A4, 200×300, 400×600 at fixed 150 dpi) MUST
+   be tested; cross-dpi threshold behaviour is a recorded non-claim
+   (§11) — **R-LCC-8.5**.
+1b. **Baseline provenance (anti-silent-regeneration):**
+   `tests/baselines/lcc_probe_v1.json` MUST record: probe-source
+   (`lcc_probe_v1.typ`) SHA-256, baseline-image SHA-256, engine/LCC
+   versions, all calibration constants, and a non-empty `reason`. The
+   gate recomputes both hashes and compares constants to the module; any
+   mismatch — or a baseline update without a `reason` — fails closed
+   (`LCC-SCH-001`) — **R-LCC-11.3**.
 2. Same-machine determinism: two renders of the probe MUST be
    byte-identical (EPOCH_ZERO timestamps, FA fonts) — **R-LCC-10.3**.
+   Determinism claims are pinned to declared dependency versions —
+   **R-LCC-10.4**: `kiwisolver` declared as a direct dependency
+   (`>=1.5,<1.6`), `numpy` floored to `>=2.4,<3`, `cv2` as declared
+   (`>=4.10,<5`); tested builds (cv2 4.14.0, numpy 2.4.6, kiwisolver
+   1.5.1) are recorded in ADR-0005 §9. Cross-environment byte
+   equivalence is a non-claim (§11).
 3. Verification issues that MUST stop delivery: margin overflow,
    word overlap, page-budget excess, font-inventory mismatch, missing
    alt text on figures (structure channel), schema drift, determinism
@@ -178,6 +219,18 @@ fail closed (`LCC-FNT-001`).
    inside); overlap uses word-level bbox IoU > 0.25 with a bbox
    intersection prefilter (normal flow never overlaps words); controls
    prove detection on synthetic overlap and silence on a clean render.
+5. **Scope boundary with `vision_critic` (R-LCC-8.6):** LCC's word-IoU
+   detector covers **text-word** overlap only. Figure/drawing ink
+   collisions (standalone figure rect over body words) are owned by
+   `vision_critic.audit_ink_collisions` (Tier-1) — LCC MUST NOT
+   duplicate that check, and a control MUST prove the boundary is not a
+   hole: a figure-collision case is caught by `vision_critic` while LCC
+   word-IoU stays silent (and vice versa for word overlap).
+6. **Widow/orphan costs guard (R-LCC-8.7):** LCC does not implement or
+   directly assert `text.costs` behaviour (non-claim, §11); it MUST NOT
+   regress the policy — `master.typ` still sets
+   `costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%)`
+   (grep guard control).
 
 ## 9. What landed where (dual channel)
 
@@ -190,6 +243,25 @@ fail closed (`LCC-FNT-001`).
    `locate` page/x/y probes, `alt` fields — **R-LCC-9.2/9.3**.
 3. Both channels MUST be exercised by controls; neither is assumed
    correct from documentation alone.
+4. **Reconciliation policy (disagreement is a defect, never a silent
+   pass) — R-LCC-9.4:**
+   - Each channel gates its own domain and **both MUST pass** for a
+     PASS verdict (`verify_render` = union of all issues; empty = pass).
+   - **Precedence on shared facts:** the structure channel
+     (`typst.query`) is authoritative for *declared intent* (which
+     image elements/figures/alt exist in the source); the positions
+     channel (pymupdf) is authoritative for *landed geometry* (what is
+     actually in the PDF, in points). Neither overrides the other —
+     equality is required where both observe the same fact.
+   - **Shared fact v1:** image-element count — distinct `image`
+     sources in the structure channel vs distinct raster images in the
+     positions channel. A mismatch emits **`LCC-REC-001`** with both
+     values in the detail (structured disagreement record).
+   - Word-level overlap and margin overflow are positions-only (the
+     structure channel has no geometry); figure-level ink collisions
+     are `vision_critic`-only (§8.5) — LCC does not duplicate them.
+   - Scope: repeated-image-on-multiple-pages layouts are outside LCC v1
+     (known limitation of the count comparison; §11 non-claim).
 
 ## 10. Failure taxonomy (fail-closed)
 
@@ -209,6 +281,7 @@ set (tested), and any code not defined here MUST NOT be emitted.
 | `LCC-ACC-001` | accessibility | figure missing alt text (structure channel) |
 | `LCC-SCH-001` | schema | plan ≠ checked-in schema (drift) / plan fails validation |
 | `LCC-BGT-001` | budget | page count exceeds plan page budget |
+| `LCC-REC-001` | reconciliation | the two what-landed-where channels disagree on a shared fact (§9.4) — structured defect, fail closed |
 
 ## 11. Non-claims
 
@@ -217,7 +290,19 @@ saliency-equals-human-attention claim (computational proxy only) · no
 gradient global optimization · no cross-document learning · no
 multi-column v1 · Pang et al. web results not claimed for print ·
 seam carving out of scope · no claim of pixel coordinates from Typst
-measure (points) · hint values are never quality claims.
+measure (points) · hint values are never quality claims ·
+**cross-environment byte-reproducibility of plans/renders is NOT
+verified** (kmeans/FFT/kiwisolver behaviour pinned only to the tested
+builds — cv2 4.14.0, numpy ≥ 2.4, kiwisolver 1.5.1; the calibration
+fixture detects drift in-environment) · **`text.costs` (widow/orphan)
+effect is verified by the existing convergence audits, not by LCC
+directly; LCC only guards that `master.typ` still sets the costs policy
+(grep control) and does not regress it** · cross-dpi (non-150)
+visual-regression threshold behaviour untested · repeated-image-on-
+multiple-pages reconciliation out of scope · the full `vision_critic`
+Tier-1/Tier-2 suite is not re-verified by LCC (only the figure-collision
+boundary control) · no CI cross-version matrix (deliberate: single
+pinned env; trigger = first reported cross-env plan-byte divergence).
 
 ## 12. Clause → control map
 
@@ -227,19 +312,43 @@ measure (points) · hint values are never quality claims.
 | R-LCC-1.4 | `test_measure_probe_is_truth_for_heights`, `test_measure_probe_failure_is_msr` |
 | R-LCC-2.1 / R-LCC-2.4 | `test_plan_schema_roundtrip_and_drift`, `test_columns_v1_restricted` |
 | R-LCC-3.1 / R-LCC-3.2 | `test_schema_drift`, `test_example_plan_validates` |
+| R-LCC-3.5 | `test_default_path_byte_identity`, `test_optin_absent_layout_state_byte_identical`, `test_optin_consumes_plan` |
 | R-LCC-4.4 | `test_palette_deterministic` |
+| R-LCC-4.5 | `test_available_space_matches_layout_probe`, `test_no_1fr_in_measure_probes` |
 | R-LCC-5.3 / R-LCC-5.4 | `test_infeasible_image_box_fails_closed`, `test_solver_bounds` |
 | R-LCC-6.1 / R-LCC-6.3 | `test_image_analysis_contract_fields`, `test_no_silent_upscale_both_directions`, `test_missing_image_fails_closed` |
 | R-LCC-7.1 / R-LCC-7.2 / R-LCC-7.3 / R-LCC-7.5 | `test_saliency_positive_control`, `test_saliency_negative_control`, `test_quiet_zone_framed_control`, `test_wcag_contrast_recorded` |
+| R-LCC-7.6 | `test_calibration_fixture_no_drift` |
 | R-LCC-8.1 / R-LCC-8.2 / R-LCC-8.4 | `test_overflow_negative_control`, `test_overlap_negative_control`, `test_page_budget_negative_control`, `test_positions_channel_pymupdf` |
-| R-LCC-9.1 / R-LCC-9.2 / R-LCC-9.3 | `test_positions_channel_pymupdf`, `test_structure_channel_query`, `test_alt_text_missing_fails_closed` |
+| R-LCC-8.5 | `test_page_size_generalization` |
+| R-LCC-8.6 | `test_figure_collision_boundary_vision_critic` |
+| R-LCC-8.7 | `test_master_typ_costs_policy_untouched` |
+| R-LCC-9.1 / R-LCC-9.2 / R-LCC-9.3 | `test_positions_channel_pymupdf`, `test_structure_channel_query`, `test_alt_text_missing_fails_closed`, `test_typst_query_signature_regression` |
+| R-LCC-9.4 | `test_reconcile_disagreement_unit`, `test_reconcile_disagreement_integration` |
 | R-LCC-10.1 / R-LCC-10.2 / R-LCC-10.3 | `test_plan_reproducible_bytes`, `test_palette_deterministic`, `test_render_deterministic_bytes` |
-| R-LCC-11.1 / R-LCC-11.2 | `test_visual_baseline_passes`, `test_visual_baseline_detects_change` |
+| R-LCC-10.4 | `test_dependency_pins_declared` |
+| R-LCC-11.1 / R-LCC-11.3 | `test_visual_baseline_passes`, `test_visual_baseline_detects_change`, `test_baseline_provenance_gate`, `test_baseline_provenance_tamper_fails` |
 | R-LCC-12.1 / R-LCC-12.2 | `test_failure_code_set_matches_contract`, `test_cli_check_passes`, `test_cli_schema_out` |
 | R-LCC-13.1 | `test_clause_control_matrix` |
 
-## 13. Versioning
+## 13. Versioning and amendments
 
 Fail-closed: any contract change bumps the version. Plans carry
 `lcc_version`; a plan whose `lcc_version` ≠ the module's `LCC_VERSION`
 MUST fail closed (`LCC-SCH-001`). No compatibility layers in v1.
+
+**Amendment registry.** Semantic changes (plan schema fields, solver
+bounds/thresholds, failure-code meaning) MUST bump the version AND the
+file names (`layout-composition-<ver>.{md,schema.json}`). Non-semantic
+hardening amendments that add only verification clauses, controls,
+reconciliation policy, provenance gates, and non-claims — with the plan
+schema, solver bounds, thresholds, and existing failure-code semantics
+unchanged — are recorded here with an id instead of a file rename:
+
+- **A1 (2026-12-17, adversarial-hardening closure):** adds
+  `LCC-REC-001` (reconciliation, §9.4), clauses R-LCC-3.5, 4.5, 7.6,
+  8.5, 8.6, 8.7, 9.4, 10.4, 11.3, the baseline-provenance gate,
+  cross-environment non-claims, and the process record in ADR-0005 §9.
+  Plan schema semantics, solver bounds, analysis thresholds, and the
+  meaning of the original eleven codes are unchanged; `LCC_VERSION`
+  remains `1.0.0`.

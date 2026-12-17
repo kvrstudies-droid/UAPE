@@ -114,7 +114,7 @@ maintenance evidence (§3.18), every solver bounded (§5).
 
 | Candidate | Disposition | Why |
 | --- | --- | --- |
-| Spectral-residual saliency (Hou & Zhang 2007) | **Adopt — numpy implementation** (module `cv2.saliency` unavailable) | ~15-line log-spectrum residual, fully specified, controllable with positive/negative probes |
+| Spectral-residual saliency (Hou & Zhang 2007) | **Adopt — numpy implementation** (module `cv2.saliency` unavailable) | ~15-line log-spectrum residual, fully specified, controllable with positive/negative probes. **Why not wait for `cv2.saliency`:** the module lives in opencv-*contrib*; adopting it means a new heavy dependency (`opencv-contrib-python-headless`) for one primitive, while the numpy substitute is ~15 lines, fully specified by the paper, and *calibrated* against committed fixtures (`tests/baselines/lcc_calibration/`: blob-TL 11.107, blob-BR 23.639, uniform 1.002, framed quiet zones = margins). **Switch trigger:** re-evaluate only if (a) contrib becomes a dependency for other justified features AND (b) `cv2.saliency` beats the calibrated substitute on a documented benchmark with the same controls — adoption would then follow the same calibration-fixture discipline (values re-recorded with a reason) |
 | Entropy / variance quiet-zone maps | **Adopt** | plain `cv2`/numpy, deterministic |
 | Shi-Tomasi corners (`cv2.goodFeaturesToTrack`) | **Adopt** — focal-point tiebreak | installed, deterministic |
 | `cv2.kmeans` palette (fixed seed, fixed attempts) | **Adopt** | replaces colorthief with a deterministic, already-installed equivalent |
@@ -208,4 +208,33 @@ clearance beyond OFL-only fonts (ADR-0004 posture) · no claim that
 saliency equals human attention (Hou–Zhang is a computational proxy) ·
 no gradient-based global optimization (LayoutRectifier-style) · no
 cross-document style learning · Pang et al. results are not claimed to
-transfer to print · LCC v1 does not reflow math layout (mitex unchanged).
+transfer to print · LCC v1 does not reflow math layout (mitex unchanged)
+· **cross-environment byte-reproducibility of plans/renders is not
+verified** (pinned to cv2 4.14.0 / numpy ≥ 2.4 / kiwisolver 1.5.1 —
+contract §11) · **`text.costs` widow/orphan effect is owned by the
+existing convergence audits, not asserted by LCC directly** (grep guard
+only, contract §8.7) · cross-dpi visual-regression thresholds untested ·
+no CI cross-version matrix (deliberate; trigger = first reported
+cross-env plan-byte divergence).
+
+## 9. Process record (hardening closure, amendment A1)
+
+Events and decisions recorded during the adversarial-hardening pass
+(2026-12-17) — each is fixed, accepted, or deferred-with-trigger, never
+silent:
+
+| Event | Disposition | Evidence |
+| --- | --- | --- |
+| **PR #6 (external event):** user-side merge of the font-triage state (`71f5e65`) into `main` mid-session (merged 2026-12-17T10:36Z, merge commit `94f0b77`) while LCC work continued on the session branch | **Accepted** — no action; LCC commits (`f40cdab`, `0e3e0cc`, `c5e7de2`) follow on `arena/0ef20f2a-uape` | `gh pr view 6` state MERGED; branch history |
+| **`.gitignore` exception `!tests/baselines/*.png`** | **Fixed as a decision** — the repo ignores `*.png` globally; committed visual baselines are *required evidence* (R-LCC-11.1), so baselines are carved out explicitly with a comment rather than force-added (`git add -f` would hide the intent) | `.gitignore` lines 23-25; baseline tracked in `c5e7de2` |
+| **`elapsed_ms` determinism bug** — wall-clock in `ConstraintReport` made plan bytes differ across runs; caught by the `test_plan_reproducible_bytes` control during development | **Fixed** — field removed from the artifact; contract §5.2 amended (wall-clock may be logged, never stored); `plan_reproducible_bytes` guard permanent | contract §5.2/§10.1; test `test_plan_reproducible_bytes` |
+| **Branch pinning** — all LCC work on `arena/0ef20f2a-uape` (harness requirement; branched from `d32687b` of `main`) | **Accepted harness deviation** — recorded here; no other branch touched | session branch note |
+| **Cross-channel disagreement had no policy** (gap 1) | **Fixed** — reconciliation policy + `LCC-REC-001` (contract §9.4, amendment A1); integration control uses `#hide(image(...))` (query sees 1, PDF lands 0) | `test_reconcile_disagreement_*` |
+| **Default-path byte identity vs pre-LCC** (gap 2) | **Fixed** — SHA-256 `9976184c…b2fa6` (14,793 B) computed identically in a `71f5e65` worktree and post-LCC; pinned in `tests/baselines/lcc_probe_v1.json` + test | `test_default_path_byte_identity` |
+| **Baseline provenance was presence-only** (gap 3) | **Fixed** — manifest with probe/image hashes, calibration constants, engine versions, mandatory `reason`; gate recomputes everything (`layout_composition check`) | contract §8.1b; `verify_baseline_manifest` |
+| **Dependency pins** (gap 4) | **Fixed** — `kiwisolver>=1.5,<1.6` declared direct; `numpy>=2.4,<3` floor; cv2 range already pinned. Tested builds: cv2 4.14.0, numpy 2.4.6, kiwisolver 1.5.1. **No CI cross-version matrix — deliberate decision** (single pinned env; trigger = first reported cross-env plan-byte divergence) | `pyproject.toml`; `test_dependency_pins_declared` |
+| **Cross-environment byte-reproducibility** | **Accepted non-claim** — FFT/kmeans/kiwisolver equivalence across platforms/BLAS builds not verified; calibration fixture detects in-environment drift | contract §11; ADR §8 |
+| **`cv2.saliency` absence** (gap 8) | **Fixed as a recorded decision** — numpy substitute adopted now (rationale + switch trigger in §5); calibration fixture committed with tolerances | `tests/baselines/lcc_calibration/`; `test_calibration_fixture_no_drift` |
+| **Figure-collision boundary** (gap 9) | **Fixed** — scope split documented (contract §8.5) and proven: `vision_critic` catches the figure case while LCC word-IoU stays silent on the same PDF | `test_figure_collision_boundary_vision_critic` |
+| **`text.costs` was "partial"** (gap 11) | **Accepted non-claim with grep guard** — direct widow-orphan assertion belongs to convergence audits; LCC guards the policy line in `master.typ` only | contract §8.7/§11; `test_master_typ_costs_policy_untouched` |
+| **Contract amendment without file rename** (gap-closure mechanism) | **Fixed** — amendment registry in contract §13 (A1): non-semantic hardening recorded in place; any semantic change (plan fields, bounds, thresholds, code meaning) MUST bump version + file names | contract §13 |

@@ -108,6 +108,14 @@ This file is the content/working contract for AI agents in this repository
   PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. .venv/bin/python -m pytest -q
   ```
 
+- **Opt-in entry point (R-LCC-3.5):** layout composition is opt-in at
+  render time — `plan = build_plan(...)` then
+  `renderer.render(layout_state=plan_to_layout_state(plan))`. The state
+  carries `lcc_plan` provenance + derived `overrides`/`block_order`
+  (keys `master.typ` already honours). **Without the opt-in the render
+  is byte-identical to the pre-LCC default path** (SHA-256 pinned in
+  `tests/baselines/lcc_probe_v1.json`, tested). It is NOT a front-matter
+  key — the CWC envelope stays closed (authoring kit §F).
 - Rules that are easy to break (each has a failing control): Typst
   `measure`/`query` is the source of truth (Python estimates are hints,
   labelled `*_hint`, never pass/fail); every `family_hint` must be an FA
@@ -115,10 +123,14 @@ This file is the content/working contract for AI agents in this repository
   no silent upscales (`upscale_required` both directions tested); image
   boxes through kiwisolver with REQUIRED bounds (infeasible →
   `LCC-CST-001`, fail closed); saliency/quiet-zone thresholds are
-  calibrated (blob ≥ 5, uniform < 3, quiet = 10 % activity bands); visual
-  baseline `tests/baselines/lcc_probe_v1.png` is wired into tests — do not
-  regenerate it without recording why; overlap/overflow use word boxes
-  (4 pt margin tolerance). Failure codes are exactly the 11 in contract §10.
+  calibrated (blob ≥ 5, uniform < 3, quiet = 10 % activity bands) and
+  drift-guarded by `tests/baselines/lcc_calibration/`; visual baseline
+  `tests/baselines/lcc_probe_v1.{typ,png,json}` is provenance-gated —
+  regeneration requires a manifest `reason` or `layout_composition check`
+  fails; overlap/overflow use word boxes (4 pt margin tolerance);
+  figure-ink collisions belong to `vision_critic` (contract §8.5);
+  channel disagreement on a shared fact is `LCC-REC-001`, never a silent
+  pass (§9.4). Failure codes are exactly the 12 in contract §10.
 
 ## Decisions already recorded (do not re-litigate without new evidence)
 

@@ -50,13 +50,47 @@ layouts in UAPE under the layout-composition contract.
 10. **Prove it.** One control per clause (contract §12), full suite
     green (baseline 224 + 1 + LCC controls), CI gate step green.
 
-## Failure codes (exactly these 11)
+## Entry point (opt-in, R-LCC-3.5)
+
+```python
+plan = build_plan(manifest, font_manifest, image_paths)      # compose
+state = plan_to_layout_state(plan)                           # lcc_plan + overrides
+out = renderer.render(stage3, layout_state=state)            # consume
+issues = verify_render(out.pdf_bytes, source_bytes, plan)    # both channels + reconciliation
+```
+
+Without the opt-in (`layout_state=None`/`{}`) the render is **byte-identical
+to the pre-LCC default path** (SHA-256 pinned in
+`tests/baselines/lcc_probe_v1.json`). With it, `sys_inputs.layout_state`
+carries `lcc_plan` (provenance) and derived `overrides`/`block_order` that
+`master.typ` already honours. Not a front-matter key — the CWC envelope
+stays closed (authoring kit §F).
+
+## Reconciliation (R-LCC-9.4)
+
+Both channels gate independently and **both must pass** (union of issues =
+PASS iff empty). On shared facts: query = declared intent, pymupdf = landed
+geometry; equality required; disagreement → `LCC-REC-001` with both values
+(structured defect, never a silent pass). Word overlap/OVF = positions
+channel only; figure-ink collisions = `vision_critic` only (§8.5 boundary
+control).
+
+## Failure codes (exactly these 12)
 
 `LCC-CLS-001` classification · `LCC-MSR-001` measurement ·
 `LCC-CST-001` constraint · `LCC-OVF-001` overflow · `LCC-OVL-001`
 overlap · `LCC-FNT-001` font · `LCC-IMG-001` image · `LCC-DET-001`
 determinism · `LCC-ACC-001` accessibility · `LCC-SCH-001` schema ·
-`LCC-BGT-001` page budget.
+`LCC-BGT-001` page budget · `LCC-REC-001` cross-channel disagreement.
+
+## Baseline & calibration provenance (R-LCC-11.3 / R-LCC-7.6)
+
+`tests/baselines/lcc_probe_v1.{typ,png,json}` — probe source, image,
+calibration constants, engine versions, and a mandatory `reason`, all
+hash-checked by `python -m uape_layout.layout_composition check`.
+`tests/baselines/lcc_calibration/` re-measures the saliency substitute
+(blob-TL ≈ 11.1, blob-BR ≈ 23.6, uniform ≈ 1.0, framed quiet zones ≈
+margins) within recorded tolerances. Silent regeneration fails the gate.
 
 ## Triggers (deferred, not rejected)
 

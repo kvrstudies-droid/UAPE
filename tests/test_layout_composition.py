@@ -507,19 +507,12 @@ def test_missing_image_fails_closed(font_manifest, probe_manifest):
 
 @pytest.fixture(scope="module")
 def probe_png() -> bytes:
+    """Baseline render from the COMMITTED probe source (single source of
+    truth: tests/baselines/lcc_probe_v1.typ, hash-pinned by the
+    provenance manifest — R-LCC-11.3)."""
     import typst
 
-    src = (
-        "#set page(width: 300pt, height: 300pt, margin: (x: 24pt, y: 24pt))\n"
-        "#set text(font: \"Noto Sans Telugu\", size: 11pt)\n"
-        "#set text(lang: \"te\")\n"
-        "= LCC visual probe\n"
-        "Deterministic layout probe for visual regression: body text,\n"
-        "a #text(fill: rgb(\"#8b1e3f\"))[colored span], and Telugu తెలుగు digits 0123456789.\n"
-        "#figure(rect(width: 120pt, height: 60pt, fill: rgb(\"#2b5f8e\")),\n"
-        "  caption: [Probe figure])\n"
-        "Closing line for the baseline render.\n"
-    )
+    src = (lcc.BASELINE_DIR / "lcc_probe_v1.typ").read_text(encoding="utf-8")
     return typst.compile(
         src.encode("utf-8"),
         format="png",
@@ -568,7 +561,7 @@ def test_failure_code_set_matches_contract():
         f"contract §10 vs module mismatch: only-contract={named - set(FAILURE_CODES)} "
         f"only-module={set(FAILURE_CODES) - named}"
     )
-    assert len(FAILURE_CODES) == 11
+    assert len(FAILURE_CODES) == 12  # 11 original + LCC-REC-001 (A1)
 
 
 def test_cli_check_passes(capsys):
@@ -583,6 +576,446 @@ def test_cli_schema_out(tmp_path):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["$schema"].endswith("2020-12/schema")
     assert "Layout Plan" in data.get("title", "") or "LayoutPlan" in json.dumps(data)
+
+
+# ==========================================================================
+# Adversarial-hardening closure (amendment A1) — twelve gap controls
+# ==========================================================================
+
+
+def _default_render(layout_state=None, tag: str = "r") -> bytes:
+    """Default-path render (FA-wire pattern): no plan, archival a-2u."""
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.parsers import parse_markdown_to_manifest
+    from uape_layout.stage3_processor import Stage3BatchResult
+
+    md = "# Wire\n\nPlain: క్ష + Fox.\n"
+    manifest = parse_markdown_to_manifest(md)
+    stage3 = Stage3BatchResult(
+        manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+    )
+    root = Path(tempfile.mkdtemp(prefix=f"lcc_{tag}_")) / "root"
+    renderer = TypstMasterRenderer(typst_root_dir=root)
+    return renderer.render(stage3, layout_state=layout_state, archival_pdfa=True).pdf_bytes
+
+
+# --------------------------------------------------------------------------
+# Gap 2 + 6: default-path byte identity and the opt-in entry point
+# --------------------------------------------------------------------------
+
+
+def test_default_path_byte_identity():
+    """R-LCC-3.5: default path (no plan) == pre-LCC baseline hash.
+
+    The hash was computed identically at 71f5e65 (pre-LCC worktree) and
+    post-LCC (recorded in tests/baselines/lcc_probe_v1.json).
+    """
+    import hashlib
+
+    manifest = json.loads(lcc.BASELINE_MANIFEST.read_text(encoding="utf-8"))
+    expected = manifest["default_path_pdf"]["sha256"]
+    out = _default_render(tag="ident")
+    assert hashlib.sha256(out).hexdigest() == expected, (
+        "default path is no longer byte-identical to the pre-LCC baseline"
+    )
+    assert len(out) == manifest["default_path_pdf"]["bytes"]
+
+
+def test_optin_absent_layout_state_byte_identical():
+    """R-LCC-3.5: layout_state None and {} both fall back byte-exactly."""
+    import hashlib
+
+    manifest = json.loads(lcc.BASELINE_MANIFEST.read_text(encoding="utf-8"))
+    expected = manifest["default_path_pdf"]["sha256"]
+    none_out = _default_render(layout_state=None, tag="none")
+    empty_out = _default_render(layout_state={}, tag="empty")
+    assert hashlib.sha256(none_out).hexdigest() == expected
+    assert hashlib.sha256(empty_out).hexdigest() == expected
+    assert none_out == empty_out
+
+
+def test_optin_consumes_plan(font_manifest):
+    """R-LCC-3.5: opt-in produces a LayoutPlan, the state reaches
+    sys_inputs, and the output differs from the default path."""
+    manifest = DocumentManifest(
+        document_id="optin",
+        source_language="en",
+        source="t",
+        blocks=[
+            HeadingNode(id="h1", level=1, spans=[TextSpan(text="Opt-in heading")]),
+            ParagraphNode(id="p1", spans=[TextSpan(text="Body " * 30)]),
+        ],
+    )
+    plan = build_plan(manifest, font_manifest, {})
+    state = lcc.plan_to_layout_state(plan)
+    # The state carries provenance + derived overrides (master.typ keys).
+    assert state["lcc_plan"]["lcc_version"] == LCC_VERSION
+    assert state["block_order"] == ["h1", "p1"]
+    assert state["overrides"]["p1"]["leading_mult"] == 1.5
+    assert "gap_after_pt" in state["overrides"]["h1"]
+
+    # Consume it: wrap typst.Compiler (native attrs are read-only) to prove
+    # the plan reaches sys_inputs.
+    import typst_renderer as tr_mod
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.parsers import parse_markdown_to_manifest
+    from uape_layout.stage3_processor import Stage3BatchResult
+
+    md = "# Wire\n\nPlain: క్ష + Fox.\n"
+    m2 = parse_markdown_to_manifest(md)
+    stage3 = Stage3BatchResult(
+        manifest=m2, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+    )
+    root = Path(tempfile.mkdtemp(prefix="lcc_spy_")) / "root"
+
+    captured: dict = {}
+    orig_cls = tr_mod.typst.Compiler
+
+    class SpyCompiler:
+        def __init__(self, *a, **k):
+            self._c = orig_cls(*a, **k)
+
+        def compile_with_warnings(self, **kw):
+            captured.update(kw)
+            return self._c.compile_with_warnings(**kw)
+
+        def __getattr__(self, name):
+            return getattr(self._c, name)
+
+    import pytest as _pytest
+
+    _pytest.MonkeyPatch().setattr(tr_mod.typst, "Compiler", SpyCompiler)
+    try:
+        renderer = TypstMasterRenderer(typst_root_dir=root)
+        out = renderer.render(stage3, layout_state=state, archival_pdfa=True).pdf_bytes
+    finally:
+        _pytest.MonkeyPatch().undo()
+
+    ls = json.loads(captured["sys_inputs"]["layout_state"])
+    assert ls["lcc_plan"]["provenance"]["engine_version"] == lcc.ENGINE_VERSION
+    assert ls["overrides"], "plan-derived overrides must reach the template"
+    default = _default_render(tag="cmp")
+    assert out != default, "opt-in must change the output (consumed, not ignored)"
+
+
+# --------------------------------------------------------------------------
+# Gap 1: cross-channel reconciliation (R-LCC-9.4)
+# --------------------------------------------------------------------------
+
+
+def test_reconcile_disagreement_unit():
+    """Disagreement fires LCC-REC-001 with BOTH values logged; agreement
+    is silent. Disagreement is a structured defect, never a silent pass."""
+    agree = lcc._reconcile_counts(1, 1)
+    assert agree == []
+    disagree = lcc._reconcile_counts(1, 0)
+    assert len(disagree) == 1
+    assert disagree[0]["code"] == LccFailure.REC.value
+    assert "structure(typst.query image elements)=1" in disagree[0]["detail"]
+    assert "positions(pymupdf raster images)=0" in disagree[0]["detail"]
+
+
+def test_reconcile_disagreement_integration(tmp_assets):
+    """Real channels disagree: #hide(image(...)) exists in the source
+    (query sees it) but never lands in the PDF (pymupdf does not)."""
+    _blob_png(tmp_assets / "hidden.png", tl=True)
+    src = (
+        "#set page(width: 300pt, height: 300pt, margin: 20pt)\n"
+        '#hide(image("hidden.png"))\n'
+        "Visible text after the hidden image.\n"
+    )
+    pdf = _compile_src_root(src, tmp_assets)
+    issues = lcc.reconcile_channels(pdf, src.encode("utf-8"), root=str(tmp_assets))
+    assert any(i["code"] == LccFailure.REC.value for i in issues), issues
+    rec = next(i for i in issues if i["code"] == LccFailure.REC.value)
+    assert "=1" in rec["detail"] and "=0" in rec["detail"]
+    # Control: the same channels agree on a normal figure.
+    ok_src = (
+        "#set page(width: 300pt, height: 300pt, margin: 20pt)\n"
+        '#figure(image("hidden.png", alt: "a"), caption: [c])\n'
+    )
+    ok_pdf = _compile_src_root(ok_src, tmp_assets)
+    assert lcc.reconcile_channels(ok_pdf, ok_src.encode("utf-8"), root=str(tmp_assets)) == []
+
+
+def _compile_src_root(src: str, root: Path) -> bytes:
+    import typst
+
+    return typst.compile(
+        src.encode("utf-8"),
+        format="pdf",
+        root=str(root),
+        font_paths=[str(fa.FONTS_DIR)],
+        ignore_system_fonts=True,
+        timestamp=lcc.EPOCH_ZERO,
+    )
+
+
+# --------------------------------------------------------------------------
+# Gap 5: typst.query signature/semantics regression
+# --------------------------------------------------------------------------
+
+
+def test_typst_query_signature_regression():
+    """Guards the API misuse that started this phase (query takes SOURCE,
+    not compiled PDF) and the exact locate semantics from the Phase-1
+    capability probe (page 1, x 10.0, y 28.183)."""
+    import inspect
+
+    import typst
+
+    params = set(inspect.signature(typst.query).parameters)
+    assert {"input", "selector", "root", "font_paths", "ignore_system_fonts"} <= params
+    # Correct usage: source bytes in, structured JSON out.
+    src = """\
+#set page(width: 150pt, height: 150pt, margin: 10pt)
+= Head
+#figure(rect(width: 40pt, height: 30pt), caption: [cap]) <fig1>
+#context {
+  let loc = locate(<fig1>)
+  [#metadata((page: loc.page(), x: loc.position().x.pt(), y: loc.position().y.pt())) <pos>]
+}
+"""
+    pos = json.loads(typst.query(src.encode("utf-8"), "<pos>"))[0]["value"]
+    assert pos == {"page": 1, "x": 10.0, "y": 28.183}
+    # Passing compiled PDF bytes must NOT be the usage (it raises).
+    pdf = _compile(src)
+    with pytest.raises(Exception):
+        typst.query(pdf, "<pos>")
+
+
+# --------------------------------------------------------------------------
+# Gap 7: compare_page_images page-size generalization
+# --------------------------------------------------------------------------
+
+
+def test_page_size_generalization():
+    """Thresholds are resolution-independent ratios: identity passes and
+    cross-size fails(size) at A4, 200x300 and 400x600 (150 dpi)."""
+    import io
+
+    import typst
+    from uape_layout.visual_regression import compare_page_images
+
+    sizes = [(595.28, 841.89), (200.0, 300.0), (400.0, 600.0)]
+    imgs = []
+    for w, h in sizes:
+        src = (
+            f"#set page(width: {w}pt, height: {h}pt, margin: (x: 24pt, y: 24pt))\n"
+            "#set text(font: \"Noto Sans Telugu\", size: 11pt)\n"
+            f"Page-size generalization probe at {w} x {h} pt with body text.\n"
+        )
+        png = typst.compile(
+            src.encode("utf-8"), format="png", ppi=150.0,
+            font_paths=[str(fa.FONTS_DIR)], ignore_system_fonts=True,
+            timestamp=lcc.EPOCH_ZERO,
+        )
+        imgs.append(Image.open(io.BytesIO(png)).convert("RGB"))
+
+    for i, img in enumerate(imgs):
+        # Identity at every size -> pass (no size-specific tuning needed).
+        cmp = compare_page_images(img, img, page=1)
+        assert cmp.verdict == "pass", (sizes[i], cmp)
+    # Cross-size -> structured size failure (gate exists, not a threshold issue).
+    cmp = compare_page_images(imgs[0], imgs[1], page=1)
+    assert cmp.verdict.startswith("fail"), cmp
+
+    # And LCC geometry verification is page-size agnostic: clean renders
+    # pass at every size with matching margins.
+    plan = _position_plan()
+    for (w, h), img in zip(sizes, imgs):
+        src = (
+            f"#set page(width: {w}pt, height: {h}pt, margin: (x: 20pt, y: 20pt))\n"
+            "#set text(font: \"Noto Sans Telugu\", size: 10pt)\n"
+            "Geometry probe inside margins at this page size.\n"
+        )
+        pdf = _compile(src)
+        issues = verify_positions(pdf, plan)
+        assert issues == [], (sizes[i] if False else (w, h), issues)
+
+
+# --------------------------------------------------------------------------
+# Gap 9: overlap boundary — vision_critic owns figure collisions
+# --------------------------------------------------------------------------
+
+
+def test_figure_collision_boundary_vision_critic():
+    """R-LCC-8.6: a standalone figure rect over body words IS caught by
+    vision_critic (boundary is not a hole), while LCC word-IoU stays
+    silent (text words do not overlap each other) — complementary
+    ownership, no duplication, no hole."""
+    from vision_critic import audit_ink_collisions
+
+    src = """\
+#set page(width: 300pt, height: 300pt, margin: (x: 20pt, y: 20pt))
+#set text(font: "Noto Sans Telugu", size: 10pt)
+#place(top + left, dx: 40pt, dy: 60pt,
+  rect(width: 120pt, height: 80pt, fill: rgb("#2b5f8e")))
+Body words flowing across the page where the placed figure rectangle
+overlaps the text lines, creating a figure-level ink collision that the
+word-level LCC detector must not claim as its own domain here.
+"""
+    pdf = _compile(src)
+    probes = [{
+        "id": "fig_boundary", "kind": "image", "wrap_mode": "none",
+        "page": 1, "x": 40.0, "y": 60.0, "width_pt": 120.0, "height_pt": 80.0,
+    }]
+    defects = audit_ink_collisions(pdf, probes)
+    assert defects, "vision_critic must catch the figure collision (not a hole)"
+    assert defects[0].colliding_words > 0
+
+    # LCC side of the boundary: no word-level OVL on the same document.
+    plan = _position_plan()
+    issues = verify_positions(pdf, plan)
+    assert not any(i["code"] == LccFailure.OVL.value for i in issues), issues
+
+
+# --------------------------------------------------------------------------
+# Gap 10: 1fr-in-measure audit + layout available-space truth
+# --------------------------------------------------------------------------
+
+
+def test_no_1fr_in_measure_probes():
+    """R-LCC-4.5: the engine never feeds a 1fr block to measure (0.0
+    semantics); remaining height is tracked via layout/python arithmetic."""
+    module_src = Path(lcc.__file__).read_text(encoding="utf-8")
+    # No 1fr anywhere in executable strings of the engine.
+    code_lines = [
+        ln for ln in module_src.splitlines()
+        if not ln.lstrip().startswith(("#", "*", '"""'))
+    ]
+    assert not any("1fr" in ln for ln in code_lines), "1fr leaked into engine code"
+    # And the probe generator emits only width-sized measure calls.
+    import inspect
+
+    body = inspect.getsource(lcc.probe_heights)
+    assert "1fr" not in body
+    assert "measure(width:" in body
+
+
+def test_available_space_matches_layout_probe():
+    """R-LCC-4.5: Python page-margins arithmetic == Typst layout truth."""
+    ps = PageSetup()  # a4 defaults
+    manual_w = 595.28 - ps.margin_left_pt - ps.margin_right_pt
+    manual_h = 841.89 - ps.margin_top_pt - ps.margin_bottom_pt
+    src = (
+        "#set page(width: 595.28pt, height: 841.89pt, margin: ("
+        f"x: {ps.margin_left_pt}pt, y: {ps.margin_top_pt}pt))\n"
+        "#layout(size => [#metadata((w: size.width.pt(), h: size.height.pt())) <l>])\n"
+    )
+    out = json.loads(
+        typst_query := __import__("typst").query(
+            src.encode("utf-8"), "<l>", root=".",
+            font_paths=[str(fa.FONTS_DIR)], ignore_system_fonts=True,
+        )
+    )[0]["value"]
+    assert abs(out["w"] - manual_w) < 0.01, (out, manual_w)
+    assert abs(out["h"] - manual_h) < 0.01, (out, manual_h)
+
+
+# --------------------------------------------------------------------------
+# Gap 11: text.costs non-claim + grep guard
+# --------------------------------------------------------------------------
+
+
+def test_master_typ_costs_policy_untouched():
+    """R-LCC-8.7: LCC does not verify widow/orphan behaviour directly
+    (non-claim, contract §11) but MUST NOT regress the costs policy."""
+    master = Path("master.typ").read_text(encoding="utf-8")
+    assert (
+        "costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%)"
+        in master
+    ), "text.costs policy changed — convergence audits own this, not LCC"
+
+
+# --------------------------------------------------------------------------
+# Gap 3 + 8: baseline provenance and calibration anti-drift
+# --------------------------------------------------------------------------
+
+
+def test_baseline_provenance_gate():
+    """R-LCC-11.3: manifest hashes/constants/versions all check out."""
+    assert lcc.verify_baseline_manifest() == []
+
+
+def test_baseline_provenance_tamper_fails(tmp_path):
+    """Any silent baseline change (image, probe, constants, reason)
+    fails closed — the manifest must be updated WITH a reason."""
+    import shutil
+
+    good = json.loads(lcc.BASELINE_MANIFEST.read_text(encoding="utf-8"))
+
+    # 1. Tampered image hash.
+    bad1 = dict(good)
+    bad1["baseline_image"] = dict(good["baseline_image"], sha256="0" * 64)
+    p1 = tmp_path / "m1.json"
+    p1.write_text(json.dumps(bad1), encoding="utf-8")
+    # manifest lives next to its artifacts: copy structure
+    work = tmp_path / "b"
+    work.mkdir()
+    shutil.copy(lcc.BASELINE_DIR / "lcc_probe_v1.typ", work / "lcc_probe_v1.typ")
+    shutil.copy(lcc.BASELINE_DIR / "lcc_probe_v1.png", work / "lcc_probe_v1.png")
+    shutil.copy(lcc.CALIBRATION_MANIFEST, work / "calibration.json")
+    (work / "m1.json").write_text(json.dumps(bad1), encoding="utf-8")
+    errors = lcc.verify_baseline_manifest(work / "m1.json")
+    assert any("baseline image hash drift" in e for e in errors), errors
+
+    # 2. Empty reason.
+    bad2 = dict(good)
+    bad2["reason"] = ""
+    (work / "m2.json").write_text(json.dumps(bad2), encoding="utf-8")
+    errors = lcc.verify_baseline_manifest(work / "m2.json")
+    assert any("reason" in e for e in errors), errors
+
+    # 3. Calibration-constant drift.
+    bad3 = dict(good)
+    bad3["calibration"] = dict(good["calibration"], SALIENCY_ACTIVE_PEAK=99.0)
+    (work / "m3.json").write_text(json.dumps(bad3), encoding="utf-8")
+    errors = lcc.verify_baseline_manifest(work / "m3.json")
+    assert any("calibration constant drift" in e for e in errors), errors
+
+
+def test_calibration_fixture_no_drift():
+    """R-LCC-7.6: committed calibration images re-measure to the recorded
+    values within tolerance; constants match the module."""
+    cal = json.loads(lcc.CALIBRATION_MANIFEST.read_text(encoding="utf-8"))
+    assert cal["calibration_constants"] == lcc._CALIBRATION_CONSTANTS
+    tol = cal["tolerances"]
+    for name, expected in cal["images"].items():
+        path = lcc.CALIBRATION_DIR / name
+        assert path.exists(), path
+        measured = lcc.analyze_image(path, name)
+        assert abs(measured["saliency_peak_ratio"] - expected["saliency_peak_ratio"]) <= tol[
+            "saliency_peak_ratio_abs"
+        ], (name, measured["saliency_peak_ratio"], expected["saliency_peak_ratio"])
+        for a, b in zip(measured["focal_norm"], expected["focal_norm"]):
+            assert abs(a - b) <= tol["focal_norm_abs"], (name, measured["focal_norm"], expected)
+        for a, b in zip(measured["quiet_zone_px"], expected["quiet_zone_px"]):
+            assert abs(a - b) <= tol["quiet_zone_px_abs"], (name, measured["quiet_zone_px"], expected)
+    # Spot-check the calibrated headline numbers (ADR-0005 Phase-1 evidence).
+    assert cal["images"]["blob_tl.png"]["saliency_peak_ratio"] >= 5.0
+    assert cal["images"]["blob_br.png"]["saliency_peak_ratio"] >= 5.0
+    assert cal["images"]["uniform.png"]["saliency_peak_ratio"] < 3.0
+
+
+# --------------------------------------------------------------------------
+# Gap 4: dependency pins declared
+# --------------------------------------------------------------------------
+
+
+def test_dependency_pins_declared():
+    """R-LCC-10.4: kiwisolver declared directly, numpy floored at 2.4."""
+    import tomllib
+
+    deps = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))[
+        "project"
+    ]["dependencies"]
+    kcw = [d for d in deps if d.startswith("kiwisolver")]
+    assert kcw and ">=1.5.0" in kcw[0] and "<1.6.0" in kcw[0], kcw
+    npin = [d for d in deps if d.startswith("numpy")]
+    assert npin and ">=2.4.0" in npin[0] and "<3.0.0" in npin[0], npin
+    cvpin = [d for d in deps if d.startswith("opencv-python-headless")]
+    assert cvpin and ">=4.10" in cvpin[0] and "<5.0.0" in cvpin[0], cvpin
 
 
 # --------------------------------------------------------------------------

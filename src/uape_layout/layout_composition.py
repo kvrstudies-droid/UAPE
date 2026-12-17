@@ -122,6 +122,7 @@ class LccFailure(str, Enum):
     ACC = "LCC-ACC-001"
     SCH = "LCC-SCH-001"
     BGT = "LCC-BGT-001"
+    REC = "LCC-REC-001"  # cross-channel disagreement (contract §9.4)
 
 
 #: Every failure code this contract defines (R-LCC-12.1).  The stability
@@ -985,14 +986,207 @@ def verify_structure(
     return issues
 
 
+def _reconcile_counts(structure_n: int, positions_n: int) -> List[Dict[str, str]]:
+    """Shared-fact equality (contract §9.4). Disagreement = LCC-REC-001 —
+    a structured defect carrying BOTH values, never a silent pass."""
+    if structure_n != positions_n:
+        return [
+            {
+                "code": LccFailure.REC.value,
+                "detail": (
+                    "channel disagreement: structure(typst.query image "
+                    f"elements)={structure_n}, positions(pymupdf raster "
+                    f"images)={positions_n}"
+                ),
+            }
+        ]
+    return []
+
+
+def reconcile_channels(
+    pdf_bytes: bytes,
+    source: bytes,
+    *,
+    root: str = ".",
+    package_path: Optional[Path] = None,
+) -> List[Dict[str, str]]:
+    """Cross-channel reconciliation (R-LCC-9.4).
+
+    Structure channel: distinct ``image`` element sources via
+    ``typst.query`` (declared intent). Positions channel: distinct raster
+    images landed in the PDF (pymupdf, geometry truth). Both MUST agree;
+    either channel failing to extract raises LCC-MSR-001 (a channel that
+    cannot report cannot silently pass).
+    """
+    try:
+        figs = json.loads(
+            typst.query(
+                source,
+                "image",
+                root=root,
+                font_paths=[str(fa.FONTS_DIR)],
+                ignore_system_fonts=True,
+                package_path=str(package_path) if package_path else None,
+            )
+        )
+    except Exception as exc:  # noqa: BLE001
+        raise LccError(LccFailure.MSR, f"reconciliation structure probe failed: {exc}") from exc
+    structure_sources = {str(f.get("source", f)) for f in figs}
+
+    import fitz  # pymupdf
+
+    try:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    except Exception as exc:  # noqa: BLE001
+        raise LccError(LccFailure.MSR, f"reconciliation positions probe failed: {exc}") from exc
+    try:
+        landed_xrefs = set()
+        for page in doc:
+            for img in page.get_images():
+                landed_xrefs.add(img[0])
+    finally:
+        doc.close()
+
+    return _reconcile_counts(len(structure_sources), len(landed_xrefs))
+
+
 def verify_render(
     pdf_bytes: bytes, source: bytes, plan: LayoutPlan, *, package_path: Optional[Path] = None
 ) -> List[Dict[str, str]]:
-    """Full verification: both channels (contract §8/§9). Non-empty result
-    = fail closed — no blind one-shot delivery."""
+    """Full verification: both channels AND their reconciliation
+    (contract §8/§9). Non-empty result = fail closed — no blind one-shot
+    delivery, no silent channel disagreement."""
     issues = verify_positions(pdf_bytes, plan)
     issues.extend(verify_structure(source, plan, package_path=package_path))
+    issues.extend(reconcile_channels(pdf_bytes, source, package_path=package_path))
     return issues
+
+
+# --------------------------------------------------------------------------
+# Opt-in entry point (contract §3.6 / R-LCC-3.5)
+# --------------------------------------------------------------------------
+
+
+def plan_to_layout_state(plan: LayoutPlan) -> Dict[str, Any]:
+    """Apply a plan through the existing ``layout_state`` channel.
+
+    Opt-in: pass the result to ``renderer.render(layout_state=...)``.
+    The state carries:
+      * ``lcc_plan``  — the full plan (provenance/consumption marker);
+      * ``overrides`` — per-block ``width_scale``/``leading_mult``/
+        ``gap_after_pt`` (already honoured by ``master.typ:126/168/209``);
+      * ``block_order`` — pagination order (``master.typ:242``).
+    Absent opt-in (layout_state None/empty) leaves the default path
+    byte-identical (R-LCC-3.5).
+    """
+    overrides: Dict[str, Dict[str, float]] = {}
+    typo = {t.block_id: t for t in plan.typography}
+    for p in plan.placements:
+        entry: Dict[str, float] = {"width_scale": p.width_scale}
+        t = typo.get(p.block_id)
+        if t is not None:
+            entry["leading_mult"] = t.leading_mult
+        entry["gap_after_pt"] = p.gap_after_pt
+        overrides[p.block_id] = entry
+    return {
+        "lcc_plan": plan.model_dump(mode="json"),
+        "overrides": overrides,
+        "block_order": list(plan.pagination.block_order),
+    }
+
+
+# --------------------------------------------------------------------------
+# Baseline provenance gate (contract §8.1b / R-LCC-11.3)
+# --------------------------------------------------------------------------
+
+BASELINE_DIR = Path(__file__).resolve().parents[2] / "tests" / "baselines"
+BASELINE_MANIFEST = BASELINE_DIR / "lcc_probe_v1.json"
+CALIBRATION_DIR = BASELINE_DIR / "lcc_calibration"
+CALIBRATION_MANIFEST = CALIBRATION_DIR / "calibration.json"
+
+#: Constants that MUST match both the baseline manifest and calibration
+#: manifest (anti-drift: change here requires an explicit manifest update
+#: carrying a reason).
+_CALIBRATION_CONSTANTS: Dict[str, Any] = {
+    "SALIENCY_ACTIVE_PEAK": SALIENCY_ACTIVE_PEAK,
+    "SALIENCY_UNIFORM_PEAK": SALIENCY_UNIFORM_PEAK,
+    "QUIET_BAND_FRACTION": QUIET_BAND_FRACTION,
+    "KMEANS_SEED": KMEANS_SEED,
+    "KMEANS_K": KMEANS_K,
+    "WCAG_AA_BODY": WCAG_AA_BODY,
+    "OVERLAP_IOU": OVERLAP_IOU,
+    "OVERLAP_TOL_PT": OVERLAP_TOL_PT,
+}
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verify_baseline_manifest(manifest_path: Path = BASELINE_MANIFEST) -> List[str]:
+    """Recompute provenance; return error strings (empty = pass).
+
+    Fails closed on: missing manifest, empty ``reason``, probe-source or
+    baseline-image hash drift, calibration-constant drift, engine/LCC
+    version drift (R-LCC-11.3). A silent baseline regeneration is
+    impossible: the image hash is pinned and updates require a reason.
+    """
+    errors: List[str] = []
+    if not manifest_path.exists():
+        return [f"LCC-SCH-001: baseline manifest missing: {manifest_path}"]
+    try:
+        m = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return [f"LCC-SCH-001: baseline manifest unreadable: {exc}"]
+
+    if not str(m.get("reason", "")).strip():
+        errors.append("LCC-SCH-001: baseline manifest requires a non-empty 'reason'")
+
+    probe = manifest_path.parent / m.get("probe_source", {}).get("path", "")
+    if not probe.exists():
+        errors.append(f"LCC-SCH-001: probe source missing: {probe}")
+    elif _sha256(probe) != m.get("probe_source", {}).get("sha256"):
+        errors.append(
+            "LCC-SCH-001: probe source hash drift — update the manifest with a "
+            "reason or revert the probe (silent baseline change)"
+        )
+
+    img = manifest_path.parent / m.get("baseline_image", {}).get("path", "")
+    if not img.exists():
+        errors.append(f"LCC-SCH-001: baseline image missing: {img}")
+    elif _sha256(img) != m.get("baseline_image", {}).get("sha256"):
+        errors.append(
+            "LCC-SCH-001: baseline image hash drift — regeneration requires a "
+            "manifest update with a reason"
+        )
+
+    for k, v in _CALIBRATION_CONSTANTS.items():
+        if m.get("calibration", {}).get(k) != v:
+            errors.append(
+                f"LCC-SCH-001: calibration constant drift: manifest {k}="
+                f"{m.get('calibration', {}).get(k)!r} vs module {v!r}"
+            )
+
+    if m.get("engine_version") != ENGINE_VERSION or m.get("lcc_version") != LCC_VERSION:
+        errors.append("LCC-SCH-001: engine/LCC version drift in baseline manifest")
+
+    cal = manifest_path.parent / "lcc_calibration" / "calibration.json"
+    if cal.exists():
+        try:
+            cm = json.loads(cal.read_text(encoding="utf-8"))
+            for k, v in _CALIBRATION_CONSTANTS.items():
+                if cm.get("calibration_constants", {}).get(k) != v:
+                    errors.append(
+                        f"LCC-SCH-001: calibration manifest constant drift: {k}"
+                    )
+            if not str(cm.get("reason", "")).strip():
+                errors.append("LCC-SCH-001: calibration manifest requires 'reason'")
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"LCC-SCH-001: calibration manifest unreadable: {exc}")
+    else:
+        errors.append(f"LCC-SCH-001: calibration manifest missing: {cal}")
+
+    return errors
 
 
 # --------------------------------------------------------------------------
@@ -1054,6 +1248,9 @@ def cmd_check(argv: Optional[Sequence[str]] = None) -> int:
     # 3. Version consistency (contract §13).
     if LCC_VERSION not in contract:
         errors.append(f"LCC-SCH-001: contract missing version {LCC_VERSION}")
+
+    # 4. Baseline provenance (R-LCC-11.3) — silent regeneration fails here.
+    errors.extend(verify_baseline_manifest())
 
     if errors:
         for e in errors:

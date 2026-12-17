@@ -1,0 +1,78 @@
+{
+  "calibration_constants": {
+    "KMEANS_K": 5,
+    "KMEANS_SEED": 42,
+    "OVERLAP_IOU": 0.25,
+    "OVERLAP_TOL_PT": 4.0,
+    "QUIET_BAND_FRACTION": 0.1,
+    "SALIENCY_ACTIVE_PEAK": 5.0,
+    "SALIENCY_UNIFORM_PEAK": 3.0,
+    "WCAG_AA_BODY": 4.5
+  },
+  "engine_version": "1.0.0",
+  "images": {
+    "blob_br.png": {
+      "focal_norm": [
+        0.9548,
+        0.6754
+      ],
+      "quiet_zone_px": [
+        229,
+        149,
+        9,
+        19
+      ],
+      "saliency_peak_ratio": 23.639,
+      "sha256": "b2618ce4ed8a53facebb5e71aa26d3b012e57ae45864e37aa0f229ae3d4abc25"
+    },
+    "blob_tl.png": {
+      "focal_norm": [
+        0.0897,
+        0.1516
+      ],
+      "quiet_zone_px": [
+        19,
+        29,
+        239,
+        149
+      ],
+      "saliency_peak_ratio": 11.107,
+      "sha256": "c629fe8219b16ec30c15bd9c8e1d5669d9fb7a67f3a8c24c3d7f367007873c7d"
+    },
+    "framed.png": {
+      "focal_norm": [
+        0.5115,
+        0.4982
+      ],
+      "quiet_zone_px": [
+        59,
+        39,
+        59,
+        39
+      ],
+      "saliency_peak_ratio": 4.815,
+      "sha256": "d489e95d2625a3987975d89e10dc5dba6e957e8694378492da52f8e9be3ff453"
+    },
+    "uniform.png": {
+      "focal_norm": [
+        0.5,
+        0.5
+      ],
+      "quiet_zone_px": [
+        320,
+        240,
+        320,
+        240
+      ],
+      "saliency_peak_ratio": 1.002,
+      "sha256": "28a6dc2612bfaef987013b368a558ceeb5c2ce15119e734d66268b35aac33108"
+    }
+  },
+  "lcc_version": "1.0.0",
+  "reason": "Anti-drift calibration fixture for the numpy spectral-residual substitute (ADR-0005 \u00a75): expected peaks blob-TL ~11.1, blob-BR ~23.6, uniform ~1.0, framed quiet zones ~= the white margins. Created during the adversarial-hardening closure (A1); any regeneration must update expected values WITH a reason.",
+  "tolerances": {
+    "focal_norm_abs": 0.02,
+    "quiet_zone_px_abs": 2,
+    "saliency_peak_ratio_abs": 0.05
+  }
+}
