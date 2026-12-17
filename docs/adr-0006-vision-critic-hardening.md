@@ -1,0 +1,137 @@
+# ADR-0006: Vision critic hardening (VCC-1.0.0)
+
+- **Status:** Accepted (decision gate — committed BEFORE implementation)
+- **Date:** 2026-12-17
+- **Precedes:** `contracts/vision-critic-1.0.0.md` (VCC-1.0.0)
+- **Does not reopen:** ADR-0002 (CWC), ADR-0003 (FA), ADR-0004 (font set),
+  ADR-0005 (LCC) — their gates stand; this ADR only consumes their outputs.
+- **Branch:** `arena/0ef20f2a-uape` (no deviation)
+- **Confidence:** High
+
+## 1. Mission
+
+Answer, with evidence: **why did `vision_critic` fail to catch the
+FIG-CANOV-01 rendering errors, and what upgrades does it need?** Then
+close the remaining gaps under the established ADR + contract +
+negative-control discipline, consuming CWC-1.0.0, FA-1.0.0, LCC-1.0.0,
+the query/pymupdf dual channel, and `visual_regression`.
+
+## 2. Phase 0 — current-state audit of `vision_critic`
+
+| Question | Finding (file:line where load-bearing) |
+| --- | --- |
+| Inputs | Rendered PDF bytes + **compiler figure probes** (geometry/intent) + **source-derived** `expected_labels` + editable SVG `source_by_figure` + figure intents (`audit_pdf_text_geometry` :581; `build_spread_audit_package` :1196). VLM package = 300 dpi page PNGs + native-resolution figure crops + 1024 px overlapping tiles + ≤1024 overview + sources/labels/intents. The critic never sees source *code* as prose — it sees source-derived expectations and editable SVG. |
+| Defect classes with code paths | Closed taxonomy `DefectKind` = **15 kinds** (:114-139). **Raised by actual code (11):** `page_edge_overflow` (:636), `text_collision` (:673), `missing_glyph` (:698), `font_substitution` (:710), `low_contrast` (:728), `illegible_downscale` (:743), `text_outside_container` (:781), `blank_figure` (:804), `missing_label` (:840), `opaque_mask` (:1026), `broken_image` (:1109/1130/1146). **Never constructed (4):** `clipped_text`, `arrow_detached`, `connector_crossing`, `label_overlap` — grep-verified: zero constructors outside the `Literal` declaration. |
+| Resolution | Deterministic audits operate on **vector geometry in points at full PDF resolution** (no raster step); the illegibility check rasterizes conceptually via `size * dpi/72 < min_text_px` at dpi=300. VLM evidence: 300 dpi (incident era: **108 dpi whole-page overviews only**). |
+| Structured verdicts? | **Yes:** `VisualDefect` (kind, severity, source, figure_id, page_num, message, **bbox_pt**, evidence, confidence) + `CriticVerdict` (status pass/warn/fail, defects, patches, audit_trail) — pydantic closed schema (:145-165); `verdict_from_defects` (:1291) fail-closed on any error severity. |
+| Retry/repair loop? | **Yes:** `run_convergent_layout` K-pass (≤ `max_outer_passes=8`), error defects folded into badness, patches (width_scale/palette/swap/align-flip) applied, SHA-256 cycle detection, `stop_reason="visual_defects_remain"`/`converged=False` while errors persist (:241-260, :333+); plus renderer figure-policy repair (strict/auto/diagnostic replacement). |
+| What FIG-CANOV-01 emitted | **Nothing.** Every gate at the time passed: Typst exited 0 (warnings not fatal), fonts were embedded, and the Tier-1 ink-collision audit only compared body words against figure rectangles — it could not see *inside* a figure; evidence was 108 dpi whole-page PNGs with no source/intent/verdict. Recorded in `tests/test_fig_canov_critic.py` docstring and `docs/rendering-safeguards.md`. No machine log of the original run survives (`.cache/` holds only corrected-build artifacts) — the emission record is the incident document + regression suite, marked as such. |
+| Consumers today | `convergence_engine` (:241/:333), `qa_gate.run_prepress_qa_gate` (:313-360, incl. `visual_baseline_pdf` → `compare_pdfs`), `batch_orchestrator`; tests: `test_fig_canov_critic` (30), `test_stage5_critics`, `test_markdown_figures`, `test_layout_composition` (boundary). |
+
+## 3. Phase 1 — defect-class inventory (caught? how? tested?)
+
+| # | Defect class | Caught? | Mechanism | Tested today? |
+| --- | --- | --- | --- | --- |
+| 1 | Clipped text | **Partially — no raise site** | `text_outside_container` covers >40 % escapes; fidelity SSIM covers embed-time clipping; ≤40 % straddle unflagged (deliberate ascender tolerance, :764-770) | No direct control → **gap** |
+| 2 | Text past page edge / safety margin | **Yes** | `page_edge_overflow` (6 pt safety margin) | **Yes** (`test_page_edge_overflow_detected`) |
+| 3 | Text outside its container | **Yes** | `text_outside_container` (center inside, >40 % outside) | **No direct control → gap** |
+| 4 | Colliding text runs | **Yes** | `text_collision` (both-axes ≥2 pt, Telugu-padding tolerant) | **Yes** (`test_colliding_text_runs_detected`) |
+| 5 | Missing glyphs / tofu | **Yes** | U+FFFD scan per span | **No direct control → gap** (codepoint-coverage gate tested instead) |
+| 6 | Silent font substitution | **Yes** | `is_font_substitution` + FA coverage gate + preflight unknown-font warnings | **Yes** (unit + gates; no rendered-PDF case → gap for a *real* PDF) |
+| 7 | Low contrast (WCAG) | **Yes** | `contrast_ratio` 4.5:1 / 3:1 large | **No direct control → gap** (verdict plumbing uses it only) |
+| 8 | Broken images / missing figures | **Yes** | `blank_figure` + `broken_image`×3 (fidelity) | **Yes** (blank + fidelity divergence) |
+| 9 | Illegible at downscale | **Yes** | `illegible_downscale` (dpi 300, floor 12 px) | **No direct control → gap** |
+| 10 | Misplaced figures (LCC plan intent vs landed) | **No** | Critic does not consume `LayoutPlan` | **No → gap** |
+| 11 | Declaration mismatch (query vs PDF) | **No in critic** | LCC `verify_render`/`LCC-REC-001` exists but is not surfaced as a critic verdict | LCC-side only → **integration gap** |
+| 12 | Overflow from margins | **Yes** (×2 channels) | critic `page_edge_overflow` + LCC word-level `LCC-OVF-001` | **Yes** both |
+| 13 | Opaque masks (incident signature) | **Yes** | `audit_svg_masks` | **Yes** (incident + full-canvas controls) |
+| 14 | Missing labels | **Yes** | `missing_label` + renderer label lanes | **Yes** |
+| 15 | Visual baseline regression | **Wired, unowned** | `qa_gate(visual_baseline_pdf=…)` → `compare_pdfs` exists; **no committed baseline PDF, no caller passes it**; `compare_page_images` consumed only by LCC probe tests | **Gap → wire + commit** |
+| — | `arrow_detached` / `connector_crossing` / `label_overlap` | **Caught upstream as render rejections** | native Fletcher raises `FigureLayoutError` (`markdown_figures.py:394-524`); never emitted as `VisualDefect` | Renderer-side controls exist (harness/figure suites) → taxonomy over-declares |
+
+## 4. Phase 2 — root cause of the FIG-CANOV-01 miss
+
+| Hypothesis | Verdict | Evidence |
+| --- | --- | --- |
+| Downscaled overview only (108 dpi) | **Confirmed (incident-time); rejected (today)** | `test_build_spread_audit_package_full_resolution` pins 300 dpi + native crops + tiles; docstring of `test_fig_canov_critic` records the 108 dpi blind spot |
+| Code-only / shallow verification | **Confirmed (incident-time); rejected (today)** | "the critic had no source/intent/verdict" (test docstring); today: probes + expected_labels + editable SVG + fidelity |
+| No deterministic preflight upstream | **Confirmed (incident-time); rejected (today)** | Typst exited 0 on warnings then; now `compile_with_warnings` raises, font-coverage gate, package check (`typst_preflight`) |
+| No baseline | **Confirmed (incident-time); partially fixed today** | `compare_pdfs` wired into `qa_gate` — but no committed baseline PDF and no passing caller: **still a residual gap (closed by this ADR)** |
+| No structured verdict | **Confirmed (incident-time); rejected (today)** | `VisualDefect`/`CriticVerdict` closed schema with coordinates |
+| No retry loop | **Confirmed (incident-time); rejected (today)** | K-pass convergence folds error defects; figure-policy repair |
+| Perceptual slip on structured images | **Unverifiable** | VLM packages are built, but `vlm_critic_fn` is an optional external callback; no VLM run logs exist in the repository. The deterministic audits now catch the incident signature without any VLM. |
+| No OCR cross-check | **Confirmed as absent; rejected as a fix** | No OCR anywhere — by design: SVG-internal labels are **pathified** on embed (not extractable text), Telugu extraction is heuristic (`rendering-safeguards.md`); the cross-check that works is source-vs-render **fidelity SSIM** + renderer label lanes + captions-as-PDF-text. OCR would read pixels of pathified glyphs it cannot align to `expected_labels`. |
+| Single-pass critique | **Confirmed (incident-time); rejected (today)** | K-pass loop pre-existed but had no visual inputs; now defects feed badness each pass |
+
+**Root cause (composite, evidence-backed):** the incident-era critic had
+**no access to intent** (no source labels, no figure geometry probes, no
+editable source), **no defect taxonomy or structured verdict** (nothing
+to emit), **no deterministic preflight** (warnings were not fatal), and
+**only 108 dpi whole-page pixels** — so wrong geometry, opaque masks, and
+overlapping labels were invisible to every gate. Each of these is now
+individually confirmed-fixed *except* baseline ownership, the LCC channel
+integration, and the untested/uncatchable classes in §3.
+
+## 5. Weighted decision gate
+
+Dimensions (weights sum 100): taxonomy coverage (16) · determinism/offline
+(16) · integration cost with convergence/qa_gate/LCC (14) · evidence
+strength of each control (12) · dependency weight (12) · bounded runtime
+(10) · reversibility (10) · upstream health (10). Scores 1–5. Adopt the
+challenger only if it beats the incumbent by ≥ 5 and no stop condition
+fires.
+
+| Option | Scores | Weighted |
+| --- | --- | --- |
+| **B. VCC-1.0.0: contract + gap-fill over the existing critic** (per-class clauses/controls, `clipped_text` raise site, taxonomy retirement of 3 renderer-sourced kinds, LCC-REC channel entry, misplaced-figure vs plan, committed baseline PDF wired through `qa_gate`, gates) | 5,5,5,5,5,4,5,5 | **96.0** |
+| A. Status quo + documentation only | 2,5,5,2,5,5,5,5 | 71.0 |
+| C. External VLM-only critic (replace deterministic layer) | 3,1,2,2,2,3,2,3 | 49.0 |
+| D. OCR-first verification | 2,3,2,2,2,3,3,3 | 47.0 |
+
+**Decision: Option B.** Margin +25 over next-best. Stop conditions: all
+clear — pipeline entry points known (§2), Typst/typst-py pinned, FA
+inventory enforced, baseline artifacts creatable in-repo, no new package
+required, every solver/check bounded (per-span O(n), fidelity O(figures)).
+
+## 6. Per-candidate dispositions
+
+| Candidate | Disposition | Why / trigger |
+| --- | --- | --- |
+| Existing deterministic audits + verdict schema | **Adopt as base** | already fail-closed, tested, integrated |
+| `clipped_text` raise site (center inside, partial escape on left/right/bottom beyond ascender tolerance) | **Adopt** | closes taxonomy hole without false-positiving benign top-edge ascender straddle (:764-770) |
+| Taxonomy retirement: `arrow_detached`, `connector_crossing`, `label_overlap` | **Adopt (retire)** | grep-verified zero constructors; conditions are **render rejections** (`FigureLayoutError`, `markdown_figures.py:394-524`), not critic defects — keeping them over-declares coverage. Reopen trigger: if a defect (not an exception) path needs them |
+| `LCC-REC` consumption (`declaration_mismatch`) + `LayoutPlan` consumption (`misplaced_figure`) | **Adopt** | mission requirement; reuses LCC-1.0.0 verbatim (no fork) |
+| Committed baseline PDF + `qa_gate(visual_baseline_pdf=…)` consumer | **Adopt** | closes "wired but unowned"; `compare_pdfs` thresholds unchanged |
+| OCR cross-check | **Reject** | pathified labels + Telugu extraction caveats; fidelity SSIM is the working cross-check (evidence §4) |
+| Auto-invoking an external VLM in CI | **Defer-with-trigger** | offline/determinism posture; `vlm_critic_fn` stays an external callback. Trigger: an offline, version-pinned VLM artifact exists |
+| New packages/deps | **Reject** | none needed (pymupdf/typst/PIL only) |
+| Ink-raster partial-clip detector | **Defer-with-trigger** | bbox heuristics cover left/right/bottom straddles; trigger: a real clipped-text escape ≤40 % on the top edge ships |
+
+## 7. Affected surfaces, migration risk, reversibility
+
+- **Affected:** `vision_critic.py` (taxonomy +2/−3, `clipped_text`,
+  `audit_document_channels`), `contracts/vision-critic-1.0.0.md`,
+  `tests/test_vision_critic_vcc.py`, `tests/baselines/vcc_probe.pdf`,
+  CI step + pre-commit hook, AGENTS.md/skill notes, this ADR.
+- **Not touched:** CWC/FA/LCC contracts and gates, `master.typ`,
+  renderer behaviour, ADR-0002/0003/0004/0005 decisions.
+- **Migration risk: low** — additive kinds; retirement verified
+  constructor-free; baseline is a new opt-in artifact.
+- **Reversibility: high** — delete contract/tests/baseline/hook; critic
+  code changes are additive except the 3-kind retirement (restore from
+  git).
+- **What would change this decision:** need for defect-level (not
+  exception) reporting of renderer geometry errors; an offline VLM
+  artifact; a real top-edge clipped-text escape.
+
+## 8. Non-claims
+
+No OCR / universal accessibility certification · no VLM judgement is
+claimed or required in v1 (packages are built; invocation is external) ·
+no claim that bbox heuristics detect ink-level clipping on the top edge ·
+container checks apply only to spans whose center lies inside the figure
+probe (center-outside spans are body flow, by design) · fidelity SSIM
+thresholds (0.90/0.97) are calibrated starting points · PDF/UA-1 remains
+deferred (ADR-0003) · cross-environment raster equivalence for
+`compare_pdfs` inherits LCC's pinned-environment non-claim · the original
+FIG-CANOV-01 run left no machine log (recorded above as unverifiable).
