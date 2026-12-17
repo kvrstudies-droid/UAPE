@@ -128,6 +128,15 @@ The PDF command requires the serialized `DocumentManifest` and compiler probe JS
 
 CI runs the fixture harness, uploads its JSON and SVG evidence, and runs the regression suite. An agent should inspect the external `Fig-ID` when present, the failing renderer/code, SVG evidence and PDF probe, preserve the manuscript, fix the renderer or specification, add a regression, and rerun the same harness. Do not silently remove a figure to make the gate pass.
 
+## VCC-1.0.0 (vision critic hardening)
+
+The critic's normative contract is `contracts/vision-critic-1.0.0.md`
+(decision gate: `docs/adr-0006-vision-critic-hardening.md`), which
+records the root cause of the FIG-CANOV-01 miss (no source/intent/
+verdict channel, 108 dpi overviews, non-fatal warnings) and the current
+14-kind taxonomy with per-class controls. Run the gate with
+`python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q`.
+
 ## Regression commands
 
 ```bash

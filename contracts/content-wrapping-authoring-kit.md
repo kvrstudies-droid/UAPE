@@ -112,3 +112,16 @@ PYTHONPATH=src:. .venv/bin/python -m uape_layout.content_wrapping validate submi
 
 The result JSON prints every error with `(stage, code, path, line?, column?)`. Fix errors in
 place; do not re-wrap, do not strip fences yourself — emit bare JSON next time.
+
+## F. Layout composition (LCC-1.0.0) — render-time opt-in, not a content key
+
+Layout composition is **not** a front-matter key and MUST NOT be added to the
+closed envelope above. It is a render-pipeline opt-in: the engine builds a
+`LayoutPlan` from the validated IR and applies it via
+`layout_composition.plan_to_layout_state(plan)` →
+`renderer.render(layout_state=...)` (contract `layout-composition-1.0.0.md`
+§3.6, R-LCC-3.5). Without the opt-in the render is byte-identical to the
+pre-LCC default path (pinned SHA-256, `tests/baselines/lcc_probe_v1.json`);
+with it, plan-derived `overrides`/`block_order` change layout only — never
+content, fonts (FA), or content fields (CWC). Authors and submitters need no
+action; see `skills/layout-composition/SKILL.md` for the engine method.

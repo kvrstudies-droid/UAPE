@@ -1,0 +1,468 @@
+{
+  "$defs": {
+    "ConstraintReport": {
+      "additionalProperties": false,
+      "properties": {
+        "hard_ok": {
+          "title": "Hard Ok",
+          "type": "boolean"
+        },
+        "n_constraint_rows": {
+          "minimum": 0,
+          "title": "N Constraint Rows",
+          "type": "integer"
+        },
+        "n_variables": {
+          "minimum": 0,
+          "title": "N Variables",
+          "type": "integer"
+        },
+        "solver": {
+          "default": "kiwisolver+sequential-placement",
+          "title": "Solver",
+          "type": "string"
+        },
+        "violations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "hard_ok",
+        "n_variables",
+        "n_constraint_rows"
+      ],
+      "title": "ConstraintReport",
+      "type": "object"
+    },
+    "ImageDecision": {
+      "additionalProperties": false,
+      "description": "Image-aware decision record (contract §6).",
+      "properties": {
+        "aspect": {
+          "exclusiveMinimum": 0,
+          "title": "Aspect",
+          "type": "number"
+        },
+        "block_id": {
+          "title": "Block Id",
+          "type": "string"
+        },
+        "box_height_pt": {
+          "exclusiveMinimum": 0,
+          "title": "Box Height Pt",
+          "type": "number"
+        },
+        "box_width_pt": {
+          "exclusiveMinimum": 0,
+          "title": "Box Width Pt",
+          "type": "number"
+        },
+        "contrast_ratio": {
+          "minimum": 0,
+          "title": "Contrast Ratio",
+          "type": "number"
+        },
+        "crop_policy": {
+          "default": "fit-width",
+          "title": "Crop Policy",
+          "type": "string"
+        },
+        "focal_norm": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Focal Norm",
+          "type": "array"
+        },
+        "native_px": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Native Px",
+          "type": "array"
+        },
+        "palette_hex": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Palette Hex",
+          "type": "array"
+        },
+        "quiet_zone_px": {
+          "maxItems": 4,
+          "minItems": 4,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Quiet Zone Px",
+          "type": "array"
+        },
+        "requested_pt": {
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Requested Pt",
+          "type": "array"
+        },
+        "saliency_peak_ratio": {
+          "minimum": 0,
+          "title": "Saliency Peak Ratio",
+          "type": "number"
+        },
+        "text_color": {
+          "title": "Text Color",
+          "type": "string"
+        },
+        "upscale_required": {
+          "default": false,
+          "title": "Upscale Required",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "block_id",
+        "native_px",
+        "aspect",
+        "focal_norm",
+        "quiet_zone_px",
+        "palette_hex",
+        "text_color",
+        "contrast_ratio",
+        "requested_pt",
+        "saliency_peak_ratio",
+        "box_width_pt",
+        "box_height_pt"
+      ],
+      "title": "ImageDecision",
+      "type": "object"
+    },
+    "PageSetup": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "default": 1,
+          "minimum": 1,
+          "title": "Columns",
+          "type": "integer"
+        },
+        "margin_bottom_pt": {
+          "default": 70.87,
+          "minimum": 0,
+          "title": "Margin Bottom Pt",
+          "type": "number"
+        },
+        "margin_left_pt": {
+          "default": 79.37,
+          "minimum": 0,
+          "title": "Margin Left Pt",
+          "type": "number"
+        },
+        "margin_right_pt": {
+          "default": 79.37,
+          "minimum": 0,
+          "title": "Margin Right Pt",
+          "type": "number"
+        },
+        "margin_top_pt": {
+          "default": 70.87,
+          "minimum": 0,
+          "title": "Margin Top Pt",
+          "type": "number"
+        },
+        "paper": {
+          "default": "a4",
+          "title": "Paper",
+          "type": "string"
+        }
+      },
+      "title": "PageSetup",
+      "type": "object"
+    },
+    "PaginationDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "block_order": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Block Order",
+          "type": "array"
+        },
+        "page_budget": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Budget"
+        },
+        "reader_break_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Reader Break Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "block_order"
+      ],
+      "title": "PaginationDecision",
+      "type": "object"
+    },
+    "PlacementDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "block_id": {
+          "title": "Block Id",
+          "type": "string"
+        },
+        "gap_after_pt": {
+          "minimum": 0,
+          "title": "Gap After Pt",
+          "type": "number"
+        },
+        "order": {
+          "minimum": 0,
+          "title": "Order",
+          "type": "integer"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "width_scale": {
+          "exclusiveMinimum": 0,
+          "maximum": 4.0,
+          "title": "Width Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "block_id",
+        "order",
+        "role",
+        "width_scale",
+        "gap_after_pt"
+      ],
+      "title": "PlacementDecision",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "engine_version": {
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "image_sha256": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Image Sha256",
+          "type": "object"
+        },
+        "ir_sha256": {
+          "title": "Ir Sha256",
+          "type": "string"
+        },
+        "lcc_version": {
+          "title": "Lcc Version",
+          "type": "string"
+        },
+        "manifest_sha256": {
+          "title": "Manifest Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "engine_version",
+        "lcc_version",
+        "manifest_sha256",
+        "ir_sha256"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    },
+    "TypographyDecision": {
+      "additionalProperties": false,
+      "description": "Font-aware, text-aware typography decision (hints labelled).",
+      "properties": {
+        "block_id": {
+          "title": "Block Id",
+          "type": "string"
+        },
+        "estimated_height_hint_pt": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Height Hint Pt"
+        },
+        "estimated_lines_hint": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Lines Hint"
+        },
+        "family_hint": {
+          "title": "Family Hint",
+          "type": "string"
+        },
+        "leading_mult": {
+          "exclusiveMinimum": 0,
+          "title": "Leading Mult",
+          "type": "number"
+        },
+        "measured_height_pt": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Measured Height Pt"
+        },
+        "role": {
+          "title": "Role",
+          "type": "string"
+        },
+        "size_pt": {
+          "exclusiveMinimum": 0,
+          "title": "Size Pt",
+          "type": "number"
+        },
+        "text_chars": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Text Chars",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "block_id",
+        "role",
+        "family_hint",
+        "size_pt",
+        "leading_mult"
+      ],
+      "title": "TypographyDecision",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "constraints": {
+      "$ref": "#/$defs/ConstraintReport"
+    },
+    "images": {
+      "items": {
+        "$ref": "#/$defs/ImageDecision"
+      },
+      "title": "Images",
+      "type": "array"
+    },
+    "lcc_version": {
+      "default": "1.0.0",
+      "title": "Lcc Version",
+      "type": "string"
+    },
+    "page_setup": {
+      "$ref": "#/$defs/PageSetup"
+    },
+    "pagination": {
+      "$ref": "#/$defs/PaginationDecision"
+    },
+    "placements": {
+      "items": {
+        "$ref": "#/$defs/PlacementDecision"
+      },
+      "minItems": 1,
+      "title": "Placements",
+      "type": "array"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "typography": {
+      "items": {
+        "$ref": "#/$defs/TypographyDecision"
+      },
+      "minItems": 1,
+      "title": "Typography",
+      "type": "array"
+    }
+  },
+  "required": [
+    "page_setup",
+    "typography",
+    "placements",
+    "pagination",
+    "provenance",
+    "constraints"
+  ],
+  "title": "UAPE Layout Plan (LCC-1.0.0)",
+  "type": "object"
+}

@@ -1,0 +1,35 @@
+{
+  "baseline_image": {
+    "path": "lcc_probe_v1.png",
+    "ppi": 150,
+    "sha256": "f6d48b5000ec3db50163ea349ce4b0767a1eaea1cc01588157d75f10cb2c8dc4"
+  },
+  "calibration": {
+    "KMEANS_K": 5,
+    "KMEANS_SEED": 42,
+    "OVERLAP_IOU": 0.25,
+    "OVERLAP_TOL_PT": 4.0,
+    "QUIET_BAND_FRACTION": 0.1,
+    "SALIENCY_ACTIVE_PEAK": 5.0,
+    "SALIENCY_UNIFORM_PEAK": 3.0,
+    "WCAG_AA_BODY": 4.5
+  },
+  "default_path_pdf": {
+    "archival_pdfa": true,
+    "bytes": 14793,
+    "markdown": "# Wire\n\nPlain: \u0c15\u0c4d\u0c37 + Fox.\n",
+    "sha256": "9976184c198de4244a38cf9f3efdb6c313d1fff3b6c3e2489cbf3206513b2fa6",
+    "verified_at_commits": [
+      "71f5e65",
+      "c5e7de2+"
+    ]
+  },
+  "engine_version": "1.0.0",
+  "lcc_version": "1.0.0",
+  "probe_source": {
+    "path": "lcc_probe_v1.typ",
+    "ppi": 150,
+    "sha256": "9c73b3bc99db689b83954c8abf95e8c5b29f14d6e72057f7434e3630dfac76b6"
+  },
+  "reason": "Deterministic visual-regression baseline for LCC R-LCC-11.1 (150 dpi, EPOCH_ZERO, FA fonts). Also pins the pre-LCC default-path PDF SHA-256 (R-LCC-3.5): computed identically at 71f5e65 (pre-LCC worktree) and post-LCC \u2014 byte-identity evidence for the default path. Regenerating ANY of these artifacts requires updating this manifest WITH a reason (gate: uape_layout.layout_composition check)."
+}

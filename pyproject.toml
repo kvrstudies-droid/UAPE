@@ -24,10 +24,18 @@ dependencies = [
     "openpyxl>=3.1.5,<4.0.0",
     # Deterministic headless SVG and 300 DPI RGBA raster rendering for STEM plots
     "matplotlib>=3.9.0,<4.0.0",
-    # Numerical array support required by Matplotlib and standard STEM plotting scripts
-    "numpy>=1.26.0,<3.0.0",
+    # Numerical array support required by Matplotlib and standard STEM plotting
+    # scripts. Floor raised to 2.4 for LCC-1.0.0: the spectral-residual FFT and
+    # kmeans calibration fixture (tests/baselines/lcc_calibration) were measured
+    # on numpy 2.4.6; cross-minor byte equivalence remains a non-claim
+    # (contract §11, ADR-0005 §9).
+    "numpy>=2.4.0,<3.0.0",
     # Headless alpha-channel contour extraction, morphological closing, and CIELAB conversion
     "opencv-python-headless>=4.10.0.84,<5.0.0",
+    # Cassowary solver for LCC image-box geometry (ADR-0005 Option B). Declared
+    # as a DIRECT dependency (previously transitive via matplotlib); tested on
+    # 1.5.1, pinned for plan determinism (contract R-LCC-10.4).
+    "kiwisolver>=1.5.0,<1.6.0",
     # Topological polygon union, Douglas-Peucker simplification, buffering, and scanline ops
     "shapely>=2.0.5,<3.0.0",
     # Official Python bindings to the Typst v0.15 compiler and query engine
