@@ -117,8 +117,13 @@ class SpreadAuditPackage:
 # taxonomy covers the full incident class: clipped/overflowing text, text
 # outside containers, page-edge/safety-margin violations, colliding runs,
 # missing glyphs/tofu, silent font substitution, low contrast, broken
-# images, and downscaling illegibility, plus diagram-specific failures
-# (detached arrowheads, opaque masks, overlapping labels).
+# images, downscaling illegibility, plus diagram failures (opaque masks,
+# missing labels), and the LCC integration classes (misplaced figure vs
+# plan, cross-channel declaration mismatch). VCC-1.0.0 (ADR-0006):
+# arrow_detached/connector_crossing/label_overlap were RETIRED — those
+# conditions are native-Fletcher render rejections (FigureLayoutError),
+# never critic defects; a control asserts every remaining kind has a
+# constructor site in this module.
 
 DefectKind = Literal[
     "clipped_text",
@@ -130,12 +135,12 @@ DefectKind = Literal[
     "low_contrast",
     "broken_image",
     "illegible_downscale",
-    "arrow_detached",
-    "connector_crossing",
     "opaque_mask",
-    "label_overlap",
     "missing_label",
     "blank_figure",
+    # VCC-1.0.0 additions (ADR-0006): LCC integration classes.
+    "misplaced_figure",
+    "declaration_mismatch",
 ]
 
 DefectSeverity = Literal["error", "warning"]
@@ -692,14 +697,17 @@ def audit_pdf_text_geometry(
                     (fid for fid, frect in fig_rects if frect.intersects(bbox)),
                     None,
                 )
-                if "\ufffd" in text:
+                # Tofu appears as U+FFFD in some extractors and as NUL
+                # (".notdef" slots) when pymupdf maps glyphs a font lacks
+                # (VCC-1.0.0: both are missing-glyph evidence).
+                if "\ufffd" in text or "\x00" in text:
                     defects.append(
                         VisualDefect(
                             kind="missing_glyph",
                             severity="error",
                             figure_id=figure_id,
                             page_num=page_num,
-                            message=f"Replacement character (tofu) in {text[:40]!r}.",
+                            message=f"Replacement/tofu glyph in {text[:40]!r}.",
                             bbox_pt=[bbox.x0, bbox.y0, bbox.x1, bbox.y1],
                             evidence=text[:120],
                         )
@@ -775,6 +783,33 @@ def audit_pdf_text_geometry(
                     area = max(1e-6, bbox.width * bbox.height)
                     outside = 1.0 - (_intersection_area(bbox, rect) / area)
                     if outside <= 0.4:
+                        # VCC-1.0.0 clipped_text: a LEFT/RIGHT escape of a
+                        # center-inside span is genuine horizontal clipping
+                        # only beyond line-box bearing noise (measured: STEM
+                        # wrapped labels overhang their probe rect by ~2pt
+                        # with no ink cut) — require >=4pt, about one glyph
+                        # width lost. Top/bottom straddles within 40% stay
+                        # benign: ascender/descender depth (contour note).
+                        left_escape = max(0.0, rect.x0 - bbox.x0)
+                        right_escape = max(0.0, bbox.x1 - rect.x1)
+                        if left_escape >= 4.0 or right_escape >= 4.0:
+                            edge = "left" if left_escape >= 4.0 else "right"
+                            defects.append(
+                                VisualDefect(
+                                    kind="clipped_text",
+                                    severity="error",
+                                    figure_id=figure_id,
+                                    page_num=page_num,
+                                    message=(
+                                        f"Text {span['text'][:40]!r} is clipped at "
+                                        f"the {edge} edge of figure {figure_id!r} "
+                                        f"({max(left_escape, right_escape):.1f}pt "
+                                        f"outside, {outside:.0%} of the box)."
+                                    ),
+                                    bbox_pt=[bbox.x0, bbox.y0, bbox.x1, bbox.y1],
+                                    evidence=span["text"][:120],
+                                )
+                            )
                         continue
                     defects.append(
                         VisualDefect(
@@ -1307,6 +1342,95 @@ def verdict_from_defects(
         patches=patches or ArtDirectionPatchSet(),
         audit_trail=list(audit_trail or []),
     )
+
+
+def audit_document_channels(
+    pdf_bytes: bytes,
+    source: bytes,
+    figure_probes: Sequence[Dict[str, Any]],
+    *,
+    plan: Any = None,
+    expected_labels: Optional[Dict[str, List[str]]] = None,
+    package_path: Optional[Path] = None,
+    root: str = ".",
+    safety_margin_pt: float = 6.0,
+    dpi: int = 300,
+    min_text_px: float = 12.0,
+) -> List[VisualDefect]:
+    """VCC-1.0.0 entry point: BOTH what-landed-where channels, reconciled.
+
+    - pymupdf channel: ``audit_pdf_text_geometry`` (positions/geometry).
+    - query channel: ``typst.query`` image-element sources, reconciled
+      against landed raster images per LCC-1.0.0 §9.4 — a disagreement
+      surfaces here as ``declaration_mismatch`` (evidence
+      ``LCC-REC-001``), never a silent pass.
+    - optional ``LayoutPlan``: per-image intent (``box_width_pt``) vs the
+      landed probe rect → ``misplaced_figure``.
+
+    Returns the combined defect list; wrap with ``verdict_from_defects``.
+    """
+    defects: List[VisualDefect] = list(
+        audit_pdf_text_geometry(
+            pdf_bytes=pdf_bytes,
+            figure_probes=figure_probes,
+            expected_labels=expected_labels,
+            safety_margin_pt=safety_margin_pt,
+            dpi=dpi,
+            min_text_px=min_text_px,
+        )
+    )
+
+    # Query-vs-pymupdf reconciliation (LCC-REC pattern, contract §9.4).
+    from uape_layout import layout_composition as lcc
+
+    for issue in lcc.reconcile_channels(
+        pdf_bytes, source, root=root, package_path=package_path
+    ):
+        defects.append(
+            VisualDefect(
+                kind="declaration_mismatch",
+                severity="error",
+                source="deterministic",
+                page_num=None,
+                message=issue["detail"],
+                evidence=issue.get("code", "LCC-REC-001"),
+                confidence=1.0,
+            )
+        )
+
+    # Plan intent vs landed geometry (LCC plan consumption).
+    if plan is not None:
+        probes_by_id = {
+            str(p.get("id", "")): p for p in figure_probes
+        }
+        for img in getattr(plan, "images", []) or []:
+            probe = probes_by_id.get(img.block_id)
+            if probe is None:
+                continue
+            rect = _figure_rect(probe)
+            if rect is None:
+                continue
+            landed_w = float(rect.width)
+            intent_w = float(img.box_width_pt)
+            if abs(landed_w - intent_w) > 2.0:
+                defects.append(
+                    VisualDefect(
+                        kind="misplaced_figure",
+                        severity="error",
+                        source="deterministic",
+                        figure_id=img.block_id,
+                        page_num=int(probe.get("page", 1) or 1),
+                        message=(
+                            f"Figure {img.block_id!r} landed {landed_w:.1f}pt wide "
+                            f"vs plan intent {intent_w:.1f}pt "
+                            f"({abs(landed_w - intent_w):.1f}pt off)."
+                        ),
+                        bbox_pt=[rect.x0, rect.y0, rect.x1, rect.y1],
+                        evidence="layout-plan",
+                        confidence=1.0,
+                    )
+                )
+    return defects
 
 
 def package_fingerprint(package: SpreadAuditPackage) -> str:

@@ -35,3 +35,9 @@ repos:
         language: system
         pass_filenames: false
         files: ^(src/uape_layout/layout_composition\.py|contracts/layout-composition-1\.0\.0\.(md|schema\.json)|tests/test_layout_composition\.py|tests/baselines/lcc_probe_v1\.png|docs/adr-0005-layout-composition\.md)$
+      - id: vision-critic-gate
+        name: Vision critic gate (VCC-1.0.0)
+        entry: bash -c 'PYTHONPATH=src:. python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q'
+        language: system
+        pass_filenames: false
+        files: ^(vision_critic\.py|qa_gate\.py|tests/test_vision_critic_vcc\.py|tests/test_fig_canov_critic\.py|contracts/vision-critic-1\.0\.0\.md|docs/adr-0006-vision-critic-hardening\.md)$

@@ -108,6 +108,10 @@ jobs:
           set -euo pipefail
           python -m uape_layout.layout_composition check
           python -m pytest tests/test_layout_composition.py -q
+      - name: Vision critic gate (VCC-1.0.0)
+        run: |
+          set -euo pipefail
+          python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q
 
       - name: Run all six stages and wheel test (strict external tools required)
         run: python -m pytest -v

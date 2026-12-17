@@ -24,6 +24,8 @@ vendored_packages/
 # Committed visual-regression baselines are required evidence (LCC R-LCC-11.1).
 !tests/baselines/*.png
 !tests/baselines/**/*.png
+!tests/baselines/*.pdf
+!tests/baselines/**/*.pdf
 
 # hypothesis test-cache (fuzz suite)
 .hypothesis/
