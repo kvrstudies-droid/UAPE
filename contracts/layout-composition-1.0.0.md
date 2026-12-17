@@ -104,8 +104,9 @@ fail closed (`LCC-FNT-001`).
 2. **Operation bounds (normative):** with `n` blocks and `m` images,
    variables ≤ `4m + 2n`, constraint rows ≤ `8m + 6n`, placements O(n),
    image analysis O(pixels) with fixed 64×64 saliency working set —
-   **R-LCC-5.4**. Wall-clock is recorded in the report, not asserted
-   (flaky); the bound test asserts variable/row counts.
+   **R-LCC-5.4**. Wall-clock is logged by tooling but MUST NOT be stored
+   in plan bytes (R-LCC-10.1 byte-reproducibility wins); the bound test
+   asserts variable/row counts.
 3. Hard constraints (violation → `LCC-CST-001`, fail closed):
    image box within column width and max height; requested figure width ≥
    120 pt; margins ≥ 0; `columns == 1` in v1; every placement id exists
@@ -166,13 +167,17 @@ fail closed (`LCC-FNT-001`).
 2. Same-machine determinism: two renders of the probe MUST be
    byte-identical (EPOCH_ZERO timestamps, FA fonts) — **R-LCC-10.3**.
 3. Verification issues that MUST stop delivery: margin overflow,
-   block overlap, page-budget excess, font-inventory mismatch, missing
+   word overlap, page-budget excess, font-inventory mismatch, missing
    alt text on figures (structure channel), schema drift, determinism
    mismatch, visual-regression verdict `fail` — each with its §10 code.
-4. False-positive posture: overlap detection uses block-level bbox IoU >
-   0.25 between distinct text blocks (normal flow never overlaps);
-   controls prove detection on synthetic overlap and silence on a clean
-   render.
+   Overflow uses a 4 pt tolerance around margins to absorb line-metric
+   (ascender/descender) padding of pymupdf word boxes; deliberate control
+   overflows are ≥ 15 pt outside.
+4. False-positive posture: overflow uses **word-level** ink boxes (line
+   boxes of headings may overhang the margin by leading while ink stays
+   inside); overlap uses word-level bbox IoU > 0.25 with a bbox
+   intersection prefilter (normal flow never overlaps words); controls
+   prove detection on synthetic overlap and silence on a clean render.
 
 ## 9. What landed where (dual channel)
 
@@ -218,19 +223,19 @@ measure (points) · hint values are never quality claims.
 
 | Clause | Controls |
 | --- | --- |
-| R-LCC-1.1 / 1.2 / 1.3 | `test_role_classification_map`, `test_unknown_role_fails_closed`, `test_family_hint_must_match_manifest` |
-| R-LCC-1.4 | `test_measure_probe_is_truth_for_heights` |
-| R-LCC-2.1 / 2.4 | `test_plan_schema_roundtrip_and_drift`, `test_columns_v1_restricted` |
-| R-LCC-3.1 / 3.2 | `test_schema_drift`, `test_example_plan_validates` |
-| R-LCC-4.4 | `test_plan_reproducible_bytes`, `test_palette_deterministic` |
-| R-LCC-5.3 / 5.4 | `test_infeasible_image_box_fails_closed`, `test_solver_bounds` |
-| R-LCC-6.1 / 6.3 | `test_image_analysis_contract_fields`, `test_no_silent_upscale_both_directions` |
-| R-LCC-7.1 / 7.2 / 7.3 / 7.5 | `test_saliency_positive_control`, `test_saliency_negative_control`, `test_quiet_zone_framed_control`, `test_wcag_contrast_recorded` |
-| R-LCC-8.1 / 8.2 / 8.4 | `test_overflow_negative_control`, `test_overlap_negative_control`, `test_page_budget_negative_control` |
-| R-LCC-9.1 / 9.2 / 9.3 | `test_positions_channel_pymupdf`, `test_structure_channel_query`, `test_alt_text_missing_fails_closed` |
-| R-LCC-10.1 / 10.2 / 10.3 | `test_plan_reproducible_bytes`, `test_render_deterministic_bytes` |
-| R-LCC-11.1 / 11.2 | `test_visual_baseline_passes`, `test_visual_baseline_detects_change` |
-| R-LCC-12.1 / 12.2 | `test_failure_code_set_matches_contract`, `test_cli_check_passes` |
+| R-LCC-1.1 / R-LCC-1.2 / R-LCC-1.3 | `test_role_classification_map`, `test_unknown_role_fails_closed`, `test_family_hint_must_match_manifest` |
+| R-LCC-1.4 | `test_measure_probe_is_truth_for_heights`, `test_measure_probe_failure_is_msr` |
+| R-LCC-2.1 / R-LCC-2.4 | `test_plan_schema_roundtrip_and_drift`, `test_columns_v1_restricted` |
+| R-LCC-3.1 / R-LCC-3.2 | `test_schema_drift`, `test_example_plan_validates` |
+| R-LCC-4.4 | `test_palette_deterministic` |
+| R-LCC-5.3 / R-LCC-5.4 | `test_infeasible_image_box_fails_closed`, `test_solver_bounds` |
+| R-LCC-6.1 / R-LCC-6.3 | `test_image_analysis_contract_fields`, `test_no_silent_upscale_both_directions`, `test_missing_image_fails_closed` |
+| R-LCC-7.1 / R-LCC-7.2 / R-LCC-7.3 / R-LCC-7.5 | `test_saliency_positive_control`, `test_saliency_negative_control`, `test_quiet_zone_framed_control`, `test_wcag_contrast_recorded` |
+| R-LCC-8.1 / R-LCC-8.2 / R-LCC-8.4 | `test_overflow_negative_control`, `test_overlap_negative_control`, `test_page_budget_negative_control`, `test_positions_channel_pymupdf` |
+| R-LCC-9.1 / R-LCC-9.2 / R-LCC-9.3 | `test_positions_channel_pymupdf`, `test_structure_channel_query`, `test_alt_text_missing_fails_closed` |
+| R-LCC-10.1 / R-LCC-10.2 / R-LCC-10.3 | `test_plan_reproducible_bytes`, `test_palette_deterministic`, `test_render_deterministic_bytes` |
+| R-LCC-11.1 / R-LCC-11.2 | `test_visual_baseline_passes`, `test_visual_baseline_detects_change` |
+| R-LCC-12.1 / R-LCC-12.2 | `test_failure_code_set_matches_contract`, `test_cli_check_passes`, `test_cli_schema_out` |
 | R-LCC-13.1 | `test_clause_control_matrix` |
 
 ## 13. Versioning

@@ -92,6 +92,34 @@ This file is the content/working contract for AI agents in this repository
   (first accessibility requirement); PDF/X-4 is out of scope (not a Typst
   standard). Never claim PDF/A without the verifier evidence.
 
+## If you are changing the layout composition engine (LCC)
+
+- Read `contracts/layout-composition-1.0.0.md` first; the decision record
+  is `docs/adr-0005-layout-composition.md` (Option B: Python brain + JSON
+  layout plan + Typst introspection over the existing convergence loop).
+  No implementation without the ADR gate; no plan without the schema.
+- Acceptance gates (all MUST pass):
+
+  ```bash
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. \
+    .venv/bin/python -m uape_layout.layout_composition check   # exit 0
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. \
+    .venv/bin/python -m pytest tests/test_layout_composition.py -q
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. .venv/bin/python -m pytest -q
+  ```
+
+- Rules that are easy to break (each has a failing control): Typst
+  `measure`/`query` is the source of truth (Python estimates are hints,
+  labelled `*_hint`, never pass/fail); every `family_hint` must be an FA
+  manifest family; no wall-clock fields in plan bytes (byte-reproducible);
+  no silent upscales (`upscale_required` both directions tested); image
+  boxes through kiwisolver with REQUIRED bounds (infeasible →
+  `LCC-CST-001`, fail closed); saliency/quiet-zone thresholds are
+  calibrated (blob ≥ 5, uniform < 3, quiet = 10 % activity bands); visual
+  baseline `tests/baselines/lcc_probe_v1.png` is wired into tests — do not
+  regenerate it without recording why; overlap/overflow use word boxes
+  (4 pt margin tolerance). Failure codes are exactly the 11 in contract §10.
+
 ## Decisions already recorded (do not re-litigate without new evidence)
 
 - **Skill registration:** `skills/content-wrapping-contract/SKILL.md` and
