@@ -1,0 +1,14 @@
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-section",
+  "content_type": "section",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "review_flags": [],
+  "content": "Digest deliberately does not match this content.\n"
+}

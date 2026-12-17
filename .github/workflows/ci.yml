@@ -86,6 +86,17 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install -e ".[dev]"
 
+      - name: Content wrapping contract gate (CWC v1.0.0)
+        run: |
+          set -euo pipefail
+          python -m uape_layout.content_wrapping dump-schema > "$RUNNER_TEMP/cwc-schema.json"
+          diff -u contracts/content-wrapping-1.0.0.schema.json "$RUNNER_TEMP/cwc-schema.json"
+          for f in contracts/examples/valid-*.json; do
+            echo "validate $f"
+            python -m uape_layout.content_wrapping validate "$f"
+          done
+          python -m pytest tests/test_content_wrapping.py tests/test_content_wrapping_fuzz.py -q
+
       - name: Run all six stages and wheel test (strict external tools required)
         run: python -m pytest -v
 

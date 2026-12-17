@@ -27,6 +27,21 @@ from uape_layout.schema import (
 )
 
 
+class IngestionContractError(ValueError):
+    """Blocking ingestion lint error with source coordinates.
+
+    Raised for contract violations that must never degrade silently:
+    raw HTML (FICS R2) and container-fence-shaped lines (FICS R11 — no
+    silent raw-text fallback). Carries `line` and `column` (1-based,
+    absolute in the original source including front matter).
+    """
+
+    def __init__(self, message: str, line: int, column: int) -> None:
+        super().__init__(message)
+        self.line = line
+        self.column = column
+
+
 def _deterministic_id(prefix: str, index: int, seed_text: str) -> str:
     digest = hashlib.sha256(seed_text.encode("utf-8")).hexdigest()[:8]
     return f"{prefix}_{index:04d}_{digest}"
@@ -80,7 +95,33 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
     return spans
 
 
-def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any]]:
+class _NoAliasSafeLoader(yaml.SafeLoader):
+    """Safe YAML loader that rejects aliases (`*anchor`).
+
+    Alias expansion is the billion-laughs vector: a tiny front-matter block
+    can expand to gigabytes. Corpus front matter uses no anchors (grep-verified),
+    so rejecting them is zero-impact and makes front-matter parsing a bounded
+    operation for both the pipeline and the CWC validator (CWC R-B1).
+    """
+
+    def compose_node(self, parent: Any, index: Any) -> Any:
+        if self.check_event(yaml.events.AliasEvent):
+            raise yaml.error.YAMLError(
+                "YAML aliases/anchors are not permitted in front matter"
+            )
+        return super().compose_node(parent, index)
+
+
+def _front_matter_loader(raw_metadata: str) -> Any:
+    try:
+        return yaml.load(raw_metadata, Loader=_NoAliasSafeLoader)
+    except RecursionError as exc:
+        # Deeply nested YAML must fail as invalid front matter, not crash
+        # the caller with an interpreter-level RecursionError.
+        raise ValueError("Invalid Markdown YAML front matter.") from exc
+
+
+def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any], int]:
     lines = markdown_text.splitlines(keepends=True)
     if lines and lines[0].startswith("\ufeff"):
         lines[0] = lines[0][1:]
@@ -89,26 +130,28 @@ def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any]]:
     while start < len(lines) and not lines[start].strip():
         start += 1
     if start == len(lines) or lines[start].strip() != "---":
-        return markdown_text, {}
+        return markdown_text, {}, 0
 
     closing = next(
         (i for i in range(start + 1, len(lines)) if lines[i].strip() in {"---", "..."}),
         None,
     )
     if closing is None:
-        return markdown_text, {}
+        return markdown_text, {}, 0
 
     raw_metadata = "".join(lines[start + 1 : closing])
     try:
-        metadata = yaml.safe_load(raw_metadata)
+        metadata = _front_matter_loader(raw_metadata)
     except yaml.YAMLError as exc:
         raise ValueError("Invalid Markdown YAML front matter.") from exc
     if metadata is None and not raw_metadata.strip():
         metadata = {}
     if not isinstance(metadata, dict):
         # Two Markdown horizontal rules around ordinary prose are not front matter.
-        return markdown_text, {}
-    return "".join(lines[closing + 1 :]), metadata
+        return markdown_text, {}, 0
+    # Third element: lines of front matter consumed, so lint coordinates stay
+    # absolute in the original source.
+    return "".join(lines[closing + 1 :]), metadata, closing + 1
 
 
 def _string_value(value: Any) -> Optional[str]:
@@ -201,10 +244,81 @@ def _figure_failure(
 
 _UNSUPPORTED_DIAGRAM_LANGUAGES = {"mermaid", "graphviz", "dot", "plantuml", "d2", "tikz", "vega", "diagram"}
 
+_CONTAINER_FENCE_RE = re.compile(r"( {0,3}):::")
+
+
+def _lint_ingestion_contract(
+    tokens: Sequence[Token], markdown_text: str, line_offset: int = 0
+) -> None:
+    """Blocking ingestion lint (contract-time validation).
+
+    Two rules, both fail-fast with absolute line/column coordinates:
+
+    * **Raw HTML** (FICS R2): `html_block` and `html_inline` tokens are
+      rejected. The previous behavior silently dropped them — an entire
+      `<div>` block (including its text) and `<a href>` targets vanished —
+      which is data loss, not degradation. Comments are rejected too:
+      silently stripping them would violate the same no-silent-fallback
+      principle.
+    * **Container fences** (FICS R11): a top-level paragraph starting with
+      `:::` (at most 3 leading spaces) is rejected instead of rendering as
+      literal raw text. No container registry is active, so *all* such
+      fences fail until one matching the corpus dialect is designed.
+
+    Coordinates are absolute: `line_offset` restores lines consumed by YAML
+    front matter. Inline coordinates are derived from the parent inline
+    token's map plus the offset of the offending tag within its content.
+    """
+    lines = markdown_text.splitlines()
+    for tok in tokens:
+        if tok.type == "html_block":
+            line = (tok.map[0] if tok.map else 0) + 1 + line_offset
+            stripped = (tok.content or "").strip()
+            snippet = stripped.splitlines()[0][:60] if stripped else ""
+            raise IngestionContractError(
+                f"Raw HTML is not permitted by the ingestion contract "
+                f"(line {line}, column 1): {snippet!r}",
+                line=line,
+                column=1,
+            )
+        if tok.type == "paragraph_open" and tok.map:
+            src_idx = tok.map[0]
+            src_line = lines[src_idx] if 0 <= src_idx < len(lines) else ""
+            fence = _CONTAINER_FENCE_RE.match(src_line)
+            if fence:
+                line = src_idx + 1 + line_offset
+                column = len(fence.group(1)) + 1
+                raise IngestionContractError(
+                    f"Unsupported container fence (line {line}, column {column}): "
+                    f"{src_line.strip()[:60]!r} — no container registry is active; "
+                    "container syntax fails fast instead of rendering as raw text",
+                    line=line,
+                    column=column,
+                )
+        if tok.type == "inline" and tok.children:
+            for child in tok.children:
+                if child.type != "html_inline":
+                    continue
+                base_line = (tok.map[0] if tok.map else 0) + 1 + line_offset
+                content = tok.content or ""
+                offset = content.find(child.content)
+                if offset < 0:
+                    offset = 0
+                before = content[:offset]
+                line = base_line + before.count("\n")
+                column = len(before.rsplit("\n", 1)[-1]) + 1
+                raise IngestionContractError(
+                    f"Raw HTML is not permitted by the ingestion contract "
+                    f"(line {line}, column {column}): {child.content[:60]!r}",
+                    line=line,
+                    column=column,
+                )
+
 
 def _parse_markdown_body_to_ir(
     markdown_text: str, default_lang: str, figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
+    line_offset: int = 0,
 ) -> DocumentIR:
     policy = validate_figure_policy(figure_policy)
     md = (
@@ -213,6 +327,7 @@ def _parse_markdown_body_to_ir(
         .use(dollarmath_plugin, allow_space=False, allow_digits=True)
     )
     tokens = md.parse(markdown_text)
+    _lint_ingestion_contract(tokens, markdown_text, line_offset)
     blocks: DocumentIR = []
     idx = 0
     block_counter = 0
@@ -436,9 +551,15 @@ def parse_markdown_to_ir(
     become inline SVG ImageNode assets. Pass figure_font_paths for non-system fonts.
     `auto` degrades runtime errors; `strict` raises all errors; `diagnostic` also
     degrades malformed/unsupported input without exposing raw source to readers.
+
+    Document-level contract lints always block regardless of figure policy:
+    raw HTML and `:::` container-fence lines raise `IngestionContractError`
+    with absolute line/column coordinates (no silent raw-text fallback).
     """
-    body, _ = _split_front_matter(markdown_text)
-    return _parse_markdown_body_to_ir(body, default_lang, figure_font_paths, figure_policy)
+    body, _, line_offset = _split_front_matter(markdown_text)
+    return _parse_markdown_body_to_ir(
+        body, default_lang, figure_font_paths, figure_policy, line_offset=line_offset
+    )
 
 
 def parse_markdown_to_manifest(
@@ -451,10 +572,17 @@ def parse_markdown_to_manifest(
 
     `figure_font_paths` supplies fonts for declarative SVG labels; it may also
     be configured with the UAPE_FONT_PATHS environment variable.
+
+    Document-level contract lints always block regardless of figure policy:
+    raw HTML and `:::` container-fence lines raise `IngestionContractError`
+    with absolute line/column coordinates (no silent raw-text fallback).
     """
-    body, metadata = _split_front_matter(markdown_text)
+    body, metadata, line_offset = _split_front_matter(markdown_text)
     fields = _manifest_fields(metadata)
     if default_lang is not None:
         fields["default_lang"] = default_lang
-    blocks = _parse_markdown_body_to_ir(body, fields.get("default_lang", "en"), figure_font_paths, figure_policy)
+    blocks = _parse_markdown_body_to_ir(
+        body, fields.get("default_lang", "en"), figure_font_paths, figure_policy,
+        line_offset=line_offset,
+    )
     return DocumentManifest(blocks=blocks, **fields)

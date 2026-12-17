@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "Provenance": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Author",
+          "type": "string"
+        },
+        "created_at": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Created At",
+          "type": "string"
+        },
+        "model": {
+          "maxLength": 128,
+          "minLength": 1,
+          "title": "Model",
+          "type": "string"
+        }
+      },
+      "required": [
+        "author",
+        "model",
+        "created_at"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/kvrstudies-droid/UAPE/blob/main/contracts/content-wrapping-1.0.0.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Structural envelope schema (JSON Schema is generated from this model).",
+  "properties": {
+    "content": {
+      "description": "Markdown body; at most 131072 UTF-8 bytes (enforced as CW-BND-004).",
+      "maxLength": 131072,
+      "title": "Content",
+      "type": "string"
+    },
+    "content_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "title": "Content Id",
+      "type": "string"
+    },
+    "content_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Content Sha256",
+      "type": "string"
+    },
+    "content_type": {
+      "enum": [
+        "chapter",
+        "section",
+        "appendix"
+      ],
+      "title": "Content Type",
+      "type": "string"
+    },
+    "contract": {
+      "const": "cwc",
+      "title": "Contract",
+      "type": "string"
+    },
+    "contract_version": {
+      "const": "1.0.0",
+      "title": "Contract Version",
+      "type": "string"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "review_flags": {
+      "items": {
+        "enum": [
+          "uncertain_facts",
+          "possible_pii",
+          "unverified_citations",
+          "boundary_uncertain"
+        ],
+        "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Review Flags",
+      "type": "array"
+    }
+  },
+  "required": [
+    "contract",
+    "contract_version",
+    "content_id",
+    "content_type",
+    "provenance",
+    "content_sha256",
+    "review_flags",
+    "content"
+  ],
+  "title": "Envelope",
+  "type": "object"
+}

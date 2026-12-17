@@ -5,6 +5,7 @@ import pytest
 from docx import Document
 
 from uape_layout.parsers import (
+    IngestionContractError,
     parse_csv_to_ir,
     parse_docx_to_ir,
     parse_markdown_to_ir,
@@ -214,3 +215,136 @@ def test_tabular_column_width_normalization(tmp_path: Path) -> None:
     csv_tables = parse_csv_to_ir(csv_file)
     assert len(csv_tables) == 1
     assert csv_tables[0].column_widths[1] >= csv_tables[0].column_widths[0]
+
+
+def test_raw_html_is_rejected_with_coordinates() -> None:
+    """FICS R2: raw HTML is a blocking lint error, never silent data loss."""
+    # Positive: block-level HTML (previously the whole block, text included,
+    # vanished silently).
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_ir("<div class=\"x\">payload</div>\n\nAfter.")
+    assert excinfo.value.line == 1
+    assert excinfo.value.column == 1
+    assert "Raw HTML" in str(excinfo.value)
+
+    # Positive: inline HTML carries line AND column (tag offset in content).
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_ir("Hello <a href=\"x\">y</a> end.")
+    assert excinfo.value.line == 1
+    assert excinfo.value.column == 7
+
+    # Positive: coordinates survive a multi-line document.
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_ir("First line.\n\nSecond <b>bold</b>.")
+    assert excinfo.value.line == 3
+    assert excinfo.value.column == 8
+
+    # Positive: coordinates are absolute across YAML front matter.
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_manifest("---\ntitle: T\n---\n\n<div>x</div>")
+    assert excinfo.value.line == 5
+
+    # Positive: HTML comments are rejected too (no silent stripping).
+    with pytest.raises(IngestionContractError):
+        parse_markdown_to_ir("Hello <!-- secret --> world.")
+
+    # Negative control: a known-good document parses, including a stray `<`
+    # that is not a tag, and the surrounding text is preserved.
+    blocks = parse_markdown_to_ir("If a < b then c.\n\nClean paragraph.")
+    assert len(blocks) == 2
+    joined = "".join(s.text for b in blocks if isinstance(b, ParagraphNode) for s in b.spans)
+    assert "a < b" in joined
+
+
+def test_container_fence_lines_fail_fast() -> None:
+    """FICS R11: no silent raw-text fallback for `:::` fence-shaped lines."""
+    # Positive: top-level fence fails fast with coordinates.
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_ir(":::callout{type=\"note\"}\nBody.\n:::")
+    assert excinfo.value.line == 1
+    assert excinfo.value.column == 1
+    assert "container fence" in str(excinfo.value)
+
+    # Positive: up to 3 leading spaces still count as a fence (column moves).
+    with pytest.raises(IngestionContractError) as excinfo:
+        parse_markdown_to_ir("Para.\n\n  ::: columns\n")
+    assert excinfo.value.line == 3
+    assert excinfo.value.column == 3
+
+    # Corpus tripwire: the master manuscript's real container dialect must
+    # fail loudly instead of silently rendering as literal `:::` text.
+    manuscript = Path(__file__).resolve().parents[1] / "november_2026_current_affairs_master_manuscript.md"
+    if manuscript.is_file():
+        with pytest.raises(IngestionContractError) as excinfo:
+            parse_markdown_to_manifest(manuscript.read_text(encoding="utf-8"))
+        assert excinfo.value.line == 21
+        assert excinfo.value.column == 1
+
+    # Negative controls: `:::` in prose/code/quotes/lists is not a fence.
+    assert len(parse_markdown_to_ir("See ::: the notes.")) == 1
+    assert len(parse_markdown_to_ir("> quoted ::: text")) == 1
+    assert len(parse_markdown_to_ir("- item one\n- item two")) == 1
+    assert len(parse_markdown_to_ir("```\n::: callout\n```\n\nAfter.")) == 2
+    # 4-space indent is an indented code block, not a fence: no lint error.
+    assert len(parse_markdown_to_ir("    ::: not-a-fence\n\nAfter.")) == 1
+
+
+def test_math_and_currency_contract_vectors() -> None:
+    """FICS §3.2 (R6/R7): Pandoc tex_math_dollars vectors stay conformant.
+
+    These pin behavior that already exists via
+    `dollarmath_plugin(allow_space=False, allow_digits=True)`; each vector is
+    a positive test of the spec rule and a negative control against
+    regressing into wrong math/currency classification.
+    """
+    def spans(md: str):
+        blocks = parse_markdown_to_ir(md)
+        assert len(blocks) == 1 and isinstance(blocks[0], ParagraphNode)
+        return blocks[0].spans
+
+    # R7: math whose body starts with digits parses as math.
+    for body in ("2x+3=7", "105", "0.5m"):
+        got = spans(f"Solve ${body}$ now.")
+        assert any(isinstance(s, MathSpan) and s.latex == body for s in got), body
+
+    # R6/R7: isolated and multi-currency stay plain text without escaping.
+    got = spans("The budget is $500 today.")
+    assert not any(isinstance(s, MathSpan) for s in got)
+    assert "$500" in "".join(s.text for s in got if isinstance(s, TextSpan))
+
+    got = spans("Pay $100 and $200 today.")
+    assert not any(isinstance(s, MathSpan) for s in got)
+    assert "$100" in "".join(s.text for s in got if isinstance(s, TextSpan))
+
+    # R6: opening/closing whitespace rules.
+    got = spans("Bad $ x+1 $ math.")
+    assert not any(isinstance(s, MathSpan) for s in got)
+
+    # R6: closing $ followed by an ASCII digit is not a close.
+    got = spans("Weird $x+1 $5 end.")
+    assert not any(isinstance(s, MathSpan) for s in got)
+
+    # R6: escaped \$ is a literal dollar.
+    got = spans("Costs \\$500 and more.")
+    assert not any(isinstance(s, MathSpan) for s in got)
+    assert "$500" in "".join(s.text for s in got if isinstance(s, TextSpan))
+
+    # Mixed currency then real math in one paragraph.
+    got = spans("Price $50, then $x+1$ later.")
+    assert any(isinstance(s, MathSpan) and s.latex == "x+1" for s in got)
+    assert "$50" in "".join(s.text for s in got if isinstance(s, TextSpan))
+
+
+def test_typst_control_sequences_remain_literal() -> None:
+    """FICS R4: #let/#set/#eval in source prose is literal text, not code."""
+    blocks = parse_markdown_to_ir(
+        "Use #let x = 1 and #set text(fill: red) with care.\n\n"
+        "Never call #eval(\"1+1\") from prose."
+    )
+    joined = "".join(
+        s.text for b in blocks if isinstance(b, ParagraphNode) for s in b.spans
+        if isinstance(s, TextSpan)
+    )
+    assert "#let x = 1" in joined
+    assert "#set text(fill: red)" in joined
+    assert '#eval("1+1")' in joined

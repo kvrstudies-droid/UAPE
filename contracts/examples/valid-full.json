@@ -1,0 +1,14 @@
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-full",
+  "content_type": "chapter",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "e64a0654efe81b6b960755b6044aa0195aa767b717036284ff4ea7fb06932b9b",
+  "review_flags": [],
+  "content": "---\ntitle: \"November 2026 policy brief\"\nlanguage_mode: te-IN-strict\ndocument_id: KVR-2026-DEMO\n---\n\n# నవంబర్ 2026: విధాన సంక్షిప్తం\n\nThe joint commission (2026) review found that emissions track the equation $2x+3=7$ under the base scenario, while the budget line stays at $500 per district.\n\n```fletcher\ndirection: LR\nnodes:\n  - id: A\n    label: \"Start\"\n  - id: B\n    label: \"Review\"\n  - id: C\n    label: \"Adopt\"\nedges:\n  - from: A\n    to: B\n    label: \"draft\"\n  - from: B\n    to: C\n    label: \"approved\"\n```\n\n## Conclusion\n\nAdoption follows the review; see the arithmetic above where $x+1$ is the residual term.\n"
+}

@@ -1,0 +1,16 @@
+```json
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-fenced",
+  "content_type": "section",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "f0ef194fd088dfe13e7ad34de0c2967b11e403269a1616f6f83643da73932cde",
+  "review_flags": [],
+  "content": "Wrapped in a fence; must be rejected.\n"
+}
+```
