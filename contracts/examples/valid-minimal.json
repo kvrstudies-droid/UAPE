@@ -1,0 +1,14 @@
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-minimal",
+  "content_type": "section",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "f689038da4320db9b415fe8dbd79ab99abe573e37bd846ee402628a981550ce0",
+  "review_flags": [],
+  "content": "## Key takeaway\n\nThe 2026 joint commission targets a 40% cut in emissions by 2031, with quarterly reviews.\n"
+}

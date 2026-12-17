@@ -1,0 +1,17 @@
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-review",
+  "content_type": "section",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "5ab67362d620cc2ffcab5427c9e0f847571ba9a004699cf12755c2a960bfcff5",
+  "review_flags": [
+    "uncertain_facts",
+    "unverified_citations"
+  ],
+  "content": "This brief cites a figure the author could not verify against a primary source.\n"
+}

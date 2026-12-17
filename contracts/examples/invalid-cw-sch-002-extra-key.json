@@ -1,0 +1,15 @@
+{
+  "contract": "cwc",
+  "contract_version": "1.0.0",
+  "content_id": "demo-extra",
+  "content_type": "section",
+  "provenance": {
+    "author": "external-llm@vendor.example",
+    "model": "vendor-model-2026-11",
+    "created_at": "2026-12-14T09:30:00Z"
+  },
+  "content_sha256": "3a4d47c7159594880a0a2e8ac8322629846d9ad26114e6657ba0137995080de2",
+  "review_flags": [],
+  "content": "Extra envelope key present.\n",
+  "debug": true
+}
