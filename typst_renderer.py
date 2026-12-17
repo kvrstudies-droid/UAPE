@@ -55,19 +55,33 @@ class TypstMasterRenderer:
         template_path: Optional[Path] = None,
         typst_root_dir: Optional[Path] = None,
         font_paths: Optional[List[Path]] = None,
-        ignore_system_fonts: bool = False,
+        ignore_system_fonts: bool = True,
         package_path: Optional[Path] = None,
         figure_policy: FigurePolicy = "strict",
         fail_on_warnings: bool = True,
         check_font_coverage: bool = True,
     ) -> None:
+        from uape_layout.font_assurance import FONTS_DIR
+
         self.figure_policy = validate_figure_policy(figure_policy)
         # Typst exits 0 on warnings; fail closed so unknown-font and other
         # warnings cannot ship silently (there is no --strict/deny-warnings
         # flag in the pinned compiler; warnings are enforced here).
         self.fail_on_warnings = fail_on_warnings
         self.check_font_coverage = check_font_coverage
-        self.font_paths = [Path(p).resolve() for p in (font_paths or [])]
+        # FA-1.0.0 R-FA-7.1/7.2: default to the vendored font inventory plus
+        # matplotlib's bundled DejaVu (the manifest's figure_latin source) and
+        # ignore OS fonts so builds are machine-independent. An explicit
+        # font_paths (including []) is honored verbatim — negative controls
+        # rely on passing an empty list.
+        if font_paths is None:
+            import matplotlib
+
+            candidates = [FONTS_DIR, Path(matplotlib.get_data_path()) / "fonts" / "ttf"]
+            effective_font_paths = [p for p in candidates if p.exists()]
+        else:
+            effective_font_paths = font_paths
+        self.font_paths = [Path(p).resolve() for p in effective_font_paths]
         self.ignore_system_fonts = ignore_system_fonts
         self.template_path = resolve_master_template(template_path)
         self.typst_root = Path(typst_root_dir if typst_root_dir is not None else "output/typst_root").resolve()
@@ -79,7 +93,7 @@ class TypstMasterRenderer:
 
         self.compiler = typst.Compiler(
             root=str(self.typst_root),
-            font_paths=[str(p.resolve()) for p in (font_paths or [])],
+            font_paths=[str(p.resolve()) for p in self.font_paths],
             ignore_system_fonts=ignore_system_fonts,
             package_path=str(package_path.resolve()) if package_path else None,
             package_cache_path=str(package_path.resolve()) if package_path else None,

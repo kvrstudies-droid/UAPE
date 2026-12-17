@@ -71,13 +71,36 @@ class DiagramGeometry:
 
 
 def _font_paths(paths: Optional[Sequence[Path]]) -> List[str]:
+    """Deterministic font inventory for figure compiles (FA R-FA-7.1/7.2).
+
+    Always includes the vendored ``fonts/`` inventory and matplotlib's
+    bundled DejaVu (the figure Latin sans source), then any explicit paths
+    and ``UAPE_FONT_PATHS`` entries. The OS contributes nothing.
+    """
+    import matplotlib
+
+    from uape_layout.font_assurance import FONTS_DIR
+
+    resolved: List[str] = []
+
+    def _add(path: Path) -> None:
+        text = str(Path(path).resolve())
+        if text not in resolved and Path(text).exists():
+            resolved.append(text)
+
+    _add(FONTS_DIR)
+    _add(Path(matplotlib.get_data_path()) / "fonts" / "ttf")
     if paths is not None:
-        return [str(Path(path).resolve()) for path in paths]
-    return [str(Path(path).resolve()) for path in os.environ.get("UAPE_FONT_PATHS", "").split(os.pathsep) if path]
+        for path in paths:
+            _add(Path(path))
+    for path in os.environ.get("UAPE_FONT_PATHS", "").split(os.pathsep):
+        if path:
+            _add(Path(path))
+    return resolved
 
 
 def _font_family(text: str, paths: List[str]) -> str:
-    fonts = typst.Fonts(font_paths=paths)
+    fonts = typst.Fonts(font_paths=paths, include_system_fonts=False)
     families = set(fonts.families())
     telugu = {ch for ch in text if "\u0c00" <= ch <= "\u0c7f" and not ch.isspace()}
     if not telugu:
@@ -163,7 +186,13 @@ def _preflight_text(font: str, paths: List[str], placements: Sequence[Tuple[str,
         *checks,
     ])
     try:
-        typst.compile(source.encode("utf-8"), format="svg", font_paths=paths, timestamp=EPOCH_ZERO)
+        typst.compile(
+            source.encode("utf-8"),
+            format="svg",
+            font_paths=paths,
+            ignore_system_fonts=True,
+            timestamp=EPOCH_ZERO,
+        )
     except Exception as exc:
         match = re.search(r"UAPE_FIGURE_LABEL_OVERFLOW:(\d+):(width|height)", str(exc))
         if match:
@@ -205,7 +234,11 @@ def _compile_svg(width: float, height: float, font: str, elements: List[str], pa
     )
     try:
         result = typst.compile(
-            source.encode("utf-8"), format="svg", font_paths=paths, timestamp=EPOCH_ZERO
+            source.encode("utf-8"),
+            format="svg",
+            font_paths=paths,
+            ignore_system_fonts=True,
+            timestamp=EPOCH_ZERO,
         )
     except Exception as exc:
         raise FigureRenderError(f"Typst SVG compilation failed: {exc}") from exc

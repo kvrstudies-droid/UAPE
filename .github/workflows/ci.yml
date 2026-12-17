@@ -97,6 +97,12 @@ jobs:
           done
           python -m pytest tests/test_content_wrapping.py tests/test_content_wrapping_fuzz.py -q
 
+      - name: Font assurance gate (FA-1.0.0)
+        run: |
+          set -euo pipefail
+          python -m uape_layout.font_assurance check
+          python -m pytest tests/test_font_assurance.py -q
+
       - name: Run all six stages and wheel test (strict external tools required)
         run: python -m pytest -v
 

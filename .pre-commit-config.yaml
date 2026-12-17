@@ -20,3 +20,10 @@ repos:
         entry: python -m pytest tests/test_content_wrapping.py tests/test_content_wrapping_fuzz.py -q
         language: system
         pass_filenames: false
+
+      - id: font-assurance-gate
+        name: Font assurance gate (FA-1.0.0)
+        entry: bash -c 'PYTHONPATH=src:. python -m uape_layout.font_assurance check && PYTHONPATH=src:. python -m pytest tests/test_font_assurance.py -q'
+        language: system
+        pass_filenames: false
+        files: ^(fonts/|src/uape_layout/font_assurance\.py|src/uape_layout/typst_preflight\.py|src/uape_layout/markdown_figures\.py|typst_renderer\.py|batch_orchestrator\.py|master\.typ|contracts/font-assurance-1\.0\.0\.md|tests/test_font_assurance\.py)

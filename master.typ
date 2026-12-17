@@ -57,6 +57,10 @@
 )
 
 #set text(
+  // FA-1.0.0 R-FA-7.1: explicit ordered fallback (fonts/manifest.json).
+  // Latin/math/mono resolve from Typst's embedded families; Telugu from the
+  // vendored Noto pair. System fonts are excluded at compile time.
+  font: ("Libertinus Serif", "Noto Sans Telugu"),
   lang: default-lang,
   region: default-region,
   costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%),
