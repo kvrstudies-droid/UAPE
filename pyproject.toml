@@ -67,6 +67,17 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/uape_layout" = ["master.typ"]
+# FA-1.0.0 R-FA-9/R-FA-10.2: the vendored font inventory travels with the
+# wheel so installed builds are byte-deterministic too.
+"share/uape_layout/fonts" = [
+    "fonts/NotoSansTelugu.ttf",
+    "fonts/NotoSerifTelugu.ttf",
+    "fonts/TiroTelugu-Regular.ttf",
+    "fonts/TiroTelugu-Italic.ttf",
+    "fonts/OFL.txt",
+    "fonts/OFL-TiroTelugu.txt",
+    "fonts/manifest.json",
+]
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]

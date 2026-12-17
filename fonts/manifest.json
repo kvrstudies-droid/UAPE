@@ -1,0 +1,173 @@
+{
+ "manifest_version": "1.0.0",
+ "contract": "FA-1.0.0",
+ "decision_record": "docs/adr-0003-font-assurance.md",
+ "fonts": [
+  {
+   "family": "Noto Sans Telugu",
+   "role": "body-te",
+   "file": "NotoSansTelugu.ttf",
+   "format": ".ttf",
+   "static": false,
+   "variable_axes": [
+    "wdth",
+    "wght"
+   ],
+   "version": "2.005",
+   "source_url": "https://github.com/google/fonts/blob/main/ofl/notosanstelugu/NotoSansTelugu[wdth,wght].ttf",
+   "upstream": {
+    "repository": "https://github.com/notofonts/telugu",
+    "release": "NotoSansTelugu-v2.005",
+    "commit": "af5b949ed1906ead47608577d092fb013d3145d3"
+   },
+   "git_blob_sha1": "e84dfdcd06a9cf32e992ecb96b4f641e8ddf3edd",
+   "sha256": "e618af7bf999df192ed4f388eba2e563f2b5015034e9cbb317b5bd793bd7334d",
+   "license": "OFL-1.1",
+   "license_file": "OFL.txt",
+   "license_sha256": "481c72a8f1b4f645a7e6b10326be41b2da2c15cb470ff48a07fab773eed00102",
+   "scripts": [
+    "Telugu",
+    "Latin"
+   ],
+   "fallback_order": 1,
+   "embedding": "embed-redistribute-allowed-under-OFL"
+  },
+  {
+   "family": "Noto Serif Telugu",
+   "role": "display-te",
+   "file": "NotoSerifTelugu.ttf",
+   "format": ".ttf",
+   "static": false,
+   "variable_axes": [
+    "wght"
+   ],
+   "version": "2.005",
+   "source_url": "https://github.com/google/fonts/blob/main/ofl/notoseriftelugu/NotoSerifTelugu[wght].ttf",
+   "upstream": {
+    "repository": "https://github.com/notofonts/telugu",
+    "release": "NotoSerifTelugu-v2.005",
+    "commit": "af5b949ed1906ead47608577d092fb013d3145d3"
+   },
+   "git_blob_sha1": "2fac5b07ecc07ff007c4cc5d7a4166fc90693c70",
+   "sha256": "32210d8d514d9aad43bf927fbd47c7e3066ee6a20c0258678f2ee45915012a26",
+   "license": "OFL-1.1",
+   "license_file": "OFL.txt",
+   "license_sha256": "481c72a8f1b4f645a7e6b10326be41b2da2c15cb470ff48a07fab773eed00102",
+   "scripts": [
+    "Telugu",
+    "Latin"
+   ],
+   "fallback_order": 2,
+   "embedding": "embed-redistribute-allowed-under-OFL"
+  },
+  {
+   "family": "Tiro Telugu",
+   "role": "classical-te",
+   "format": ".ttf",
+   "static": true,
+   "variable_axes": [],
+   "version": "1.53",
+   "upstream": {
+    "repository": "https://github.com/googlefonts/Indigo",
+    "commit": "24f67ca20ca4720eb4302592f2e0f6ec21042a5d",
+    "original": "https://github.com/TiroTypeworks/Indigo",
+    "note": "Copyright 2020 The Indigo Project Authors; no RFN declared"
+   },
+   "license": "OFL-1.1",
+   "license_file": "OFL-TiroTelugu.txt",
+   "license_sha256": "2ed6051706542c5d6d96480318152b17900bb6d4dbadb11d7d5d6464d8b3e0dd",
+   "scripts": [
+    "Telugu",
+    "Latin"
+   ],
+   "embedding": "embed-redistribute-allowed-under-OFL",
+   "required_codepoints": [
+    3165
+   ],
+   "desc_asc_ratio_range": [
+    0.28,
+    0.38
+   ],
+   "file": "TiroTelugu-Regular.ttf",
+   "fallback_order": 3,
+   "source_url": "https://github.com/google/fonts/blob/main/ofl/tirotelugu/TiroTelugu-Regular.ttf",
+   "git_blob_sha1": "a8a154d6a522738f98843271baae20a1389089cb",
+   "sha256": "aefd72a31b1a9d726047d3dc34568f0aacc3a5048971f73d3228d4d2a6087240"
+  },
+  {
+   "family": "Tiro Telugu",
+   "role": "classical-te",
+   "format": ".ttf",
+   "static": true,
+   "variable_axes": [],
+   "version": "1.53",
+   "upstream": {
+    "repository": "https://github.com/googlefonts/Indigo",
+    "commit": "24f67ca20ca4720eb4302592f2e0f6ec21042a5d",
+    "original": "https://github.com/TiroTypeworks/Indigo",
+    "note": "Copyright 2020 The Indigo Project Authors; no RFN declared"
+   },
+   "license": "OFL-1.1",
+   "license_file": "OFL-TiroTelugu.txt",
+   "license_sha256": "2ed6051706542c5d6d96480318152b17900bb6d4dbadb11d7d5d6464d8b3e0dd",
+   "scripts": [
+    "Telugu",
+    "Latin"
+   ],
+   "embedding": "embed-redistribute-allowed-under-OFL",
+   "required_codepoints": [
+    3165
+   ],
+   "desc_asc_ratio_range": [
+    0.28,
+    0.38
+   ],
+   "file": "TiroTelugu-Italic.ttf",
+   "fallback_order": 4,
+   "source_url": "https://github.com/google/fonts/blob/main/ofl/tirotelugu/TiroTelugu-Italic.ttf",
+   "git_blob_sha1": "3119bb809989ebbc53de6a9b46fa0761f768d399",
+   "sha256": "8f15489b577de6f135113df186ca09440adeba233999ad345cf16f7fc1bd766b"
+  }
+ ],
+ "embedded_families": [
+  {
+   "family": "Libertinus Serif",
+   "role": "body-latin",
+   "source": "typst-embedded (typst-py wheel)",
+   "version_bound": "typst>=0.15.2,<0.16.0"
+  },
+  {
+   "family": "New Computer Modern",
+   "role": "body-latin-alt",
+   "source": "typst-embedded (typst-py wheel)",
+   "version_bound": "typst>=0.15.2,<0.16.0"
+  },
+  {
+   "family": "New Computer Modern Math",
+   "role": "math",
+   "source": "typst-embedded (typst-py wheel)",
+   "version_bound": "typst>=0.15.2,<0.16.0"
+  },
+  {
+   "family": "DejaVu Sans Mono",
+   "role": "mono",
+   "source": "typst-embedded (typst-py wheel)",
+   "version_bound": "typst>=0.15.2,<0.16.0"
+  }
+ ],
+ "figure_latin": {
+  "family": "DejaVu Sans",
+  "role": "figure-latin",
+  "source": "matplotlib bundled DejaVuSans.ttf",
+  "version_bound": "matplotlib>=3.9.0,<4.0.0",
+  "note": "Never sourced from the operating system (R-FA-7.1)"
+ },
+ "fallback_order": [
+  "Telugu: Noto Sans Telugu (vendored), Noto Serif Telugu (vendored)",
+  "Latin prose: Libertinus Serif (typst-embedded)",
+  "Classical/emphasis Telugu: Tiro Telugu (vendored, opt-in via font_primary_te; ADR-0004)",
+  "Math: New Computer Modern Math (typst-embedded)",
+  "Mono: DejaVu Sans Mono (typst-embedded)",
+  "Figure labels: <telugu-family>, DejaVu Sans (matplotlib-bundled)"
+ ]
+}

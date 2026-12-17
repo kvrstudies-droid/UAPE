@@ -8,7 +8,9 @@ This file is the content/working contract for AI agents in this repository
 1. **CWC v1.0.0** — `contracts/content-wrapping-1.0.0.md` (external LLM content envelopes)
 2. **ADR-0001** — `docs/ingestion-contract-decision.md` (markdown ingestion lints; FICS partial adoption)
 3. **ADR-0002** — `docs/adr-0002-content-wrapping-contract.md` (decision gate, citation audit, open questions)
-4. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
+4. **FA-1.0.0** — `contracts/font-assurance-1.0.0.md` (font provenance/coverage/PDF/determinism;
+   build inputs only — never content semantics) with **ADR-0003** (`docs/adr-0003-font-assurance.md`)
+5. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
 
 ## If you are authoring content for this pipeline
 
@@ -53,14 +55,66 @@ This file is the content/working contract for AI agents in this repository
 - Never claim "contract updated" without the pytest + schema-drift + CLI
   evidence above.
 
+## If you are changing fonts, templates, or the render stack
+
+- Read `contracts/font-assurance-1.0.0.md` first; the decision record is
+  `docs/adr-0003-font-assurance.md`. Every vendored font needs
+  source + version + license + SHA-256 recorded in `fonts/manifest.json`
+  (byte-verified against the authoritative repo — never a mirror).
+- Acceptance gates (all MUST pass):
+
+  ```bash
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. \
+    .venv/bin/python -m uape_layout.font_assurance check   # exit 0
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. \
+    .venv/bin/python -m pytest tests/test_font_assurance.py -q
+  PATH="$PWD/.venv/bin:$PATH" PYTHONPATH=src:. .venv/bin/python -m pytest -q
+  ```
+
+- Rules that are easy to break (each has a failing control):
+  `ignore_system_fonts=True` at every compile entry point; `font_paths=None`
+  means "vendored default" while explicit `[]` must stay empty (negative
+  control); document font lists may only name families in
+  `fonts/manifest.json` ∪ Typst-embedded ∪ matplotlib DejaVu; no `covers:`
+  descriptors, no `script:` override, no `--no-pdf-tags`, no network font
+  fetch, no style-suffix family names, never `typst compile --strict`
+  (the flag does not exist).
+- **Font set after ADR-0004 triage:** Noto Sans/Serif Telugu (body/display)
+  + **Tiro Telugu** Regular/Italic (`classical-te`, opt into documents via
+  front-matter `font_primary_te: "Tiro Telugu"` — the default path stays
+  byte-identical). Licenses are an **allowlist: OFL-1.1 only**
+  (`FA-LIC-001`); GPL fonts (Pothana2000, Vemana2000, Chandas, Uttara) are
+  rejected/deferred per `docs/adr-0004-font-set-triage.md`, which is also
+  the authoritative correction record for the reference's mislabels
+  (Gupter = Latin-only; Chandas/Uttara = Devanagari-only; Gurajada =
+  handwriting). Do not re-litigate these dispositions without new evidence.
+- PDF: archival standard is `a-2u`; PDF/UA-1 is deferred-with-trigger
+  (first accessibility requirement); PDF/X-4 is out of scope (not a Typst
+  standard). Never claim PDF/A without the verifier evidence.
+
 ## Decisions already recorded (do not re-litigate without new evidence)
 
-- **Skill registration:** `skills/content-wrapping-contract/SKILL.md` was created
-  but deliberately **not registered** — this repository has no skill registry
-  (`AGENTS.md`, `CLAUDE.md`, `.cursor/`, `skills/` did not exist before this
-  work). Creating a registry for one skill would be untested infrastructure;
-  the skill file is the reusable method and is referenced here instead.
-  Revisit if a second repository-local skill appears.
+- **Skill registration:** `skills/content-wrapping-contract/SKILL.md` and
+  `skills/font-assurance/SKILL.md` were created but deliberately **not
+  registered** — this repository has no skill registry (`AGENTS.md`,
+  `CLAUDE.md`, `.cursor/` had none before this work; `skills/` is just the
+  skill files). A second skill now exists and the decision is unchanged:
+  creating a registry for two files would be untested infrastructure; the
+  skill files are the reusable methods and are referenced here instead.
+- **Font assurance (ADR-0003, option C hybrid):** Noto Sans/Serif Telugu
+  vendored in `fonts/` (byte-verified vs google/fonts, OFL-1.1, manifest with
+  SHA-256 + git-blob); Libertinus/New CM/NcM Math/DejaVu Sans Mono are
+  Typst-embedded (no files on disk — Latin/math coverage is
+  extraction-probe-based); figure Latin = matplotlib-bundled DejaVu Sans;
+  OS fonts excluded from all compile entry points. Typst pinned 0.15.2.
+  Both vendored Noto files are **variable** (`static: false` + `variable_axes`
+  in the manifest) — variable files are admitted by policy (R-FA-3.4).
+- **Font-set triage (ADR-0004):** of 15 reference candidates, only **Tiro
+  Telugu** was adopted (full TELUGU_CORE, only candidate covering U+0C5D,
+  Telugu italic, OFL, blob-verified); 12 rejected (wrong script, core
+  failures, role duplication, handwriting-without-use-case); Pothana2000 /
+  Vemana2000 **deferred with triggers** T1 (authoritative byte provenance)
+  + T2 (written GPL wheel-redistribution clearance).
 - **Deferred operational gaps** (accepted-with-owner-deferred, triggers in
   ADR-0002): quarantine queue ownership/SLA; `content_id` → file mapping for
   envelope-consuming builds.

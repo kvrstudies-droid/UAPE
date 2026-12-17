@@ -70,7 +70,7 @@ def _init_chapter_worker(
     template_path_str: str,
     typst_root_str: str,
     cache_dir_str: str,
-    font_path_strs: List[str],
+    font_path_strs: Optional[List[str]],
     ignore_system_fonts: bool,
     package_path_str: Optional[str],
     sandbox_mode: str,
@@ -84,7 +84,7 @@ def _init_chapter_worker(
     _WORKER_RENDERER = TypstMasterRenderer(
         template_path=Path(template_path_str),
         typst_root_dir=_WORKER_ROOT_DIR,
-        font_paths=[Path(p) for p in font_path_strs],
+        font_paths=None if font_path_strs is None else [Path(p) for p in font_path_strs],
         ignore_system_fonts=ignore_system_fonts,
         package_path=Path(package_path_str) if package_path_str else None,
         figure_policy=_WORKER_FIGURE_POLICY,
@@ -278,7 +278,7 @@ def build_archival_book(
     cache_dir: Optional[Path] = None,
     output_pdf_path: Optional[Path] = None,
     font_paths: Optional[List[Path]] = None,
-    ignore_system_fonts: bool = False,
+    ignore_system_fonts: bool = True,
     package_path: Optional[Path] = None,
     sandbox_mode: str = "strict_bwrap",
     max_workers: int = 4,
@@ -312,7 +312,9 @@ def build_archival_book(
     c_dir.mkdir(parents=True, exist_ok=True)
 
     chapters = partition_manifest_into_chapters(manifest, split_heading_level=split_heading_level)
-    font_strs = [str(p.resolve()) for p in (font_paths or [])]
+    # None means "renderer default" (vendored fonts/ inventory); an explicit
+    # list — including empty — is passed through verbatim (R-FA-7.2).
+    font_strs = None if font_paths is None else [str(p.resolve()) for p in font_paths]
     pkg_str = str(package_path.resolve()) if package_path else None
     cfg_dict = {
         "max_outer_passes": max_outer_passes,

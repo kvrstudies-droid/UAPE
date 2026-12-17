@@ -56,7 +56,32 @@
   },
 )
 
+// FA-1.0.0 R-FA-7.1 + ADR-0004: documents may opt into assured Telugu
+// families (e.g. Tiro Telugu, role classical-te) via the schema-validated
+// font_primary_te / font_sans_te front-matter fields, which flow into
+// ir_json. The default path (both fields unset) yields the exact
+// pre-ADR-0004 tuple, so existing documents render byte-identically.
+// Any family named here that is outside the assured inventory fails the
+// render at the Typst unknown-family preflight (FA-SYS-001 fail-closed).
+#let te-fonts = {
+  let extra = ()
+  if "font_primary_te" in manifest and manifest.font_primary_te != none {
+    extra.push(manifest.font_primary_te)
+  }
+  if "font_sans_te" in manifest and manifest.font_sans_te != none {
+    extra.push(manifest.font_sans_te)
+  }
+  if extra.len() == 0 {
+    ("Libertinus Serif", "Noto Sans Telugu")
+  } else {
+    ("Libertinus Serif",) + extra + ("Noto Sans Telugu",)
+  }
+}
 #set text(
+  // FA-1.0.0 R-FA-7.1: explicit ordered fallback (fonts/manifest.json).
+  // Latin/math/mono resolve from Typst's embedded families; Telugu from the
+  // vendored set. System fonts are excluded at compile time.
+  font: te-fonts,
   lang: default-lang,
   region: default-region,
   costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%),
