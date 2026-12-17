@@ -79,6 +79,15 @@ This file is the content/working contract for AI agents in this repository
   descriptors, no `script:` override, no `--no-pdf-tags`, no network font
   fetch, no style-suffix family names, never `typst compile --strict`
   (the flag does not exist).
+- **Font set after ADR-0004 triage:** Noto Sans/Serif Telugu (body/display)
+  + **Tiro Telugu** Regular/Italic (`classical-te`, opt into documents via
+  front-matter `font_primary_te: "Tiro Telugu"` — the default path stays
+  byte-identical). Licenses are an **allowlist: OFL-1.1 only**
+  (`FA-LIC-001`); GPL fonts (Pothana2000, Vemana2000, Chandas, Uttara) are
+  rejected/deferred per `docs/adr-0004-font-set-triage.md`, which is also
+  the authoritative correction record for the reference's mislabels
+  (Gupter = Latin-only; Chandas/Uttara = Devanagari-only; Gurajada =
+  handwriting). Do not re-litigate these dispositions without new evidence.
 - PDF: archival standard is `a-2u`; PDF/UA-1 is deferred-with-trigger
   (first accessibility requirement); PDF/X-4 is out of scope (not a Typst
   standard). Never claim PDF/A without the verifier evidence.
@@ -98,6 +107,14 @@ This file is the content/working contract for AI agents in this repository
   Typst-embedded (no files on disk — Latin/math coverage is
   extraction-probe-based); figure Latin = matplotlib-bundled DejaVu Sans;
   OS fonts excluded from all compile entry points. Typst pinned 0.15.2.
+  Both vendored Noto files are **variable** (`static: false` + `variable_axes`
+  in the manifest) — variable files are admitted by policy (R-FA-3.4).
+- **Font-set triage (ADR-0004):** of 15 reference candidates, only **Tiro
+  Telugu** was adopted (full TELUGU_CORE, only candidate covering U+0C5D,
+  Telugu italic, OFL, blob-verified); 12 rejected (wrong script, core
+  failures, role duplication, handwriting-without-use-case); Pothana2000 /
+  Vemana2000 **deferred with triggers** T1 (authoritative byte provenance)
+  + T2 (written GPL wheel-redistribution clearance).
 - **Deferred operational gaps** (accepted-with-owner-deferred, triggers in
   ADR-0002): quarantine queue ownership/SLA; `content_id` → file mapping for
   envelope-consuming builds.

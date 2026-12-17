@@ -21,17 +21,23 @@
 - **R-FA-1.3.** Precedence for font matters: this contract > renderer
   configuration (`typst_renderer.py`, `batch_orchestrator.py`,
   `markdown_figures.py`, `master.typ`) > ad-hoc CLI/env settings.
+- **R-FA-1.4.** `docs/adr-0004-font-set-triage.md` is the authoritative
+  disposition record for every triaged candidate (adopt/reject/defer), and
+  MUST retain the corrections of misclassified reference labels (Gupter =
+  Latin-only; Chandas/Uttara = Devanagari-only; Gurajada = handwriting).
 
 ## 2. Font asset manifest
 
 - **R-FA-2.1.** Every font file used by any repository build MUST have an
   entry in `fonts/manifest.json`. Manifest fields: `family`, `role`
-  (`body-te` | `display-te` | `body-latin` | `math` | `mono` | `figure-latin`),
+  (`body-te` | `display-te` | `classical-te` | `body-latin` | `body-latin-alt`
+  | `math` | `mono` | `figure-latin`),
   `file`, `format` (`.ttf` | `.otf`), `static` (bool), `variable_axes`
   (list, empty for static), `version`, `source_url`, `upstream` (repo +
   release/commit), `git_blob_sha1`, `sha256`, `license` (SPDX id),
   `license_file`, `scripts` (ISO 15924), `fallback_order` (int, lower = tried
-  earlier within its script), `embedding` (allowed use).
+  earlier within its script), `embedding` (allowed use), plus the optional
+  R-FA-5.4 `required_codepoints` and R-FA-6.4 `desc_asc_ratio_range`.
 - **R-FA-2.2.** The manifest MUST be machine-validated by
   `uape_layout.font_assurance.validate_manifest` (pydantic model
   `FontManifest` is the schema; no separate JSON-Schema file is published —
@@ -39,6 +45,10 @@
 - **R-FA-2.3.** Roles MUST map to exactly the fallback order recorded in the
   manifest; `master.typ` and figure code MUST NOT introduce families absent
   from the manifest or the Typst-embedded set.
+- **R-FA-2.4.** The manifest license field is an **allowlist**: only
+  `OFL-1.1` is admitted (validator + `FA-LIC-001`). GPL-licensed fonts
+  (Pothana2000, Vemana2000, Chandas, Uttara, …) MUST NOT enter the manifest
+  until the ADR-0004 deferral triggers clear (R-FA-9.5).
 
 ## 3. Naming and selection
 
@@ -51,6 +61,13 @@
   (CLI; typst-cli `args.rs` verifies the flag) MUST list every vendored family.
   In environments without the `typst` CLI (this sandbox: typst-py 0.15.2 only),
   the equivalent enumeration is `typst.Fonts(font_paths=[…], include_system_fonts=False)`.
+- **R-FA-3.4.** **Variable-font policy.** Variable font files are ADMITTED
+  as vendored (ADR-0003 already ships variable Noto files — ground truth);
+  no instancing is required. The manifest's `static` / `variable_axes` MUST
+  match the file's `fvar` table (`static == not has_fvar`; axes as sets
+  equal), enforced by `check_variable_flags` (`FA-PROV-001` on drift).
+  Anek Telugu's rejection (ADR-0004) was on role duplication, never on
+  variable status.
 
 ## 4. Script and shaping assurance
 
@@ -89,6 +106,12 @@
   (typst text reference, `fallback` note), coverage MUST be verified from
   cmaps before compile (`uape_layout.typst_preflight.audit_text_font_coverage`
   remains the compile-time backstop).
+- **R-FA-5.4.** Entries MAY declare frozen `required_codepoints` — per-family
+  extras recorded in the manifest and checked like TELUGU_CORE. The literal
+  MUST come from an external requirement (e.g. the incumbent family's
+  Telugu-block coverage), **never** from the candidate font's own cmap.
+  ADR-0004 set Tiro Telugu's to `[U+0C5D]` (TELUGU LETTER NAKAARA POLLU —
+  covered by both Noto families, absent from every other triaged candidate).
 
 ## 6. Font metrics assurance
 
@@ -109,6 +132,12 @@
   bbox inside the page mediabox (tolerance 1 pt) — the clipping control
   (`FA-LAY-001`). `top-edge`/`bottom-edge` remain at Typst defaults (not set
   anywhere in tree; changing them requires an ADR amendment).
+- **R-FA-6.4.** The `|desc|/asc` rule defaults to `[0.40, 0.75]`. A family
+  whose design metrics legitimately differ MAY declare a scoped
+  `desc_asc_ratio_range` in the manifest (bounds validated `0 < lo < hi < 2`).
+  Tiro Telugu: `[0.28, 0.38]` for its book metrics (typo 755/−245,
+  lineGap 794 — Murty Classical Library book setting, ADR-0004). The default
+  bounds still apply to every family without a scoped range.
 
 ## 7. Fallback policy
 
@@ -117,7 +146,8 @@
   `Libertinus Serif` (Typst-embedded); math → `New Computer Modern Math`
   (Typst-embedded); mono → `DejaVu Sans Mono` (Typst-embedded); figure labels →
   (`<Telugu family>` , `DejaVu Sans` sourced from matplotlib's bundled
-  `DejaVuSans.ttf`, never from the OS).
+  `DejaVuSans.ttf`, never from the OS); classical/emphasis Telugu →
+  `Tiro Telugu` (vendored, opt-in per R-FA-7.4).
 - **R-FA-7.2.** Renderer entry points MUST compile with
   `ignore_system_fonts=True` (fail-closed default). Passing
   `ignore_system_fonts=False` MUST require an explicit per-call opt-out and is
@@ -125,6 +155,14 @@
 - **R-FA-7.3.** `covers` regexes MUST NOT be introduced without an ADR
   amendment (regex grammar is restricted to one dot/letter/class — typst text
   reference — and implicit coverage defeats FA-COV).
+- **R-FA-7.4.** Document opt-in: `master.typ` inserts the schema-validated
+  front-matter families `font_primary_te` / `font_sans_te` (CWC-allowed
+  fields flowing through `ir_json`) into the Telugu slots of the font list,
+  ahead of the default `Noto Sans Telugu` tail. When both fields are unset
+  the font list MUST equal the pre-ADR-0004 tuple exactly (byte-stable
+  default — verified by A/B). A family outside the assured inventory fails
+  the render at the Typst unknown-family preflight (`font/unknown-family`,
+  fail-closed).
 
 ## 8. PDF and accessibility policy
 
@@ -156,9 +194,19 @@
   vendored. CI MUST NOT download fonts (no font URL appears in CI or code —
   grep-enforced by `test_font_assurance_no_network_font_fetch`).
 - **R-FA-9.4.** Redistribution obligations: OFL requires the license accompany
-  copies — `fonts/OFL.txt` is committed alongside the fonts. No Reserved Font
-  Names are declared in the Noto OFL text; no Modified Versions are produced
+  copies — `fonts/OFL.txt` (Noto) and `fonts/OFL-TiroTelugu.txt` (Tiro) are
+  committed alongside their fonts. No Reserved Font Names are declared in
+  either OFL text (Tiro: RFN applies only to names "specified as such after
+  the copyright statement(s)" — none are); no Modified Versions are produced
   by this repository.
+- **R-FA-9.5.** **GPL deferral.** GPL-licensed font files MUST NOT be
+  vendored or shipped in the wheel until BOTH ADR-0004 triggers clear in
+  writing: (T1) authoritative byte-provenance for the file (SHA-256 +
+  git-blob verified against a reachable upstream of record — defunct
+  `fedorahosted.org/pothana_vemana` does not qualify), and (T2) written
+  confirmation that wheel bundling + PDF embedding satisfy GPL-2.0+with-font-
+  exception redistribution duties (and that the file's `fsType` permits
+  embedding). Enforced mechanically by the R-FA-2.4 license allowlist.
 
 ## 10. Determinism and CI
 
@@ -174,7 +222,8 @@
   `FA-COV-001` (coverage), `FA-SHP-001` (shaping/.notdef),
   `FA-MET-001`, `FA-MET-002` (metrics), `FA-LAY-001` (clipping),
   `FA-PDF-001`, `FA-PDF-002` (PDF standard), `FA-SYS-001` (system-font dependence),
-  `FA-NET-001` (network fetch), `FA-DOC-001` (contract↔test matrix).
+  `FA-NET-001` (network fetch), `FA-DOC-001` (contract↔test matrix),
+  `FA-LIC-001` (license outside the OFL allowlist — R-FA-2.4/9.5).
 
 ## 11. Security
 
@@ -198,24 +247,30 @@ every bolded `R-FA-*` clause id in this document appears in this table.
 | R-FA-1.1 | `test_valid_minimal_file_accepts` (CWC accept path unchanged) | `test_errors_dominate_quarantine_flags` (CWC verdict semantics unchanged) |
 | R-FA-1.2 | `test_valid_minimal_file_accepts` | `test_manifest_rejects_unknown_field` (FA never widens schemas) |
 | R-FA-1.3 | `test_renderer_entry_points_ignore_system_fonts` | `test_renderer_coverage_gate_fails_with_no_fonts` |
+| R-FA-1.4 | `test_adr0004_corrections_documented` | `test_adr0004_corrections_documented` (drift in either direction fails it) |
+| R-FA-2.4 | `test_manifest_validates_against_repo_fonts` | `test_manifest_rejects_gpl_license` |
 | R-FA-2.1 | `test_manifest_validates_against_repo_fonts` | `test_manifest_rejects_unknown_role`; `test_manifest_rejects_woff2_format` |
 | R-FA-2.2 | `test_manifest_validates_against_repo_fonts` | `test_manifest_rejects_unknown_field` |
 | R-FA-2.3 | `test_master_template_font_list_is_assured` | `test_font_list_checker_rejects_unknown_family` |
 | R-FA-3.1 | `test_vendored_family_names_are_suffix_clean` | `test_manifest_rejects_family_with_style_suffix` |
 | R-FA-3.2 | `test_no_style_suffix_families_in_typst_sources` | `test_manifest_rejects_family_with_style_suffix` |
 | R-FA-3.3 | `test_manifest_families_enumerable_via_bindings` | — (enumeration emptiness covered by `test_manifest_validates_against_repo_fonts`) |
+| R-FA-3.4 | `test_manifest_variable_consistency` | `test_manifest_variable_consistency_detects_drift` |
 | R-FA-4.1 | `test_master_template_sets_lang_and_region` | — (`script: auto` is a default; absence of override asserted positively) |
 | R-FA-4.2 | `test_telugu_conjunct_vattulu_matra_shape_clean` | — (see R-FA-4.3) |
 | R-FA-4.3 | — (see R-FA-4.2) | `test_non_telugu_font_yields_notdef` |
 | R-FA-5.1 | `test_coverage_sets_are_explicit_sentinels` | `test_coverage_detects_uncovered_codepoint` |
 | R-FA-5.2 | `test_coverage_sets_covered_by_vendored_fonts` | `test_coverage_detects_uncovered_codepoint` |
 | R-FA-5.3 | `test_extraction_probe_covers_latin_and_math` | `test_extraction_probe_detects_uncovered_codepoint` |
+| R-FA-5.4 | `test_tiro_required_codepoints_present` | `test_required_codepoints_detect_missing` |
 | R-FA-6.1 | `test_metrics_fields_present_on_vendored_fonts` | `test_metric_rules_reject_synthetic_violations` |
 | R-FA-6.2 | `test_metric_rules_hold_on_vendored_fonts` | `test_metric_rules_reject_synthetic_violations` |
 | R-FA-6.3 | `test_probe_document_spans_stay_inside_page` | `test_probe_clipping_failure_is_detected` |
+| R-FA-6.4 | `test_family_metric_bounds_admit_tiro` | `test_family_metric_bounds_reject_outside` |
 | R-FA-7.1 | `test_master_template_font_list_is_assured` | `test_font_list_checker_rejects_unknown_family` |
 | R-FA-7.2 | `test_renderer_entry_points_ignore_system_fonts` | `test_renderer_coverage_gate_fails_with_no_fonts` (existing control in `test_fig_canov_critic.py`) |
 | R-FA-7.3 | `test_no_covers_regex_in_typst_sources` | `test_covers_grep_detects_synthetic_source` |
+| R-FA-7.4 | `test_master_font_override_wired`; `test_document_font_opt_in_renders_tiro` | `test_unknown_font_opt_in_fails_closed` |
 | R-FA-8.1 | `test_probe_compiles_pdf_a2u` | `test_pdf_a2u_probe_fails_on_missing_fonts` |
 | R-FA-8.2 | — (deferral is the decision) | `test_pdf_ua1_fails_on_corpus_gap` |
 | R-FA-8.3 | `test_pdf_x4_standard_rejected_by_typst` | — (rejection *is* the control) |
@@ -224,6 +279,7 @@ every bolded `R-FA-*` clause id in this document appears in this table.
 | R-FA-9.2 | `test_manifest_records_source_version_license_hash` | `test_tampered_font_fails_provenance` |
 | R-FA-9.3 | `test_no_network_font_fetch` | `test_network_grep_detects_synthetic_source` |
 | R-FA-9.4 | `test_license_file_vendored_and_matches_hash` | `test_license_missing_fails_provenance` |
+| R-FA-9.5 | `test_run_gate_returns_no_issues` | `test_manifest_rejects_gpl_license` |
 | R-FA-10.1 | `test_run_gate_returns_no_issues` | `test_run_gate_detects_tampered_copy` |
 | R-FA-10.2 | `test_renderer_entry_points_ignore_system_fonts` | `test_renderer_coverage_gate_fails_with_no_fonts` |
 | R-FA-10.3 | `test_failure_codes_documented_and_stable` | `test_failure_codes_missing_from_module_fail` |

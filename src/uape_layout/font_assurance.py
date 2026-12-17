@@ -43,7 +43,7 @@ MANIFEST_PATH = FONTS_DIR / "manifest.json"
 MAX_FONT_BYTES = 4 * 1024 * 1024  # R-FA-11.1
 
 ROLES = {
-    "body-te", "display-te", "body-latin", "body-latin-alt",
+    "body-te", "display-te", "classical-te", "body-latin", "body-latin-alt",
     "math", "mono", "figure-latin",
 }
 
@@ -57,6 +57,11 @@ _SUFFIX_RE = re.compile(
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 
+# R-FA-2.4: licenses admitted to the vendored set. GPL families are
+# deferred-with-triggers by ADR-0004 (T1 byte provenance, T2 written
+# wheel-redistribution clearance) and are rejected here until then.
+ALLOWED_LICENSES: Set[str] = {"OFL-1.1"}
+
 # Every failure code this contract defines (R-FA-10.3). Codes that are
 # grep/assertion controls rather than gate emissions are listed too; the
 # stability test asserts this set equals the codes named in the contract.
@@ -64,6 +69,7 @@ FAILURE_CODES: Set[str] = {
     "FA-FMT-001", "FA-PROV-001", "FA-COV-001", "FA-SHP-001",
     "FA-MET-001", "FA-MET-002", "FA-LAY-001",
     "FA-PDF-001", "FA-PDF-002", "FA-SYS-001", "FA-NET-001", "FA-DOC-001",
+    "FA-LIC-001",
 }
 
 
@@ -141,12 +147,45 @@ class FontEntry(BaseModel):
     scripts: List[str]
     fallback_order: int = Field(ge=1)
     embedding: str
+    # R-FA-5.4: frozen per-family extras (never derived from this font's cmap)
+    required_codepoints: List[int] = []
+    # R-FA-6.4: family-scoped |desc|/asc bounds; None = default [0.40, 0.75]
+    desc_asc_ratio_range: Optional[Tuple[float, float]] = None
 
     @field_validator("format")
     @classmethod
     def _format_ok(cls, v: str) -> str:
         if v not in {".ttf", ".otf"}:
             raise ValueError(f"format must be .ttf or .otf, got {v!r}")
+        return v
+
+    @field_validator("license")
+    @classmethod
+    def _license_ok(cls, v: str) -> str:
+        # R-FA-2.4 / R-FA-9.5: OFL-only allowlist; GPL fonts are deferred
+        # with triggers (ADR-0004) and must not enter the manifest.
+        if v not in ALLOWED_LICENSES:
+            raise ValueError(
+                f"license {v!r} not in allowlist {sorted(ALLOWED_LICENSES)} (R-FA-2.4)"
+            )
+        return v
+
+    @field_validator("required_codepoints")
+    @classmethod
+    def _codepoints_ok(cls, v: List[int]) -> List[int]:
+        for cp in v:
+            if not (0 < cp <= 0x10FFFF) or 0xD800 <= cp <= 0xDFFF:
+                raise ValueError(f"invalid codepoint U+{cp:X} in required_codepoints")
+        return v
+
+    @field_validator("desc_asc_ratio_range")
+    @classmethod
+    def _range_ok(cls, v: Optional[Tuple[float, float]]) -> Optional[Tuple[float, float]]:
+        if v is None:
+            return v
+        lo, hi = v
+        if not (0 < lo < hi < 2):
+            raise ValueError(f"desc_asc_ratio_range must satisfy 0 < lo < hi < 2, got {v}")
         return v
 
     @field_validator("role")
@@ -241,8 +280,14 @@ def load_manifest(path: Path = MANIFEST_PATH) -> Tuple[Optional[FontManifest], L
     try:
         manifest = FontManifest.model_validate(raw)
     except Exception as exc:  # pydantic ValidationError
-        # R-FA-2.1: format violations get their own code (e.g. .woff2).
-        code = "FA-FMT-001" if ".format" in str(exc) or "format must" in str(exc) else "FA-PROV-001"
+        # R-FA-2.1/2.4: violations get precise codes where they matter.
+        text = str(exc)
+        if "not in allowlist" in text:
+            code = "FA-LIC-001"
+        elif ".format" in text or "format must" in text:
+            code = "FA-FMT-001"
+        else:
+            code = "FA-PROV-001"
         return None, [Issue(code, f"manifest invalid: {exc}")]
     if manifest.contract != "FA-1.0.0":
         issues.append(Issue("FA-PROV-001", f"unexpected contract {manifest.contract!r}"))
@@ -342,23 +387,39 @@ def _cmap(path: Path) -> Set[int]:
 
 def check_coverage(manifest: FontManifest, fonts_dir: Optional[Path] = None) -> List[Issue]:
     fonts_dir = fonts_dir or FONTS_DIR
-    """TELUGU_CORE: cmap of each vendored Telugu font (explicit literal set)."""
+    """TELUGU_CORE: cmap of each vendored Telugu font (explicit literal set).
+
+    Also enforces each entry's frozen ``required_codepoints`` (R-FA-5.4) —
+    per-family extras recorded in the manifest, never derived from the font.
+    """
     issues: List[Issue] = []
-    telugu_fonts = [e for e in manifest.fonts if e.role in {"body-te", "display-te"}]
+    telugu_roles = {"body-te", "display-te", "classical-te"}
+    telugu_fonts = [e for e in manifest.fonts if e.role in telugu_roles]
     if not telugu_fonts:
         return [Issue("FA-COV-001", "no vendored Telugu font in manifest")]
-    for entry in telugu_fonts:
+    for entry in manifest.fonts:
         path = fonts_dir / entry.file
         if not path.is_file():
-            issues.append(Issue("FA-COV-001", f"{entry.file}: missing for coverage check"))
+            if entry.role in telugu_roles:
+                issues.append(Issue("FA-COV-001", f"{entry.file}: missing for coverage check"))
             continue
         cmap = _cmap(path)
-        missing = sorted(TELUGU_CORE - cmap)
-        if missing:
-            preview = ", ".join(f"U+{c:04X}" for c in missing[:8])
-            more = f" (+{len(missing) - 8} more)" if len(missing) > 8 else ""
+        if entry.role in telugu_roles:
+            missing = sorted(TELUGU_CORE - cmap)
+            if missing:
+                preview = ", ".join(f"U+{c:04X}" for c in missing[:8])
+                more = f" (+{len(missing) - 8} more)" if len(missing) > 8 else ""
+                issues.append(
+                    Issue("FA-COV-001", f"{entry.file}: TELUGU_CORE missing {preview}{more}")
+                )
+        extra_missing = sorted(set(entry.required_codepoints) - cmap)
+        if extra_missing:
+            preview = ", ".join(f"U+{c:04X}" for c in extra_missing)
             issues.append(
-                Issue("FA-COV-001", f"{entry.file}: TELUGU_CORE missing {preview}{more}")
+                Issue(
+                    "FA-COV-001",
+                    f"{entry.file}: required_codepoints missing {preview} (R-FA-5.4)",
+                )
             )
     return issues
 
@@ -493,8 +554,15 @@ def negative_shaping_yields_notdef() -> bool:
 
 # --- R-FA-6: metrics --------------------------------------------------------
 
-def metric_rule_violations(metrics: dict) -> List[str]:
-    """Pure metric rules (R-FA-6.2) — unit-testable with synthetic values."""
+def metric_rule_violations(
+    metrics: dict, ratio_range: Optional[Tuple[float, float]] = None
+) -> List[str]:
+    """Pure metric rules (R-FA-6.2) — unit-testable with synthetic values.
+
+    ``ratio_range`` overrides the default [0.40, 0.75] ``|desc|/asc`` bounds
+    for families whose design metrics legitimately differ (R-FA-6.4); the
+    override is recorded per family in the manifest, never computed here.
+    """
     problems: List[str] = []
     required = (
         "upem", "hhea_ascent", "hhea_descent", "hhea_line_gap",
@@ -523,9 +591,10 @@ def metric_rule_violations(metrics: dict) -> List[str]:
     if not (0x0080 & metrics["fs_selection"]):
         problems.append("USE_TYPO_METRICS (fsSelection bit 7) not set")
     if metrics["typo_ascender"] > 0:
+        lo, hi = ratio_range if ratio_range is not None else (0.40, 0.75)
         ratio = abs(metrics["typo_descender"]) / metrics["typo_ascender"]
-        if not (0.40 <= ratio <= 0.75):
-            problems.append(f"|desc|/asc ratio {ratio:.3f} outside [0.40, 0.75]")
+        if not (lo <= ratio <= hi):
+            problems.append(f"|desc|/asc ratio {ratio:.3f} outside [{lo:.2f}, {hi:.2f}]")
     return problems
 
 
@@ -568,8 +637,50 @@ def check_metrics(manifest: FontManifest, fonts_dir: Optional[Path] = None) -> L
             issues.append(
                 Issue("FA-MET-001", f"{entry.file}: sxHeight/sCapHeight absent (OpenType >= v4 required)")
             )
-        for problem in metric_rule_violations(metrics):
+        for problem in metric_rule_violations(metrics, entry.desc_asc_ratio_range):
             issues.append(Issue("FA-MET-002", f"{entry.file}: {problem}"))
+    return issues
+
+
+def check_variable_flags(manifest: FontManifest, fonts_dir: Optional[Path] = None) -> List[Issue]:
+    """R-FA-3.4: manifest ``static``/``variable_axes`` must match the file.
+
+    Ground truth is the font's ``fvar`` table: ``static == not has_fvar`` and
+    ``variable_axes`` (as a set) must equal the fvar axis tags. Catches both
+    a variable file recorded as static and vice versa.
+    """
+    from fontTools.ttLib import TTFont
+
+    fonts_dir = fonts_dir or FONTS_DIR
+    issues: List[Issue] = []
+    for entry in manifest.fonts:
+        path = fonts_dir / entry.file
+        if not path.is_file():
+            continue  # missing files are FA-PROV/FA-COV's finding
+        try:
+            font = TTFont(str(path), lazy=True)
+            has_fvar = "fvar" in font
+            axes = sorted(a.axisTag for a in font["fvar"].axes) if has_fvar else []
+            font.close()
+        except Exception as exc:
+            issues.append(Issue("FA-PROV-001", f"{entry.file}: cannot inspect fvar: {exc}"))
+            continue
+        if entry.static == has_fvar:
+            issues.append(
+                Issue(
+                    "FA-PROV-001",
+                    f"{entry.file}: static={entry.static} contradicts fvar "
+                    f"({'present' if has_fvar else 'absent'}) (R-FA-3.4)",
+                )
+            )
+        elif sorted(entry.variable_axes) != axes:
+            issues.append(
+                Issue(
+                    "FA-PROV-001",
+                    f"{entry.file}: variable_axes {entry.variable_axes} != fvar axes {axes} "
+                    "(R-FA-3.4)",
+                )
+            )
     return issues
 
 
@@ -720,9 +831,27 @@ _QUOTED_RE = re.compile(r'"([^"]+)"')
 
 
 def master_template_font_families(template_path: Optional[Path] = None) -> List[str]:
-    """Extract the quoted family names from master.typ's ``font: (…)`` list."""
+    """Extract the family names a template can put into its font list.
+
+    ``master.typ`` builds the list in its ``te-fonts`` block (ADR-0004
+    opt-in wiring); a literal ``font: (…)`` list is still accepted. The
+    extracted names (deduplicated, order preserved) are validated against
+    the assured inventory by ``check_font_list`` (R-FA-2.3).
+    """
     path = template_path or (REPO / "master.typ")
     text = path.read_text(encoding="utf-8")
+    start = text.find("#let te-fonts")
+    if start != -1:
+        end = text.find("#set text(", start)
+        segment = text[start:end] if end != -1 else text[start:]
+        names: List[str] = []
+        for match in _QUOTED_RE.finditer(segment):
+            # Skip dict-key strings: `"font_primary_te" in manifest`.
+            if segment[match.end():].startswith(" in manifest"):
+                continue
+            if match.group(1) not in names:
+                names.append(match.group(1))
+        return names
     match = _FONT_LIST_RE.search(text)
     if not match:
         return []
@@ -738,6 +867,7 @@ def run_gate() -> List[Issue]:
     if manifest is None:
         return issues
     issues.extend(validate_provenance(manifest))
+    issues.extend(check_variable_flags(manifest))
     issues.extend(check_coverage(manifest))
     issues.extend(check_extraction_probe())
     issues.extend(check_shaping(manifest))

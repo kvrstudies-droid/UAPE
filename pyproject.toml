@@ -72,7 +72,10 @@ where = ["src"]
 "share/uape_layout/fonts" = [
     "fonts/NotoSansTelugu.ttf",
     "fonts/NotoSerifTelugu.ttf",
+    "fonts/TiroTelugu-Regular.ttf",
+    "fonts/TiroTelugu-Italic.ttf",
     "fonts/OFL.txt",
+    "fonts/OFL-TiroTelugu.txt",
     "fonts/manifest.json",
 ]
 

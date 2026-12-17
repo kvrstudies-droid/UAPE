@@ -46,7 +46,13 @@ def test_manifest_validates_against_repo_fonts() -> None:
     manifest = _load_manifest()
     assert manifest.manifest_version == "1.0.0"
     assert manifest.contract == "FA-1.0.0"
-    assert {e.family for e in manifest.fonts} == {"Noto Sans Telugu", "Noto Serif Telugu"}
+    assert {e.family for e in manifest.fonts} == {
+        "Noto Sans Telugu", "Noto Serif Telugu", "Tiro Telugu"
+    }
+    assert len(manifest.fonts) == 4  # 2 Noto + Tiro Regular/Italic (ADR-0004)
+    tiro = [e for e in manifest.fonts if e.family == "Tiro Telugu"]
+    assert {e.file for e in tiro} == {"TiroTelugu-Regular.ttf", "TiroTelugu-Italic.ttf"}
+    assert all(e.role == "classical-te" for e in tiro)
 
 
 def test_manifest_rejects_unknown_role() -> None:
@@ -124,7 +130,7 @@ def test_manifest_families_enumerable_via_bindings() -> None:
         include_embedded_fonts=True,
     )
     families = set(fonts.families())
-    assert {"Noto Sans Telugu", "Noto Serif Telugu"} <= families
+    assert {"Noto Sans Telugu", "Noto Serif Telugu", "Tiro Telugu"} <= families
     # Embedded inventory (R-FA-7.1) must be visible with system fonts off.
     assert {"Libertinus Serif", "New Computer Modern Math", "DejaVu Sans Mono"} <= families
 
@@ -218,7 +224,9 @@ def test_metric_rules_hold_on_vendored_fonts() -> None:
     manifest = _load_manifest()
     for entry in manifest.fonts:
         metrics = fa.read_metrics(FONTS / entry.file)
-        assert fa.metric_rule_violations(metrics) == [], entry.file
+        # Family-scoped bounds (R-FA-6.4) apply where declared; the default
+        # [0.40, 0.75] range applies everywhere else.
+        assert fa.metric_rule_violations(metrics, entry.desc_asc_ratio_range) == [], entry.file
 
 
 def test_metric_rules_reject_synthetic_violations() -> None:
@@ -378,13 +386,19 @@ def test_manifest_provenance_matches_files() -> None:
 
 def test_manifest_records_source_version_license_hash() -> None:
     manifest = _load_manifest()
+    expected_versions = {"Noto Sans Telugu": "2.005", "Noto Serif Telugu": "2.005",
+                         "Tiro Telugu": "1.53"}
     for entry in manifest.fonts:
         assert entry.source_url.startswith("https://github.com/google/fonts/")
-        assert entry.upstream["repository"] == "https://github.com/notofonts/telugu"
-        assert entry.version == "2.005"
+        assert entry.version == expected_versions[entry.family]
         assert entry.license == "OFL-1.1"
         assert re.fullmatch(r"[0-9a-f]{64}", entry.sha256)
         assert re.fullmatch(r"[0-9a-f]{40}", entry.git_blob_sha1)
+        assert entry.upstream["repository"], entry.family
+    noto = [e for e in manifest.fonts if e.family.startswith("Noto")]
+    assert all(e.upstream["repository"] == "https://github.com/notofonts/telugu" for e in noto)
+    tiro = [e for e in manifest.fonts if e.family == "Tiro Telugu"]
+    assert all(e.upstream["repository"] == "https://github.com/googlefonts/Indigo" for e in tiro)
 
 
 def test_tampered_font_fails_provenance(tmp_path: Path) -> None:
@@ -397,15 +411,18 @@ def test_tampered_font_fails_provenance(tmp_path: Path) -> None:
 
 def test_license_file_vendored_and_matches_hash() -> None:
     manifest = _load_manifest()
-    license_path = FONTS / "OFL.txt"
-    assert license_path.is_file()
-    text = license_path.read_text(encoding="utf-8")
-    assert "SIL OPEN FONT LICENSE Version 1.1" in text
-    assert "Copyright 2022 The Noto Project Authors" in text
-    digest = fa.sha256_file(license_path)
+    # Every entry's license file exists in fonts/ and matches its recorded hash.
     for entry in manifest.fonts:
-        assert entry.license_file == "OFL.txt"
-        assert entry.license_sha256 == digest
+        license_path = FONTS / entry.license_file
+        assert license_path.is_file(), entry.license_file
+        assert fa.sha256_file(license_path) == entry.license_sha256, entry.family
+        text = license_path.read_text(encoding="utf-8")
+        assert "SIL OPEN FONT LICENSE Version 1.1" in text
+    noto_license = (FONTS / "OFL.txt").read_text(encoding="utf-8")
+    assert "Copyright 2022 The Noto Project Authors" in noto_license
+    tiro_license = (FONTS / "OFL-TiroTelugu.txt").read_text(encoding="utf-8")
+    assert "Copyright 2020 The Indigo Project Authors" in tiro_license
+    assert "TiroTypeworks/Indigo" in tiro_license
 
 
 def test_license_missing_fails_provenance(tmp_path: Path) -> None:
@@ -495,7 +512,201 @@ def test_failure_codes_missing_from_module_fail() -> None:
     assert found != set(fa.FAILURE_CODES)
 
 
-# --- Matrix enforcement (contract §12) --------------------------------------
+# --- ADR-0004 triage extensions ----------------------------------------------
+
+def test_adr0004_corrections_documented() -> None:
+    """R-FA-1.4: mislabel corrections stay in the disposition record."""
+    adr = (REPO / "docs" / "adr-0004-font-set-triage.md").read_text(encoding="utf-8")
+    # Gupter: Latin-only, zero Telugu AND zero Devanagari (label refuted).
+    assert "Latin-only" in adr and "0 Devanagari" in adr
+    # Chandas / Uttara: each must be marked Devanagari, rejected as wrong script.
+    for name in ("Chandas", "Uttara"):
+        assert re.search(rf"{name}.{{0,300}}Devanagari", adr, re.S), name
+    assert "REJECT" in adr
+    # Gurajada: handwriting, not a serif heading font.
+    assert "handwriting" in adr
+    # Every candidate has an explicit disposition.
+    for name in ("Tiro Telugu", "Anek Telugu", "Hind Guntur", "Suranna",
+                 "Gurajada", "Peddana", "Gupter", "Ramabhadra", "Mallanna",
+                 "Mandali", "NATS", "Chandas", "Uttara",
+                 "Pothana2000", "Vemana2000"):
+        assert name in adr, name
+    assert "ADOPT Tiro Telugu" in adr
+    assert "DEFER-WITH-TRIGGER" in adr
+
+
+def test_manifest_rejects_gpl_license() -> None:
+    """R-FA-2.4/9.5: the OFL allowlist rejects GPL fonts (FA-LIC-001)."""
+    raw = json.loads((FONTS / "manifest.json").read_text(encoding="utf-8"))
+    raw["fonts"][0]["license"] = "GPL-2.0+"
+    with pytest.raises(Exception) as excinfo:
+        fa.FontManifest.model_validate(raw)
+    assert "not in allowlist" in str(excinfo.value)
+    bad = FONTS.parent / ".tmp-gpl-manifest.json"
+    try:
+        bad.write_text(json.dumps(raw), encoding="utf-8")
+        _manifest, issues = fa.load_manifest(path=bad)
+        assert issues and issues[0].code == "FA-LIC-001", issues
+    finally:
+        bad.unlink(missing_ok=True)
+
+
+def test_manifest_variable_consistency() -> None:
+    """R-FA-3.4: static/variable_axes must match the file's fvar table."""
+    from fontTools.ttLib import TTFont
+
+    manifest = _load_manifest()
+    for entry in manifest.fonts:
+        font = TTFont(str(FONTS / entry.file), lazy=True)
+        has_fvar = "fvar" in font
+        axes = sorted(a.axisTag for a in font["fvar"].axes) if has_fvar else []
+        font.close()
+        assert entry.static == (not has_fvar), entry.file
+        assert sorted(entry.variable_axes) == axes, entry.file
+    assert fa.check_variable_flags(manifest) == []
+    # Ground truth: Noto files are variable (ADR-0004 correction), Tiro static.
+    by_family = {e.family: e for e in manifest.fonts}
+    assert by_family["Noto Sans Telugu"].static is False
+    assert by_family["Tiro Telugu"].static is True
+
+
+def test_manifest_variable_consistency_detects_drift() -> None:
+    manifest = _load_manifest()
+    tampered = manifest.model_copy(
+        update={"fonts": [e.model_copy(update={"static": True}) if e.file == "NotoSansTelugu.ttf"
+                          else e for e in manifest.fonts]}
+    )
+    issues = fa.check_variable_flags(tampered)
+    assert issues and issues[0].code == "FA-PROV-001"
+    assert "R-FA-3.4" in issues[0].detail
+
+
+def test_tiro_required_codepoints_present() -> None:
+    """R-FA-5.4 positive: Tiro covers its frozen extra (U+0C5D) and the core."""
+    manifest = _load_manifest()
+    tiro = next(e for e in manifest.fonts if e.file == "TiroTelugu-Regular.ttf")
+    assert tiro.required_codepoints == [0x0C5D]
+    cmap = fa._cmap(FONTS / tiro.file)
+    assert 0x0C5D in cmap
+    assert fa.check_coverage(manifest) == []
+
+
+def test_required_codepoints_detect_missing() -> None:
+    """R-FA-5.4 negative: a frozen extra the font lacks must fail."""
+    manifest = _load_manifest()
+    drifted = manifest.model_copy(
+        update={"fonts": [e.model_copy(update={"required_codepoints": [0xE000]})
+                          if e.file == "TiroTelugu-Regular.ttf" else e
+                          for e in manifest.fonts]}
+    )
+    issues = fa.check_coverage(drifted)
+    assert issues and issues[0].code == "FA-COV-001"
+    assert "E000" in issues[0].detail and "R-FA-5.4" in issues[0].detail
+
+
+def test_family_metric_bounds_admit_tiro() -> None:
+    """R-FA-6.4 positive: Tiro's book metrics pass ONLY with its scoped range."""
+    manifest = _load_manifest()
+    tiro = next(e for e in manifest.fonts if e.file == "TiroTelugu-Regular.ttf")
+    metrics = fa.read_metrics(FONTS / tiro.file)
+    # Load-bearing: default bounds flag it, the scoped range admits it.
+    assert fa.metric_rule_violations(metrics) != []
+    assert fa.metric_rule_violations(metrics, tuple(tiro.desc_asc_ratio_range)) == []
+    assert fa.check_metrics(manifest) == []
+
+
+def test_family_metric_bounds_reject_outside() -> None:
+    """R-FA-6.4 negative: values outside the scoped range still fail."""
+    manifest = _load_manifest()
+    tiro = next(e for e in manifest.fonts if e.file == "TiroTelugu-Regular.ttf")
+    metrics = fa.read_metrics(FONTS / tiro.file)
+    assert any("outside" in p for p in fa.metric_rule_violations(metrics, (0.40, 0.75)))
+    assert any("outside" in p for p in fa.metric_rule_violations(metrics, (0.20, 0.30)))
+    # And the manifest validator rejects inverted ranges.
+    raw = json.loads((FONTS / "manifest.json").read_text(encoding="utf-8"))
+    raw["fonts"][2]["desc_asc_ratio_range"] = [0.5, 0.4]
+    with pytest.raises(Exception):
+        fa.FontManifest.model_validate(raw)
+
+
+def test_master_font_override_wired() -> None:
+    """R-FA-7.4 positive: template reads font_primary_te/font_sans_te."""
+    source = (REPO / "master.typ").read_text(encoding="utf-8")
+    assert "#let te-fonts" in source
+    assert '"font_primary_te" in manifest' in source
+    assert '"font_sans_te" in manifest' in source
+    # The default branch must yield the exact pre-ADR-0004 tuple.
+    assert '("Libertinus Serif", "Noto Sans Telugu")' in source
+    # Extracted default families remain assured.
+    assert fa.master_template_font_families() == ["Libertinus Serif", "Noto Sans Telugu"]
+
+
+def test_document_font_opt_in_renders_tiro() -> None:
+    """R-FA-7.4: opt-in embeds Tiro; default embeds no Tiro and is stable."""
+    import tempfile
+
+    import pymupdf
+
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.parsers import parse_markdown_to_manifest
+    from uape_layout.stage3_processor import Stage3BatchResult
+
+    def render(md: str, root: Path) -> bytes:
+        manifest = parse_markdown_to_manifest(md)
+        stage3 = Stage3BatchResult(
+            manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+        )
+        renderer = TypstMasterRenderer(typst_root_dir=root)
+        return renderer.render(stage3, archival_pdfa=True).pdf_bytes
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        default_a = render("# Wire\n\nPlain: క్ష + Fox.\n", tmp_path / "d_a")
+        default_b = render("# Wire\n\nPlain: క్ష + Fox.\n", tmp_path / "d_b")
+        # Default path: deterministic, and Tiro must NOT be picked up.
+        assert default_a == default_b
+        with pymupdf.open(stream=default_a, filetype="pdf") as doc:
+            fonts = {f[3] for p in doc for f in p.get_fonts()}
+        assert not any("Tiro" in f for f in fonts), fonts
+        assert any("NotoSansTelugu" in f for f in fonts), fonts
+
+        # Opt-in: font_primary_te: Tiro Telugu switches the Telugu slot.
+        opt_in = render(
+            '---\nfont_primary_te: "Tiro Telugu"\n---\n\n# Wire\n\nOpt: క్ష + Fox.\n',
+            tmp_path / "opt",
+        )
+        with pymupdf.open(stream=opt_in, filetype="pdf") as doc:
+            fonts = {f[3] for p in doc for f in p.get_fonts()}
+            text = "".join(p.get_text() for p in doc)
+        assert any("TiroTelugu" in f for f in fonts), fonts
+        assert not any("NotoSansTelugu" in f for f in fonts), fonts
+        assert "క్ష" in text
+        assert opt_in != default_a
+
+
+def test_unknown_font_opt_in_fails_closed() -> None:
+    """R-FA-7.4 negative: an unassured font_primary_te fails the render."""
+    import tempfile
+
+    import pytest as _pytest
+
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.rendering_harness import FigureOutputError
+    from uape_layout.parsers import parse_markdown_to_manifest
+    from uape_layout.stage3_processor import Stage3BatchResult
+
+    md = '---\nfont_primary_te: "Ghost Family"\n---\n\n# Bad\n\nLatin only text.\n'
+    manifest = parse_markdown_to_manifest(md)
+    assert manifest.font_primary_te == "Ghost Family"
+    stage3 = Stage3BatchResult(
+        manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+    )
+    with tempfile.TemporaryDirectory() as tmp:
+        renderer = TypstMasterRenderer(typst_root_dir=Path(tmp) / "root")
+        with _pytest.raises(FigureOutputError) as excinfo:
+            renderer.render(stage3, archival_pdfa=True)
+    message = str(excinfo.value)
+    assert "unknown" in message.lower() and "ghost family" in message.lower(), message
 
 def test_contract_matrix_is_enforced() -> None:
     text = CONTRACT.read_text(encoding="utf-8")

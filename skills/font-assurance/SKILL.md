@@ -42,9 +42,29 @@ condition? If not, say why in one paragraph.
 | Family | Disposition | Why |
 | --- | --- | --- |
 | Noto Sans/Serif Telugu | vendored in `fonts/` (byte-verified, OFL.txt) | script coverage with provenance |
+| Tiro Telugu Regular/Italic | vendored (`classical-te`, ADR-0004) | only full-core candidate with U+0C5D + Telugu italic; document opt-in via `font_primary_te` |
 | Libertinus Serif, New CM, NcM Math, DejaVu Sans Mono | Typst-embedded | no files on disk; enumerated via bindings |
 | DejaVu Sans | matplotlib-bundled (`figure_latin`) | figure label Latin |
 | system/OS fonts | excluded (`ignore_system_fonts=True`) | machine independence |
+
+## Candidate triage (extension added by ADR-0004 — why)
+
+When a reference list proposes *more* fonts, triage **per role, not per
+font**: build a role matrix from actual repo content (grep the manuscript
+for digits/callouts/posters), verify every candidate against the frozen
+controls (cmap vs TELUGU_CORE, HarfBuzz probes, metric rules, isolated
+a-2u probe — one font per `font_paths` or fallback masks failures), then
+score options per role (necessity 20 · coverage 16 · license+provenance 16 ·
+anti-duplication 12 · metrics 10 · shaping 10 · capability 8 · upstream 8;
+adopt only if the challenger beats the incumbent by ≥5 and no stop
+condition fires). Two policy rules the triage produced:
+
+- **Variable fonts are admitted as vendored** (R-FA-3.4): no instancing;
+  `static`/`variable_axes` must match `fvar`; rejection of a variable
+  candidate must be on role/coverage grounds, never variable-ness.
+- **License allowlist OFL-1.1 only** (R-FA-2.4, `FA-LIC-001`): GPL fonts
+  enter only after written triggers clear (R-FA-9.5) — provenance from a
+  defunct upstream never qualifies.
 
 ## Manifest template (`fonts/manifest.json`)
 
