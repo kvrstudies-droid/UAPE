@@ -86,6 +86,7 @@
         ],
         "type": "string"
       },
+      "maxItems": 4,
       "title": "Review Flags",
       "type": "array"
     }

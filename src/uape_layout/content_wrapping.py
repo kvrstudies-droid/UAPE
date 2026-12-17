@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import unicodedata
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple
@@ -42,6 +43,14 @@ SUPPORTED_VERSIONS = frozenset({CONTRACT_VERSION})
 CONTENT_MAX_BYTES = 131072
 CONTENT_ID_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
 DIGEST_PATTERN = r"^[0-9a-f]{64}$"
+
+# Resource bounds (contract R-D3/R-D4/R-E2/R-V3): a validator that can be
+# made to hang or exhaust memory on adversarial input is a boundary failure.
+JSON_MAX_DEPTH = 16          # envelope legitimately nests root -> provenance -> field
+MAX_RESULT_ERRORS = 100      # emitted errors are capped; overflow flagged, never silent
+MAX_REVIEW_FLAGS = 4         # subset of a 4-value enum, no duplicates
+MAX_LISTED_FRONT_MATTER_KEYS = 10
+ERROR_MESSAGE_MAX_CHARS = 400
 
 # Front-matter keys the pipeline actually reads (markdown_parser._manifest_fields).
 # Deny-by-default: anything else is a hidden-instruction vector (contract R-B3).
@@ -111,7 +120,7 @@ class Envelope(BaseModel):
     content_type: Literal["chapter", "section", "appendix"]
     provenance: Provenance
     content_sha256: str = Field(pattern=DIGEST_PATTERN)
-    review_flags: List[REVIEW_FLAGS]
+    review_flags: List[REVIEW_FLAGS] = Field(max_length=MAX_REVIEW_FLAGS)
     content: str
 
 
@@ -124,6 +133,8 @@ def _error(
     line: Optional[int] = None,
     column: Optional[int] = None,
 ) -> Dict[str, Any]:
+    if len(message) > ERROR_MESSAGE_MAX_CHARS:
+        message = message[: ERROR_MESSAGE_MAX_CHARS - 1] + "…"
     record: Dict[str, Any] = {"code": code, "stage": stage, "message": message}
     if path:
         record["path"] = path
@@ -136,6 +147,41 @@ def _error(
 
 def _sort_errors(errors: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return sorted(errors, key=lambda e: (e["stage"], e["code"], e.get("path", ""), e["message"]))
+
+
+def _json_depth(payload: str, limit: int = JSON_MAX_DEPTH) -> Optional[int]:
+    """Max structural brace/bracket nesting outside strings.
+
+    Returns the depth when it exceeds `limit`, else None. Runs in O(n) on the
+    raw payload BEFORE ``json.loads`` so adversarial deep structures can never
+    reach the recursive decoder. String contents (including the Markdown
+    ``content`` field) are skipped, so fences/JSON-looking text inside content
+    do not count.
+    """
+    depth = 0
+    max_depth = 0
+    in_string = False
+    escape = False
+    for ch in payload:
+        if in_string:
+            if escape:
+                escape = False
+            elif ch == "\\":
+                escape = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "{[":
+            depth += 1
+            if depth > max_depth:
+                max_depth = depth
+                if max_depth > limit:
+                    return max_depth
+        elif ch in "}]":
+            depth -= 1
+    return None
 
 
 def dump_schema() -> Dict[str, Any]:
@@ -169,13 +215,18 @@ def _result(
     body_blocks: Optional[int] = None,
     review_flags: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
+    sorted_errors = _sort_errors(errors or [])
+    truncated = len(sorted_errors) > MAX_RESULT_ERRORS
     out: Dict[str, Any] = {
         "contract": "cwc-result",
         "contract_version": CONTRACT_VERSION,
         "verdict": verdict,
-        "errors": _sort_errors(errors or []),
+        "errors": sorted_errors[:MAX_RESULT_ERRORS],
         "repairs": repairs or [],
     }
+    if truncated:
+        # Never silently drop diagnostics (contract R-V3).
+        out["errors_truncated"] = True
     if content_id is not None:
         out["content_id"] = content_id
     if content_sha256 is not None:
@@ -226,11 +277,43 @@ def validate_text(text: str) -> Tuple[Dict[str, Any], int]:
             ),
             EXIT_REJECT,
         )
+    depth = _json_depth(stripped)
+    if depth is not None:
+        return (
+            _result(
+                "reject",
+                errors=[
+                    _error(
+                        "CW-SCH-001",
+                        "schema",
+                        f"JSON nesting depth {depth} exceeds cap {JSON_MAX_DEPTH}",
+                    )
+                ],
+                repairs=repairs,
+            ),
+            EXIT_REJECT,
+        )
     try:
         obj = json.loads(
             stripped,
             object_pairs_hook=_object_pairs_hook,
             parse_constant=_reject_constant,
+        )
+    except RecursionError:
+        # Defense in depth: the pre-scan should make this unreachable.
+        return (
+            _result(
+                "reject",
+                errors=[
+                    _error(
+                        "CW-SCH-001",
+                        "schema",
+                        f"JSON nesting depth exceeds cap {JSON_MAX_DEPTH}",
+                    )
+                ],
+                repairs=repairs,
+            ),
+            EXIT_REJECT,
         )
     except _DuplicateKeyError as exc:
         return (
@@ -406,6 +489,16 @@ def validate_text(text: str) -> Tuple[Dict[str, Any], int]:
                     path="/content",
                 )
             )
+        if not unicodedata.is_normalized("NFC", content):
+            errors.append(
+                _error(
+                    "CW-BND-006",
+                    "boundary",
+                    "content must be Unicode NFC before digesting "
+                    "(normalize with unicodedata.normalize('NFC', content))",
+                    path="/content",
+                )
+            )
         if computed_digest != envelope.content_sha256:
             errors.append(
                 _error(
@@ -429,11 +522,16 @@ def validate_text(text: str) -> Tuple[Dict[str, Any], int]:
     if metadata is not None:
         unknown_keys = sorted(set(metadata) - ALLOWED_FRONT_MATTER_KEYS)
         if unknown_keys:
+            listed = ", ".join(unknown_keys[:MAX_LISTED_FRONT_MATTER_KEYS])
+            if len(unknown_keys) > MAX_LISTED_FRONT_MATTER_KEYS:
+                listed += (
+                    f", … (+{len(unknown_keys) - MAX_LISTED_FRONT_MATTER_KEYS} more)"
+                )
             errors.append(
                 _error(
                     "CW-CTT-005",
                     "content",
-                    "front-matter keys not in allowlist: " + ", ".join(unknown_keys),
+                    "front-matter keys not in allowlist: " + listed,
                     path="/content",
                 )
             )
@@ -455,7 +553,7 @@ def validate_text(text: str) -> Tuple[Dict[str, Any], int]:
             )
         except FigureSpecError as exc:
             errors.append(_error("CW-CTT-002", "content", str(exc), path="/content"))
-        except ValueError as exc:
+        except (ValueError, RecursionError) as exc:
             errors.append(_error("CW-CTT-003", "content", str(exc), path="/content"))
         else:
             body_blocks = len(manifest.blocks)

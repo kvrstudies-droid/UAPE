@@ -95,6 +95,32 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
     return spans
 
 
+class _NoAliasSafeLoader(yaml.SafeLoader):
+    """Safe YAML loader that rejects aliases (`*anchor`).
+
+    Alias expansion is the billion-laughs vector: a tiny front-matter block
+    can expand to gigabytes. Corpus front matter uses no anchors (grep-verified),
+    so rejecting them is zero-impact and makes front-matter parsing a bounded
+    operation for both the pipeline and the CWC validator (CWC R-B1).
+    """
+
+    def compose_node(self, parent: Any, index: Any) -> Any:
+        if self.check_event(yaml.events.AliasEvent):
+            raise yaml.error.YAMLError(
+                "YAML aliases/anchors are not permitted in front matter"
+            )
+        return super().compose_node(parent, index)
+
+
+def _front_matter_loader(raw_metadata: str) -> Any:
+    try:
+        return yaml.load(raw_metadata, Loader=_NoAliasSafeLoader)
+    except RecursionError as exc:
+        # Deeply nested YAML must fail as invalid front matter, not crash
+        # the caller with an interpreter-level RecursionError.
+        raise ValueError("Invalid Markdown YAML front matter.") from exc
+
+
 def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any], int]:
     lines = markdown_text.splitlines(keepends=True)
     if lines and lines[0].startswith("\ufeff"):
@@ -115,7 +141,7 @@ def _split_front_matter(markdown_text: str) -> Tuple[str, Dict[str, Any], int]:
 
     raw_metadata = "".join(lines[start + 1 : closing])
     try:
-        metadata = yaml.safe_load(raw_metadata)
+        metadata = _front_matter_loader(raw_metadata)
     except yaml.YAMLError as exc:
         raise ValueError("Invalid Markdown YAML front matter.") from exc
     if metadata is None and not raw_metadata.strip():

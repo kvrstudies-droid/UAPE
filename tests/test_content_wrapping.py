@@ -379,6 +379,44 @@ def test_allowlisted_front_matter_accepted() -> None:
     assert code == EXIT_ACCEPT, result
 
 
+def test_non_nfc_content_rejected() -> None:
+    """R-B8 negative control: decomposed (NFD) text MUST be rejected."""
+    import unicodedata
+
+    nfd = unicodedata.normalize("NFD", "café au lait — naïve\n")
+    assert unicodedata.normalize("NFC", nfd) != nfd  # fixture really is NFD
+    result, code = run(make_env(nfd))
+    assert code == EXIT_REJECT
+    assert "CW-BND-006" in codes(result)
+
+
+def test_nfc_content_accepted_and_digest_is_canonical() -> None:
+    """R-B8 positive control: NFC input passes; digest is over exact NFC bytes."""
+    import unicodedata
+
+    nfc_telugu = "నవంబర్ వార్తలు — café\n"  # NFC by construction
+    assert unicodedata.is_normalized("NFC", nfc_telugu)
+    result, code = run(make_env(nfc_telugu))
+    assert code == EXIT_ACCEPT, result
+
+    # Same visible text in NFD is a different byte string and MUST fail:
+    nfd = unicodedata.normalize("NFD", nfc_telugu)
+    assert nfd != nfc_telugu
+    result, code = run(make_env(nfd))
+    assert code == EXIT_REJECT
+    assert "CW-BND-006" in codes(result)
+
+
+def test_rejected_fics_clauses_are_not_implemented() -> None:
+    """R-S3 machine control: ADR-0001-rejected clauses must not appear in code/schema."""
+    code_and_schema = (
+        (REPO / "src" / "uape_layout" / "content_wrapping.py").read_text(encoding="utf-8")
+        + SCHEMA_FILE.read_text(encoding="utf-8")
+    )
+    for forbidden in ("showybox", "in-dexter", "schemdraw", "cetz", "rdkit", "toml"):
+        assert forbidden.lower() not in code_and_schema.lower(), forbidden
+
+
 def test_empty_body_zero_blocks_rejected() -> None:
     result, code = run(make_env(""))
     assert code == EXIT_REJECT
@@ -394,6 +432,73 @@ def test_front_matter_only_body_zero_blocks_rejected() -> None:
 # ---------------------------------------------------------------------------
 # Schema file, kit drift, determinism, CLI
 # ---------------------------------------------------------------------------
+
+def test_traceability_matrix_is_enforced() -> None:
+    """R-T1: matrix <-> contract <-> tests <-> validator codes in lockstep.
+
+    Fails if (a) a numbered clause exists in the contract but not the matrix,
+    (b) the matrix carries a stale clause, (c) a matrix line reference no
+    longer points at its clause, (d) a referenced test does not exist, or
+    (e) a negative-control code does not exist in the validator.
+    """
+    import csv as csv_mod
+    import re as re_mod
+
+    matrix_path = REPO / "contracts" / "content-wrapping-1.0.0.traceability.csv"
+    with matrix_path.open(encoding="utf-8", newline="") as fh:
+        rows = list(csv_mod.DictReader(fh))
+    assert rows, "traceability matrix is empty"
+
+    contract_lines = (
+        REPO / "contracts" / "content-wrapping-1.0.0.md"
+    ).read_text(encoding="utf-8").splitlines()
+    clause_pat = re_mod.compile(r"\*\*(R-[A-Z]+(?:-[A-Z]+)*\d+)(?:\s*\([^)]*\))?\.")
+    contract_map: Dict[str, int] = {}
+    for i, line in enumerate(contract_lines, 1):
+        for m in clause_pat.finditer(line):
+            contract_map.setdefault(m.group(1), i)
+
+    matrix_map = {r["clause_id"]: int(r["contract_line"]) for r in rows}
+    assert set(matrix_map) == set(contract_map), (
+        f"matrix/contract mismatch — only-in-contract: "
+        f"{sorted(set(contract_map) - set(matrix_map))}; only-in-matrix: "
+        f"{sorted(set(matrix_map) - set(contract_map))}"
+    )
+    for cid, line_no in matrix_map.items():
+        assert 1 <= line_no <= len(contract_lines), (cid, line_no)
+        assert cid in contract_lines[line_no - 1], (
+            f"{cid}: matrix says line {line_no} but clause is at "
+            f"line {[i for i, l in enumerate(contract_lines, 1) if cid in l][:3]}"
+        )
+
+    test_sources = "".join(
+        (REPO / "tests" / name).read_text(encoding="utf-8")
+        for name in (
+            "test_content_wrapping.py",
+            "test_content_wrapping_fuzz.py",
+            "test_stage1_ir.py",
+        )
+    )
+    names = set(re_mod.findall(r"^def (test_\w+)", test_sources, re_mod.M))
+    validator_src = (REPO / "src" / "uape_layout" / "content_wrapping.py").read_text(
+        encoding="utf-8"
+    )
+    for row in rows:
+        assert row["kind"] in {"machine", "documented"}, row
+        positives = [t for t in row["positive_tests"].split(";") if t]
+        if row["kind"] == "machine":
+            assert positives, f"{row['clause_id']}: machine clause without a positive control"
+        for test_name in positives:
+            assert test_name in names, (row["clause_id"], "unknown test", test_name)
+        neg = row["negative_control"]
+        if neg and neg != "-" and "=" in neg:
+            test_name, code = neg.split("=", 1)
+            assert test_name in names, (row["clause_id"], "unknown negative control", test_name)
+            if code != "None":
+                assert code in validator_src, (
+                    row["clause_id"], "code not in validator", code
+                )
+
 
 def test_schema_file_matches_generated_schema() -> None:
     on_disk = json.loads(SCHEMA_FILE.read_text(encoding="utf-8"))

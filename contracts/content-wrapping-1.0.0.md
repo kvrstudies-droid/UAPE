@@ -45,7 +45,7 @@
   | `provenance.model` | string | length 1–128 |
   | `provenance.created_at` | string | ISO-8601 with mandatory timezone offset or `Z`; naive timestamps MUST be rejected |
   | `content_sha256` | string | 64 lowercase hex; MUST equal SHA-256 of the UTF-8 bytes of `content` |
-  | `review_flags` | array | MAY be empty; items MUST be one of `uncertain_facts`, `possible_pii`, `unverified_citations`, `boundary_uncertain`; MUST NOT contain duplicates |
+  | `review_flags` | array | MAY be empty; at most 4 items (schema `maxItems`); items MUST be one of `uncertain_facts`, `possible_pii`, `unverified_citations`, `boundary_uncertain`; MUST NOT contain duplicates |
   | `content` | string | the Markdown body, rules in §4 |
 
 - **R-E3.** `content_sha256` MUST be computed by the author over `content.encode("utf-8")` of the
@@ -73,7 +73,14 @@
   rejected, never ignored).
 - **R-D4.** Nesting: the envelope has depth 1. `content` MUST NOT be a nested envelope; there is no
   recursive wrapping. Payloads containing a second top-level JSON object (e.g. `{}{}`) MUST be
-  rejected (`CW-BND-002`).
+  rejected (`CW-BND-002`). The validator MUST reject any payload whose structural JSON nesting
+  depth (outside strings) exceeds **16** with `CW-SCH-001`, checked in O(n) *before* the
+  recursive decoder runs (resource bound: no adversarial input may reach `json.loads` deep).
+- **R-D5 (resource bounds).** The validator MUST enforce: at most **100** emitted errors
+  (overflow sets `errors_truncated: true`, never silent), error messages ≤ **400** characters,
+  `review_flags` ≤ 4 items, and front-matter key listings capped at 10 names + a `+N more`
+  tail. These bounds are tested with explicit wall-clock assertions in
+  `tests/test_content_wrapping_fuzz.py`.
 
 ## 4. Content body schema
 
@@ -82,6 +89,8 @@
   combined contract: YAML front matter validity, raw-HTML rejection (`IngestionContractError`), `:::`
   container-fence rejection, unsupported diagram-language rejection (`FigureSpecError`: `mermaid`,
   `graphviz`, `dot`, `plantuml`, `d2`, `tikz`, `vega`, `diagram`), and the math/currency rules.
+  Front-matter parsing rejects YAML aliases/anchors and bounds deep nesting — alias bombs and
+  recursive structures fail as `CW-CTT-003`, never as hangs or interpreter crashes.
   Failures map to `CW-CTT-*` (§8).
 - **R-B2.** The parse MUST yield **at least one IR block**. Empty content, whitespace-only content, and
   front-matter-only content MUST be rejected (`CW-CTT-004`).
@@ -101,6 +110,12 @@
 - **R-B7.** Typst control sequences in prose (`#let`, `#set`, `#eval`, `#box`) MUST be emitted as
   ordinary text; they are literal spans by construction (ADR-0001 R4) and MUST NOT be relied upon to
   execute anything.
+- **R-B8 (normalization).** `content` MUST be **Unicode NFC** before digesting; non-NFC input MUST
+  be rejected (`CW-BND-006`). Basis: both repository corpus files are NFC (verified with
+  `unicodedata.is_normalized`), the renderer is byte-deterministic, and enforcing NFC makes
+  canonically-equivalent text converge to one byte sequence — so one content hash identifies one
+  document. Authors normalize with `unicodedata.normalize("NFC", content)` before computing
+  `content_sha256`. Digests are over the exact UTF-8 bytes of the (NFC) decoded string.
 
 ## 5. Boundary correctness (independent axis)
 
@@ -170,9 +185,10 @@ Five stages, exact commands, distinct failure classes:
   `3` validator internal error (fail closed — never 0).
 - **R-V3.** The validator MUST emit a result envelope: `{contract: "cwc-result", contract_version,
   verdict, content_id?, errors: [{code, stage, path?, message, line?, column?}], repairs: [...],
-  content_sha256?, body_blocks?, review_flags?}` — errors ordered by `(stage, code, path)` for
-  determinism; `review_flags` is echoed (sorted, deduplicated) on quarantine so the reviewer sees
-  why review was requested.
+  content_sha256?, body_blocks?, review_flags?, errors_truncated?}` — errors ordered by
+  `(stage, code, path)` for determinism; `review_flags` is echoed (sorted, deduplicated) on
+  quarantine so the reviewer sees why review was requested; `errors_truncated: true` appears when
+  more than 100 errors existed (the first 100 after sorting are emitted — never a silent cut).
 - **R-V4.** Acceptance for repository CI: `python -m pytest -q` must pass, which includes
   `tests/test_content_wrapping.py` (positive examples, negative controls, schema-drift check).
 
@@ -183,8 +199,8 @@ Five stages, exact commands, distinct failure classes:
   | Prefix | Stage | Examples | Verdict |
   | --- | --- | --- | --- |
   | `CW-SCH-*` | schema | `CW-SCH-001` not-a-single-object after repair · `CW-SCH-002` field/type/enum/extra-key violation · `CW-SCH-003` unsupported `contract_version` · `CW-SCH-004` duplicate key or `NaN`/`Infinity` | reject |
-  | `CW-BND-*` | boundary | `CW-BND-001` digest mismatch · `CW-BND-002` content outside envelope / fenced-or-prose-wrapped payload · `CW-BND-003` byte-hygiene (BOM/CR/C0) · `CW-BND-004` size > 128 KiB · `CW-BND-005` encoding failure (lone surrogate / non-UTF-8) | reject |
-  | `CW-CTT-*` | content | `CW-CTT-001` ingestion lint (HTML / `:::` / line-col from `IngestionContractError`) · `CW-CTT-002` figure/spec error · `CW-CTT-003` invalid front matter · `CW-CTT-004` zero IR blocks · `CW-CTT-005` front-matter key not allowlisted | reject |
+  | `CW-BND-*` | boundary | `CW-BND-001` digest mismatch · `CW-BND-002` content outside envelope / fenced-or-prose-wrapped payload · `CW-BND-003` byte-hygiene (BOM/CR/C0) · `CW-BND-004` size > 128 KiB · `CW-BND-005` encoding failure (lone surrogate / non-UTF-8) · `CW-BND-006` content not Unicode NFC | reject |
+  | `CW-CTT-*` | content | `CW-CTT-001` ingestion lint (HTML / `:::` / line-col from `IngestionContractError`) · `CW-CTT-002` figure/spec error · `CW-CTT-003` unparseable content structure (invalid YAML front matter, YAML aliases, structural recursion) · `CW-CTT-004` zero IR blocks · `CW-CTT-005` front-matter key not allowlisted | reject |
   | `CW-RND-*` | render (stage 5; **reserved** — never emitted by this validator; build gates report their own findings, which map here) | `CW-RND-001` Typst compile warning/error · `CW-RND-002` figure audit error · `CW-RND-003` visual defects remain | reject (build) |
   | flags | quarantine | `review_flags` non-empty with zero errors | quarantine |
 
@@ -236,12 +252,17 @@ Five stages, exact commands, distinct failure classes:
 - **R-T3.** Acceptance commands (all MUST pass before "contract finalised" may be claimed):
 
   ```bash
-  PYTHONPATH=src:. .venv/bin/python -m pytest tests/test_content_wrapping.py -q   # conformance
+  PYTHONPATH=src:. .venv/bin/python -m pytest tests/test_content_wrapping.py -q   # conformance + traceability matrix
+  PYTHONPATH=src:. .venv/bin/python -m pytest tests/test_content_wrapping_fuzz.py -q  # fuzz + resource bounds
   PYTHONPATH=src:. .venv/bin/python -m pytest -q                                  # full suite
   PYTHONPATH=src:. .venv/bin/python -m uape_layout.content_wrapping validate <f>  # CLI, exit 0/1/2/3
   PYTHONPATH=src:. .venv/bin/python -m uape_layout.content_wrapping dump-schema   # schema sync
   python .cache/showcase/build_reader.py                                          # renderer, exit 0 + byte identity
   ```
+
+  The traceability matrix `contracts/content-wrapping-1.0.0.traceability.csv` maps every numbered
+  clause to its normative line and enforcing tests; `test_traceability_matrix_is_enforced` fails if
+  the contract and matrix drift apart in either direction.
 
 ## 12. Migration and compatibility note
 
@@ -272,3 +293,6 @@ Five stages, exact commands, distinct failure classes:
 - **NC-6:** Stage-5 renderer preflight for arbitrary external content requires a configured build
   (fonts, figures); this contract names the commands but does not vendor a minimal Typst compile of
   arbitrary envelopes.
+- **NC-7:** Resource bounds (depth 16, 100 errors, 400-char messages, wall-clock assertions) are
+  tested engineering bounds with generous margins — they are not real-time SLAs or proof against
+  all future complexity attacks; re-audit when the envelope grows.

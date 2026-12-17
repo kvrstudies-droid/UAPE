@@ -21,3 +21,6 @@ vendored_packages/
 *.pdf
 *.svg
 *.png
+
+# hypothesis test-cache (fuzz suite)
+.hypothesis/

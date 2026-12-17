@@ -1,0 +1,56 @@
+clause_id,contract_line,kind,positive_tests,negative_control,notes
+R-S1,15,machine,test_valid_minimal_file_accepts,test_prose_wrapped_payload_is_boundary_failure=CW-BND-002,envelope scope
+R-S2,18,documented,test_accepted_content_is_pipeline_compatible,-,out-of-scope surfaces unchanged; full suite
+R-S3,21,machine,test_rejected_fics_clauses_are_not_implemented,-,grep control: no rejected FICS clause in code/schema
+R-S4,26,machine,test_valid_minimal_file_accepts,test_fenced_json_payload_is_rejected_not_repaired=CW-BND-002,validator beats guidance
+R-E1,32,machine,test_valid_minimal_file_accepts,test_trailing_second_object_is_boundary_failure=CW-BND-002,
+R-E2,34,machine,test_valid_minimal_file_accepts,test_extra_envelope_key_rejected=CW-SCH-002,also: missing/enum/id/flags/timestamp controls
+R-E3,51,machine,test_valid_minimal_file_accepts,test_digest_mismatch_rejected=CW-BND-001,
+R-E4,54,machine,test_valid_minimal_file_accepts,test_extra_envelope_key_rejected=CW-SCH-002,debug/commentary key rejected
+R-D1,59,machine,test_adversarial_inner_delimiters_do_not_break_envelope,test_fenced_json_payload_is_rejected_not_repaired=CW-BND-002,
+R-D2,64,machine,test_adversarial_inner_delimiters_do_not_break_envelope,test_fenced_json_payload_is_rejected_not_repaired=CW-BND-002,
+R-D3,69,machine,test_valid_minimal_file_accepts,test_duplicate_keys_rejected=CW-SCH-004,also NaN=CW-SCH-004; malformed=CW-SCH-001
+R-D4,74,machine,test_valid_minimal_file_accepts,test_deep_json_is_rejected_by_depth_cap_before_decoder=CW-SCH-001,also trailing object CW-BND-002
+R-D5,79,machine,test_adversarial_battery_completes_within_wall_clock,test_error_list_is_capped_and_flagged=CW-SCH-002,caps: depth16/errors100/msg400/flags4/FM-keys10
+R-B1,87,machine,test_valid_full_file_accepts_with_figure_and_math,test_raw_html_body_rejected_with_coordinates=CW-CTT-001,delegates to parse_markdown_to_manifest(strict); alias/recursion -> CTT-003
+R-B2,95,machine,test_valid_minimal_file_accepts,test_empty_body_zero_blocks_rejected=CW-CTT-004,also front-matter-only CW-CTT-004
+R-B3,97,machine,test_allowlisted_front_matter_accepted,test_front_matter_hidden_instruction_key_rejected=CW-CTT-005,
+R-B4,101,machine,test_valid_minimal_file_accepts,test_cr_in_content_rejected=CW-BND-003,also BOM-in-content and NUL controls CW-BND-003
+R-B5,105,machine,test_size_boundary_is_exact,test_oversize_content_rejected=CW-BND-004,exact boundary both sides in fuzz suite
+R-B6,108,machine,test_valid_full_file_accepts_with_figure_and_math,test_unsupported_figure_language_rejected=CW-CTT-002,mermaid negative; fletcher positive
+R-B7,110,machine,test_body_math_preserved_and_typst_literals_accepted,test_markdown_ir_and_injection_safety=None,stage1 pins #box literal; no execution path exists to fail
+R-B8,113,machine,test_nfc_content_accepted_and_digest_is_canonical,test_non_nfc_content_rejected=CW-BND-006,corpus NFC verified; digest over exact NFC bytes
+R-X1,122,machine,test_stages_are_reported_separately,test_html_close_lookalike_is_content_not_boundary_failure=CW-CTT-001,boundary vs content stages separated
+R-X2,126,machine,test_valid_minimal_file_accepts,test_prose_wrapped_payload_is_boundary_failure=CW-BND-002,digest re-verification is the round-trip
+R-X3,129,machine,test_adversarial_inner_delimiters_do_not_break_envelope,test_html_close_lookalike_is_content_not_boundary_failure=CW-CTT-001,adversarial fixtures mandatory
+R-G1,139,machine,test_valid_minimal_file_accepts,test_fenced_json_payload_is_rejected_not_repaired=CW-BND-002,
+R-G2,140,machine,test_valid_minimal_file_accepts,test_digest_mismatch_rejected=CW-BND-001,
+R-G3,141,documented,test_valid_full_file_accepts_with_figure_and_math,-,checklist delegates to R-B rules; enforced there
+R-G4,143,machine,test_quarantine_when_flags_set_and_no_errors,test_errors_dominate_quarantine_flags=CW-BND-001,errors dominate flags
+R-G5,148,machine,test_valid_minimal_file_accepts,test_malformed_json_is_schema_failure=CW-SCH-001,
+R-G6,149,machine,test_valid_minimal_file_accepts,test_digest_mismatch_rejected=CW-BND-001,
+R-G7,150,machine,test_valid_full_file_accepts_with_figure_and_math,test_raw_html_body_rejected_with_coordinates=CW-CTT-001,
+R-G8,151,machine,test_quarantine_when_flags_set_and_no_errors,test_errors_dominate_quarantine_flags=CW-BND-001,unverified claim -> flag -> quarantine
+R-G9,157,machine,test_rejected_fics_clauses_are_not_implemented,test_front_matter_hidden_instruction_key_rejected=CW-CTT-005,structural vectors only; prose-level NC-3
+R-G10,161,machine,test_quarantine_when_flags_set_and_no_errors,-,possible_pii flag channel enforced; detection NC-4
+R-G11,164,machine,test_quarantine_when_flags_set_and_no_errors,-,typed abstention; honesty is process-level
+R-G12,167,machine,test_body_math_preserved_and_typst_literals_accepted,-,"content inert: literal Typst spans, fence whitelist R-B6"
+R-V1,182,machine,test_stages_are_reported_separately,test_stages_are_reported_separately=CW-BND-001,stage3 failure still runs stage4: digest+html both reported
+R-V2,184,machine,test_cli_exit_codes_and_result_envelope,test_cli_usage_error_fails_closed=None,0/1/2 asserted; 3 on usage/internal
+R-V3,186,machine,test_result_is_deterministic,test_error_list_is_capped_and_flagged=CW-SCH-002,errors_truncated flag; quarantine echoes review_flags
+R-V4,192,machine,test_schema_file_matches_generated_schema,-,CI runs conformance + fuzz (ci.yml contract-gate step)
+R-F1,197,machine,test_every_example_file_matches_its_filename_expectation,test_every_example_file_matches_its_filename_expectation=CW-BND-001,filename declares expected code; matrix validates codes exist
+R-F2,207,machine,test_payload_bom_is_deterministic_repair,test_fenced_json_payload_is_rejected_not_repaired=CW-BND-002,also whitespace_trimmed; content never edited
+R-F3,212,machine,test_cli_exit_codes_and_result_envelope,test_errors_dominate_quarantine_flags=CW-BND-001,"reject/quarantine semantics, no silent degradation"
+R-F4,216,machine,test_result_is_deterministic,test_error_list_is_capped_and_flagged=CW-SCH-002,deterministic ordering + 400-char message cap
+R-X-V1,221,machine,test_unsupported_major_version_rejected,test_unimplemented_minor_version_rejected_fail_closed=CW-SCH-003,fail-closed exact version set
+R-X-V2,225,machine,test_schema_file_matches_generated_schema,-,drift test fails on stale schema file
+R-X-V3,228,documented,test_unsupported_major_version_rejected,-,no deprecation active; fail-closed covers evolution
+R-X-V4,231,machine,test_accepted_content_is_pipeline_compatible,-,strict vs auto manifest equality
+R-P1,237,machine,test_valid_minimal_file_accepts,test_naive_timestamp_rejected=CW-SCH-002,also missing required field CW-SCH-002
+R-P2,239,machine,test_rejected_fics_clauses_are_not_implemented,test_front_matter_hidden_instruction_key_rejected=CW-CTT-005,deny-by-default metadata
+R-P3,241,machine,test_quarantine_when_flags_set_and_no_errors,-,flag channel enforced; no PII detector NC-4
+R-P4,243,machine,test_front_matter_hidden_instruction_key_rejected,test_front_matter_hidden_instruction_key_rejected=CW-CTT-005,structural injection vectors; prose-level NC-3
+R-T1,248,machine,test_traceability_matrix_is_enforced,test_traceability_matrix_is_enforced=None,this matrix is the enforcement artifact
+R-T2,250,machine,test_kit_contains_authoritative_minimal_example,test_every_example_file_matches_its_filename_expectation=CW-BND-001,kit example == executed file
+R-T3,252,documented,test_cli_dump_schema_runs,-,commands executed by CI contract-gate step and locally

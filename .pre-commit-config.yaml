@@ -1,0 +1,22 @@
+# Pre-commit hooks for the Content Wrapping Contract (CWC v1.0.0).
+# Local hooks only: no external repos, nothing to fetch at run time.
+# Install once:  pip install pre-commit && pre-commit install
+# Run manually:  pre-commit run --all-files
+# CI enforces the same gates in .github/workflows/ci.yml ("Content wrapping
+# contract gate"); pre-commit is the fast pre-push feedback loop, not a
+# replacement for CI.
+repos:
+  - repo: local
+    hooks:
+      - id: cwc-schema-sync
+        name: CWC schema drift (dump-schema == checked-in schema)
+        entry: bash -c 'diff -u contracts/content-wrapping-1.0.0.schema.json <(python -m uape_layout.content_wrapping dump-schema)'
+        language: system
+        pass_filenames: false
+        files: ^(src/uape_layout/content_wrapping\.py|contracts/content-wrapping-1\.0\.0\.schema\.json|contracts/content-wrapping-1\.0\.0\.md)$
+
+      - id: cwc-conformance
+        name: CWC conformance + fuzz + traceability suites
+        entry: python -m pytest tests/test_content_wrapping.py tests/test_content_wrapping_fuzz.py -q
+        language: system
+        pass_filenames: false

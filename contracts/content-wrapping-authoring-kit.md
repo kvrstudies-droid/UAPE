@@ -29,6 +29,9 @@ Body rules (all enforced):
   - Front matter (optional) keys ONLY: document_title, title, language_mode, document_id,
     page_preset, font_primary_te, font_sans_te.
   - NO BOM, NO carriage returns (CR), NO control chars except LF and TAB. Use \n line endings.
+  - Text MUST be Unicode NFC (normalize: unicodedata.normalize("NFC", content)) BEFORE computing
+    the digest — non-NFC content is rejected (CW-BND-006).
+  - review_flags: at most 4 items, no duplicates.
   - Max 131072 UTF-8 bytes. Must contain at least one block (heading/paragraph/list/table/figure).
   - Math: $2x+3=7$ renders as math; $500 stays literal text. Typst tokens (#let, #set, #eval)
     are literal text — write them as plain prose.

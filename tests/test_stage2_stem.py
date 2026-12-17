@@ -209,7 +209,12 @@ def test_strict_bwrap_executes_real_sandbox(tmp_path: Path, monkeypatch) -> None
     if not bwrap or not shutil.which("prlimit"):
         if os.environ.get("UAPE_REQUIRE_STRICT_TOOLS") == "1":
             pytest.fail("Strict CI requires bwrap and prlimit; provisioning failed.")
-        pytest.skip("bwrap/prlimit not provisioned on this host")
+        pytest.skip(
+            "bwrap/prlimit not provisioned on this host "
+            "(environment-conditional, not a product defect: CI provisions bubblewrap "
+            "and runs this test with UAPE_REQUIRE_STRICT_TOOLS=1 — see "
+            "AGENTS.md 'Decisions already recorded' and ADR-0002 closure record)"
+        )
 
     monkeypatch.setenv("PATH", str(Path(bwrap).parent) + os.pathsep + os.environ.get("PATH", ""))
     real_run = subprocess.run

@@ -104,3 +104,51 @@ front-matter allowlist read           → _manifest_fields keys: document_title,
 ```
 
 Gate satisfied. Contract drafting may proceed.
+
+## 7. Closure-phase citation audit (hardening pass, 2026-12-14)
+
+Load-bearing claims re-verified against primary sources. Status legend:
+**verified** = primary source fetched this session · **partially verified** =
+supporting source found, exact artifact not located · **unverified** = not
+located; not relied upon by any MUST.
+
+| Source | Claim used in CWC/ADR | Status | Verification |
+| --- | --- | --- | --- |
+| LatentMD, *Benchmarking Markdown Boundary Failures in LLM-Generated Text* | arXiv:**2609.06993**; authors **Sungjune Lee, Myungjoo Kang**; **38.0 %** of valid main-grid outputs content-correct but boundary-broken; cause = same-family symmetric-delimiter collisions (not nesting); prompt hints only *partially* mitigate; **JSON robust as asymmetric-delimiter control**; 4,179 prompts / 9 LLMs / ~37,600 generations | **verified** | arxiv.org/abs/2609.06993 abstract fetched 2026-12-14 — every quoted figure appears verbatim. The 38.0 % statistic and the JSON-as-control finding stand; **no downgrade needed**. Basis for asymmetric-JSON envelope (R-D1) = the JSON-control result; basis for reject-never-repair (R-F2) = hints-partially-mitigate finding + this repo's no-silent-degradation rule (ADR-0001), attributed as design choice, not as a LatentMD result. |
+| ODCS v3.2.0 RFC-0038, *Context Block for AI and Semantic Interoperability* | `context.instructions` / `verifiedStatements` / `constraints`; optional, additive, non-breaking; applies to ODCS v3.2.0 | **verified** | github.com/bitol-io/tsc `rfcs/approved/odcs-v3.2.0/0038-context.md` fetched 2026-12-14 (champion J.-G. Perrin; approved RFC). |
+| Infosys Tech Review, *The intelligence contract* (Oct 2026) | response as **typed obligation**; output contract governs structure/semantics/evidence/uncertainty/abstention/side-effects; typed abstention; failure = repair-format / retry / route-to-human / terminate | **verified** | infosys.com article fetched 2026-12-14 (authors Shreshta Shyamsundar, Chidambaram GS). |
+| `flex-md` (npm) | semi-structured Markdown with Frames / Output Format Spec / Detection-Extraction layers | **verified** | registry.npmjs.org/flex-md/latest fetched: package `flex-md`, version 4.7.4, CLI bin, ESM module (2026-12-14); layer description corroborated by jsDelivr listing. |
+| toolkit-data-contracts v1.0.0 (AKIVA-AI) | JSON Schema draft 2020-12; stdlib validator over a defined subset; **unsupported keywords rejected (exit 2)**; ODCS import/export | **verified** | GitHub release page fetched 2026-12-14 (see §7 follow-up fetch in session log). Basis for R-D3 fail-closed parsing stance. |
+| "Killing AI Slop … data contracts and QA pipelines" | schemas in repo, validated in CI, boundary contracts, reject→fallback→human review | **partially verified** | Article located under close title ("Killing AI Slop: Dev Tools & QA Pipelines", wecloud.pro) plus corroborating "6 Engineering Practices to Avoid Cleaning Up After AI" (promptly.cloud); exact referenced title not found verbatim. **Not load-bearing**: no MUST depends on it. |
+| @capotej/create-content-repo | `AGENTS.md` as agent content contract; skills; pinned Typst 0.15.1 | **verified** | GitHub repository README fetched via search index 2026-12-14 (repo structure incl. `AGENTS.md`, `.agents/skills/`, `mise.toml`). Basis for creating this repo's `AGENTS.md`. |
+| Typst `--strict` (research-baseline claim) | baseline asserted `typst compile --strict` exists | **verified as refuted** | prior-session inspection of typst-cli v0.15.1 args (`--strict` absent; warnings exit 0). What exists: repo `compile_with_warnings` + coverage audit; external `typst-lens check --strict`, `tytanic`. CWC names only commands that exist. |
+| `datacontract-x` | mentioned in research baseline alongside toolkit-data-contracts | **unverified** | not located at search depth 1; **not relied upon** (OQ-3). |
+
+## 8. Operational gaps — disposition (fixed / accepted / deferred)
+
+| Gap | Disposition | Interim owner | Named trigger that reopens it |
+| --- | --- | --- | --- |
+| Quarantine ownership / SLA (who reviews `verdict=quarantine`, within what time) | **accepted — owner deferred** | repository maintainer (`kvrstudies-droid`) owns the quarantine queue by default: quarantined payloads are NOT auto-published (R-F3 enforces), human review is required before any use | first external-author submission, **or** ≥5 quarantined payloads within 30 days → write SLA + reviewer roster into this ADR |
+| `content_id` → file mapping (where an accepted envelope's content lands in a consuming build) | **deferred with trigger** | repository maintainer; interim behavior: `content_id` is carried in the result envelope and manifest metadata only — no file is written | first envelope-consuming build (e.g. showcase/reader pipeline ingesting external content) → design `content/<content_id>` mapping, versioned as CWC MINOR if additive |
+
+Both gaps are **named, not silent**: neither may be closed by prose alone —
+closure requires an ADR amendment plus the tests listed in the traceability
+matrix for the affected clauses (R-F3, R-E2).
+
+## 9. Harness deviation record (process evidence)
+
+- **Branch constraint:** the session was pinned by the platform to
+  `arena/0ef20f2a-uape`. The task asked for "a dedicated branch"; creating or
+  pushing any other branch would have desynchronized the session, so all three
+  phases (FICS review → CWC design → hardening) committed to the pinned branch
+  only. Commit chain: `f3b3d00` (FIG critic) → `bc75301` (FICS partial adoption)
+  → `fe0f814` (ADR-0002 gate) → `caaa26c` (CWC v1.0.0) → closure commit.
+- **Duplicate tool-call incident:** during the CWC phase two `write_file`
+  calls were issued with malformed duplicated arguments; the tool schema
+  rejected the whole message, **no partial file was written** (verified: target
+  file absent after failure, then written correctly on re-issue). Recorded here
+  because audit trails should show the incident, not hide it; no repository
+  artifact was affected.
+- **Phase separation:** the decision gate (`fe0f814`) was committed before any
+  contract file existed — preserved as evidence that the gate was not
+  retro-fitted.
