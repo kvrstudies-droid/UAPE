@@ -1,5 +1,9 @@
 name: Six-Stage Verification Gate
 
+permissions:
+  contents: read
+  statuses: write
+
 on:
   push:
     branches: ["**"]
