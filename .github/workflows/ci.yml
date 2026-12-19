@@ -202,13 +202,17 @@ jobs:
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
             grep -E "^(FAILED|E |= )" "$RUNNER_TEMP/pytest-full.log" | tail -60 > /tmp/diag.txt || true
             awk 'BEGIN{print "### pytest failure diagnostic"} {print}' /tmp/diag.txt > /tmp/diag_md.txt
-            summary_json=$(python3 -c "import json;print(json.dumps(open('/tmp/diag_md.txt').read()))")
-            gh api "repos/${GITHUB_REPOSITORY}/check-runs" \
-              -f name="pytest-failure-diagnostic" \
-              -f head_sha="${PR_HEAD_SHA}" \
-              -f status=completed -f conclusion=failure \
-              -f output[title]="pytest failure diagnostic" \
-              -f output[summary]="${summary_json}" >/dev/null 2>&1 || true
+            python3 -c "
+import json, os
+body = {
+  'name': 'pytest-failure-diagnostic',
+  'head_sha': os.environ['PR_HEAD_SHA'],
+  'status': 'completed',
+  'conclusion': 'failure',
+  'output': {'title': 'pytest failure diagnostic', 'summary': open('/tmp/diag_md.txt').read()},
+}
+print(json.dumps(body))
+" | gh api "repos/${GITHUB_REPOSITORY}/check-runs" --input - >/dev/null 2>&1 || true
           fi
           exit "$status"
 
