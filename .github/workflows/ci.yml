@@ -186,12 +186,22 @@ jobs:
           UAPE_REQUIRE_BWRAP=1 UAPE_SECCOMP=1 python -m pytest tests/test_sandbox_policy.py -v
 
       - name: Run all six stages and wheel test (strict external tools required)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
           python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log"
           status=$?
           if [ "$status" -ne 0 ]; then
-            grep -E "^(FAILED|E  +|E   +assert)" "$RUNNER_TEMP/pytest-full.log" | tail -30 | sed 's/^/::error title=pytest::/' || true
+            grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
+            n=0
+            grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -3 | while IFS= read -r line; do
+              desc=$(printf '%s' "$line" | tr -d '\r' | cut -c1-130)
+              gh api "repos/${GITHUB_REPOSITORY}/statuses/${PR_HEAD_SHA}" \
+                -f state=failure -f context="pytest-diag-${n}" -f description="$desc" >/dev/null 2>&1 || true
+              n=$((n+1))
+            done
           fi
           exit "$status"
 
