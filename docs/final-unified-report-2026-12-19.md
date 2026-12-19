@@ -6,11 +6,15 @@ unverified items are labeled and carry a smallest next action.
 
 ## 1. Release verdict
 
-**stable-core: READY.** The release gate (`scripts/build_release_manifest.py`)
-reports **OVERALL PASS** on the built artifact (wheel + sdist + clean-venv
-install outside the source tree + core fixtures E2E + all five INV machine
-checks). Evidence: `evidence/adr-0013/release-checks-final-2026-12-19.json`
-(`"overall": true`).
+**BLOCKED for release — but stable-core PASSES every artifact-level criterion.**
+The release gate (`scripts/build_release_manifest.py`) reports **OVERALL PASS** on
+the built artifact (wheel + sdist + clean-venv install outside the source tree +
+core fixtures E2E + all five INV machine checks; `evidence/adr-0013/release-checks-final-2026-12-19.json`,
+`"overall": true`). The branch cannot be signed green because the pre-existing
+strict-external QA step of the Six-Stage Verification Gate is RED in CI on the
+figure-bearing end-to-end book (PR #12 onset, not a baseline regression — see
+blocker CI-1 in §7 and `evidence/ci-strict-qa-blocker-2026-12-19.md`); its CI
+sub-cause is UNVERIFIED from this sandbox and carries a recorded smallest next action.
 
 Per-candidate status:
 
@@ -20,8 +24,8 @@ Per-candidate status:
 | lilaq-plot | core (typst-native) | unchanged |
 | **schemdraw-circuit** | **PROMOTED → stable-plugin / admitted** | 14-row scorecard + INV-001/003 **16/16 PASS on the INSTALLED artifact** (`evidence/adr-0013/schemdraw-scorecard-2026-12-19.json`) |
 | rdkit-depict | **arena (NOT promoted)** | 13/14 rows PASS; row 14 license/attribution **BLOCKED** by F-B4a (Amadeus font without a license inside the rdkit wheel) |
-| shapely | arena (unchanged) | B5 legal sign-off BLOCKED-PENDING; B6 CI confirmation pending |
-| ortools | arena (unchanged) | B1 legal sign-off BLOCKED-PENDING (EPL-2.0 pinned); B5/B6 likewise |
+| shapely | arena (unchanged) | B5 legal sign-off BLOCKED-PENDING; B6 CI-verified (T1-T7 live gate green in CI runs 50539626953 / 50538967538) |
+| ortools | arena (unchanged) | B1 legal sign-off BLOCKED-PENDING (EPL-2.0 pinned); B5 likewise; B6 CI-verified |
 | energy-dia, bone | blocked (unchanged) | GPL/unknown-license policy |
 
 ## 2. Registry table (48 entries)
@@ -219,6 +223,25 @@ for GEOS-in-shapely as distributed (B5); (3) Amadeus font redistribution
 
 ## 7. Blocker list (smallest next action / owner / approval)
 
+**CI-1 note (2026-12-19).** The six-stage verification gate's strict-external QA
+step is red on this branch — and has been red on `main` since the PR #12 merge
+(run 50528702111; last green main run 50515857644 at `1bb5316`, i.e. the PR #11
+merge). The failing test (`test_full_stage1_to_stage6_end_to_end_book_build`,
+`tests/test_stage6_batch.py:234`) is unchanged since `1bb5316`; PR #12 changed
+the figure pipeline (`figure_ir.py`, `markdown_figures.py`, `markdown_parser.py`,
+`ast_guard.py`, `plugin_pipeline.py`) and the strict-only checks (veraPDF 2u /
+pdffonts CLI) now fail on the figure-bearing book in CI. Not a 321-baseline
+regression (identical at branch base `7e8f7c4`, reproduced in a clean worktree);
+the book PDF's PDF/A-2u markers are intact (`pdfaid:part 2` / `conformance U` /
+`GTS_PDFA1` OutputIntent present) and the non-strict QA gate passes on the same
+PDF. The CI sub-cause is unverified from this sandbox: GitHub Actions log and
+artifact hosts are unreachable (`results-receiver`/`productionresultssa11` EOF,
+≥ 8 retries) and veraPDF is unobtainable locally. Diagnostic improvements landed
+on this branch so the root cause is one run away for anyone with normal network:
+the assertion prints `strict.issues` verbatim, `::error::` annotations surface
+the pytest summary, and a `pytest-full-log` artifact uploads on failure. Full
+observed record + decision tree: `evidence/ci-strict-qa-blocker-2026-12-19.md`.
+
 | blocker | status | smallest next action | owner | approval |
 |---|---|---|---|---|
 | B1 COIN-OR EPL-2.0 | version pinned; **legal BLOCKED-PENDING** | legal reviewer countersigns `licensing/B1-coin-or-epl-version.md` (text included) | dep-governance | legal sign-off |
@@ -227,7 +250,8 @@ for GEOS-in-shapely as distributed (B5); (3) Amadeus font redistribution
 | B4 rdkit LICENSE.md | **RESOLVED** (packager MIT + upstream BSD-3) | — | release-architect | — |
 | F-B4a Amadeus font | **BLOCKED-PENDING** | legal ruling on redistribution, or upstream font exclusion; rdkit stays arena until then | legal-review | legal sign-off |
 | B5 GEOS LGPL | technical done; **legal BLOCKED-PENDING** | legal reviewer countersigns `licensing/B5-geos-lgpl-conditions.md` | legal-review | legal sign-off |
-| B6 bwrap+seccomp CI gate | implemented; **CI observation PENDING** | read the "Sandbox policy T1-T7 live gate" step of the next CI run on this branch and attach the run URL to `admission/B6-bwrap-seccomp-live-verification.md` | CI-owner | none |
+| B6 bwrap+seccomp CI gate | **RESOLVED (CI-verified)** — non-skippable "Sandbox policy T1-T7 live gate (bwrap + seccomp)" step PASSED in CI on runs 50539626953 / 50538967538 | none (proof recorded in `admission/B6-bwrap-seccomp-live-verification.md`) | CI-owner | none |
+| CI-1 (new 2026-12-19) strict-external QA on figure-bearing books | **BLOCKED — pre-existing (PR #12 onset), CI sub-cause UNVERIFIED from sandbox** | read the failing run's pytest log in the Actions UI (assertion prints `strict.issues` verbatim) and fix per the decision tree in `evidence/ci-strict-qa-blocker-2026-12-19.md` | repo maintainer | none |
 
 ## 8. Invariant status (INV-001..005)
 

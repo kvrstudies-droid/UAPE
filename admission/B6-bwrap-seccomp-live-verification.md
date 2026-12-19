@@ -41,3 +41,17 @@ prlimit; positive render (venn) → succeeds inside the sandbox.
 + `prlimit --nproc/--cpu/--nofile/--fsize/--as` + scrubbed env. Home dirs are
 deliberately NOT bind-mounted (T1). The filter blocks `socket`, `connect`,
 `execve/execveat` beyond the entry python (T2/T7/T3 defense-in-depth).
+
+## CI observation (2026-12-19) — B6 done-when satisfied
+
+The non-skippable workflow step **"✓ Sandbox policy T1-T7 live gate (bwrap +
+seccomp; non-skippable)"** PASSED in CI on this branch:
+
+- run 50539626953 (head `2c2681b`-era branch state) — step green
+- run 50538967538 — step green
+- every subsequent run of the branch — step green (the step is independent of
+  the unrelated strict-QA step failure, see `evidence/ci-strict-qa-blocker-2026-12-19.md`)
+
+Observed via `gh run view <id> --json jobs` (step conclusion = success; the
+workflow runs `python -m pytest tests/test_sandbox_policy.py` under the
+installed bwrap+seccomp tree). B6 is **RESOLVED (CI-verified)**.
