@@ -186,7 +186,14 @@ jobs:
           UAPE_REQUIRE_BWRAP=1 UAPE_SECCOMP=1 python -m pytest tests/test_sandbox_policy.py -v
 
       - name: Run all six stages and wheel test (strict external tools required)
-        run: python -m pytest -v
+        run: |
+          set -uo pipefail
+          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log"
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -E "^(FAILED|E  +|E   +assert)" "$RUNNER_TEMP/pytest-full.log" | tail -30 | sed 's/^/::error title=pytest::/' || true
+          fi
+          exit "$status"
 
       - name: Emit cross-renderer agent-trigger evidence
         if: always()

@@ -231,8 +231,12 @@ def test_full_stage1_to_stage6_end_to_end_book_build(tmp_path: Path) -> None:
         shutil.which("pdffonts") and shutil.which("verapdf")
     ):
         strict = run_prepress_qa_gate(out_pdf_2, strict_external_tools=True)
-        assert strict.passed is True
-        assert strict.verapdf_status == "compliant"
+        assert strict.passed is True, (
+            f"strict QA issues={strict.issues} verapdf_status={strict.verapdf_status} "
+            f"verapdf_detail={getattr(strict, 'verapdf_detail', None)} "
+            f"provenance={strict.verapdf_provenance}"
+        )
+        assert strict.verapdf_status == "compliant", f"verapdf issues={strict.issues}"
         assert strict.verapdf_provenance == os.environ.get(
             "UAPE_VERAPDF_PROVENANCE", "third-party mirror, upstream checksum unverified"
         )
