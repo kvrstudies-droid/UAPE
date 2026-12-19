@@ -1,5 +1,17 @@
 # AGENTS.md — repository instructions for agents
 
+This repository enforces the `repo-governance` skill for every AI coding task.
+Read `.agents/skills/repo-governance/SKILL.md` before acting. Use its templates:
+`.agents/skills/repo-governance/references/implementation-plan.md` and
+`.agents/skills/repo-governance/references/pull-request.md`.
+
+Every report opens with one word: `READY`, `UNVERIFIED`, `BLOCKED`, or `HOTFIX`.
+Every report closes with `Skipped / not checked: … · Residual risk: …`.
+Never commit secrets or push directly to `main`. Record bounded, owner-approved scope before
+implementation (an Issue or Scope Declaration); use the skill's documented fallback when a
+preferred mechanism is unavailable. Research official documentation and field evidence before
+relying on APIs or configuration. Ask the owner before high-risk actions.
+
 This file is the content/working contract for AI agents in this repository
 (the repo had none before CWC; see ADR-0002). Humans: see `README.md`.
 
