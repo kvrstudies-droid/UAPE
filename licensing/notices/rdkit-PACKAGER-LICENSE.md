@@ -1,6 +1,6 @@
-Provenance: extracted VERBATIM from rdkit-2025.9.5-cp311-cp311-manylinux_2_28_x86_64.whl on 2026-12-19 (file paths recorded per section).
+Provenance: extracted VERBATIM from rdkit-2026.9.3-cp311-cp311-manylinux_2_28_x86_64.whl (the pyproject chem-extra pin; sha256 e6076cffb29373e0438ecb130db7c85104efbaae82952cf4669250066cbd1fef) on 2026-12-19.
 --- verbatim text below ---
-SOURCE: rdkit-2025.9.5.dist-info/LICENSE.md (the PyPI packager's own license — MIT, Christopher Kuenneth)
+SOURCE: rdkit-2026.9.3.dist-info/licenses/LICENSE.md (PyPI packager's license — MIT, Christopher Kuenneth)
 
 MIT License
 
