@@ -21,7 +21,7 @@
 | 12 | STEM renderer coverage matrix v1.0 | `docs/stem-renderer-coverage-matrix-v1.0.md` | `81091c6e` |
 | 13 | Cycle-3 acceptance package v2 (P7 blank) | `docs/adr-0013-cycle3-acceptance-package-v2.md` | `5e60ba18` |
 | 14 | Cycle-3 report-back (this document) | `docs/adr-0013-cycle3-report-back.md` | this commit |
-| 15 | Cairo disposition appendix — closing deliverable of the sequence | `docs/adr-0013-cairo-disposition-appendix.md` | committed immediately after this report; see the repository log for its SHA |
+| 15 | Cairo disposition appendix — closing deliverable of the sequence | `docs/adr-0013-cairo-disposition-appendix.md` | `41f044d4` (committed 2026-12-19T13:09:35Z; SHA recorded by the inventory-closure note in §8) |
 
 ## 2. Verification and records made this cycle
 
@@ -67,3 +67,7 @@
 ## 7. Non-claims
 
 No implementation is authorized by this report; no release or complete-PDF/UA claim is made; no unprobed candidate is claimed to work; no REJECT/DEFER disposition is reversed absent its recorded trigger; the recorded test count is never current-tip evidence; the auxiliary-sandbox Cairo observation never satisfies a trigger condition; SVG alone is never claimed accessible.
+
+## 8. Inventory closure (2026-12-19)
+
+Row 15's forward reference is resolved with the actual commit: the Cairo disposition appendix is on main at `41f044d4` (2026-12-19T13:09:35Z; blob `4f331e20800a6d5616bae4d13d86059d8929cb43`). All six Cycle-3 deliverables are on main: ① compliance doc v1.2 (`5619605`), ② delta list D-1..D-10 (`878e6e4` + `df5dde9b`), ③ coverage matrix v1.0 (`81091c6e`), ④ acceptance package v2 with blank P7 (`5e60ba18`), ⑤ this report-back (`934e1ace`), ⑥ Cairo disposition appendix (`41f044d4`). The Gate remained CLOSED for the entire cycle — documentation-only commits, PR #9 open and unmerged (re-verified 2026-12-19), ADR-0013 PROPOSED, runner silent, recorded test counts untouched. Outstanding actions are exclusively the approver's decisions in §6 / package v2 P7.
