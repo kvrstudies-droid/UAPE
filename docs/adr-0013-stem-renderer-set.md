@@ -1,9 +1,6 @@
 # ADR-0013: STEM Renderer Set (physics, chemistry, biology, plotting, fallback)
 
-- **Status: PROPOSED — not accepted.** No designated repository approver is recorded;
-  this proposal is not approval and grants no implementation authority. **Phase 4
-  implementation is forbidden until this ADR is explicitly accepted** by the designated
-  approver with recorded scope. ADR-0002–0012 remain architecturally unchanged.
+- **Status: ACCEPTED WITH CONDITIONS — implementation-development scope recorded 2026-12-19.** The repository owner/designated approver accepted opt-in implementation development for **lilaq 0.6.0, schemdraw 0.23, and RDKit 2026.9.3**, plus the renderer-independent failure safety rail. Scope, exclusions, the P-05 accessibility blocker, and the baseline execution stop are recorded in `docs/adr-0013-cycle2-acceptance-package.md`. This does not accept other candidates, change rejected/deferred dispositions, or activate the separate STEM Figure Contract draft. ADR-0002–0012 remain architecturally unchanged.
 - Evidence: `evidence/adr-0013/evidence-matrix.md` + `logs/` (probe commands, raw JSON,
   baseline suite) + `genotypst-wasm-licence-review.md` (bundled-WASM third-party licence
   chain, closing the reviewer gate item). Probe date 2026-12-18, pin = typst-py
@@ -128,7 +125,15 @@ approvals.
 
 ## 6. Phase gating
 
-Phase 0 complete (this evidence). **This proposal stops here:** no implementation,
-contract activation, dependency change, or CI change occurs until explicit recorded
-approver acceptance of this ADR with its scope. Contract design that follows
-(`contracts/stem-figure-1.0.0-DRAFT.md`) is proposal material only.
+Phase 0 evidence and bounded Cycle 2 P-01–P-05 probes are recorded. The owner accepted
+implementation-development scope for the three proposed candidates and failure safety
+rail. On 2026-12-19 the owner explicitly overrode the exact-tip baseline prerequisite for
+bounded non-Cairo implementation work only. The baseline remains **UNVERIFIED**, not
+passed; it is deferred until Cairo/Pycairo development prerequisites are provisioned.
+This exception does not authorize release/deployment: full baseline and remaining release
+gates must pass first. See `docs/adr-0013-cycle2-acceptance-package.md`.
+
+The separate `contracts/stem-figure-1.0.0-DRAFT.md` remains **not accepted / not activated**.
+Contract acceptance, CI activation, or broader candidate scope needs its own explicit
+record after implementation tests and resolution of the P-05 PDF structure finding.
+The new decision does not alter existing accepted contracts or ADR-0002–0012.

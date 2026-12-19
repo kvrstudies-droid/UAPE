@@ -62,14 +62,34 @@ def log_figure_failure(renderer: str, figure_id: str, error: Exception) -> None:
 
 
 def figure_fallback_blocks(block: ImageNode | StemPlotNode, diagnostic: DiagnosticCalloutNode) -> Tuple[List[DocumentBlock], DiagnosticCalloutNode]:
-    """Preserve captions and structured semantic content when an asset fails."""
+    """Preserve captions/content and exact declared slot dimensions on failure."""
     blocks: List[DocumentBlock] = []
+    width = height = None
+    if isinstance(block, ImageNode):
+        width, height = block.width_pt, block.height_pt
+    else:
+        width = block.padded_width_pt or block.width_pt
+        height = block.padded_height_pt
+    preserved_alt = block.alt_text if isinstance(block, ImageNode) else None
+    if width is not None and height is not None:
+        diagnostic = diagnostic.model_copy(update={
+            "slot_width_pt": width,
+            "slot_height_pt": height,
+            "preserved_alt_text": preserved_alt,
+            "pending_manual_insertion": True,
+            "reader_message": "Figure unavailable. Exact-size slot reserved for manual insertion.",
+        })
+    elif preserved_alt:
+        diagnostic = diagnostic.model_copy(update={"preserved_alt_text": preserved_alt})
     if block.caption:
         blocks.append(ParagraphNode(id=f"{block.id}_caption", lang=block.lang, spans=[TextSpan(text=block.caption, bold=True)]))
     summary = block.fallback_summary if isinstance(block, ImageNode) else None
     if summary:
         blocks.append(ParagraphNode(id=f"{block.id}_fallback", lang=block.lang, spans=[TextSpan(text=summary)]))
-        diagnostic = diagnostic.model_copy(update={"reader_visible": False})
+        # Keep the dimensioned manual-insertion marker visible even when a
+        # semantic text summary is also available.
+        if not diagnostic.pending_manual_insertion:
+            diagnostic = diagnostic.model_copy(update={"reader_visible": False})
     if isinstance(block, ImageNode) and block.figure_id and not diagnostic.figure_id:
         diagnostic = diagnostic.model_copy(update={"figure_id": block.figure_id})
     blocks.append(diagnostic)

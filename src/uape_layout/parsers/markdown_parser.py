@@ -9,6 +9,7 @@ from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
 from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_expected_labels, figure_semantic_summary, render_markdown_figure
+from uape_layout.stem_domain_renderers import render_approved_domain_figure, render_lilaq
 from uape_layout.rendering_harness import FigurePolicy, FigureSpecError, figure_policy as validate_figure_policy, log_figure_failure, should_degrade
 from uape_layout.schema import (
     DiagnosticCalloutNode,
@@ -194,7 +195,7 @@ def _manifest_fields(metadata: Dict[str, Any]) -> Dict[str, str]:
 
 
 _FIGURE_METADATA = re.compile(
-    r"^\s*(?:\*\*)?(Fig-ID|Alt-Text|Caption)(?:\*\*)?\s*:(?:\*\*)?\s*(.*?)\s*$",
+    r"^\s*(?:\*\*)?(Fig-ID|Alt-Text|Caption|Slot-Width-pt|Slot-Height-pt)(?:\*\*)?\s*:(?:\*\*)?\s*(.*?)\s*$",
     re.IGNORECASE,
 )
 
@@ -223,9 +224,33 @@ def _figure_metadata(tokens: List[Token], start: int) -> Tuple[Dict[str, str], i
     return metadata, idx
 
 
+def _optional_slot_dimension(metadata: Dict[str, str], key: str) -> Optional[float]:
+    raw = metadata.get(key)
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise FigureSpecError(f"{key} must be a positive point value.") from exc
+    if not (0 < value <= 10000):
+        raise FigureSpecError(f"{key} must be greater than zero and at most 10000 pt.")
+    return value
+
+
+def _required_figure_slot(metadata: Dict[str, str]) -> Tuple[float, float]:
+    width = _optional_slot_dimension(metadata, "slot-width-pt")
+    height = _optional_slot_dimension(metadata, "slot-height-pt")
+    if width is None or height is None:
+        raise FigureSpecError("schemdraw and rdkit figures require Slot-Width-pt and Slot-Height-pt metadata for exact-size recovery.")
+    return width, height
+
+
 def _figure_failure(
     language: str, code: str, figure_id: str, lang: str, caption: Optional[str], error: Exception,
     external_id: Optional[str] = None,
+    slot_width: Optional[float] = None,
+    slot_height: Optional[float] = None,
+    alt_text: Optional[str] = None,
 ) -> DocumentIR:
     fallback = fallback_markdown_figure(language, code, figure_id, lang, caption)
     blocks: DocumentIR = []
@@ -238,6 +263,10 @@ def _figure_failure(
         summary=f"{language} figure could not be rendered.", stderr_excerpt=str(error)[:600],
         reader_visible=fallback is None, reader_message="Figure unavailable. The remaining content is retained.",
         figure_id=external_id,
+        slot_width_pt=slot_width,
+        slot_height_pt=slot_height,
+        preserved_alt_text=alt_text,
+        pending_manual_insertion=slot_width is not None and slot_height is not None,
     ))
     return blocks
 
@@ -414,21 +443,34 @@ def _parse_markdown_body_to_ir(
                 block_counter += 1
                 idx += 1
                 continue
-            if lang_info in {"fletcher", "vega-lite"} | _UNSUPPORTED_DIAGRAM_LANGUAGES:
+            if lang_info in {"fletcher", "vega-lite", "schemdraw", "rdkit", "lilaq"} | _UNSUPPORTED_DIAGRAM_LANGUAGES:
                 metadata, next_idx = _figure_metadata(tokens, idx + 1)
                 external_id = metadata.get("fig-id")
                 figure_id = _deterministic_id("img", block_counter, external_id or code_body)
+                slot_width = slot_height = None
                 try:
                     if lang_info in _UNSUPPORTED_DIAGRAM_LANGUAGES:
-                        raise FigureSpecError(f"Markdown diagram language {lang_info!r} has no supported renderer; use fletcher or vega-lite.")
-                    svg, width_pt, derived_alt = render_markdown_figure(
-                        lang_info, code_body, font_paths=figure_font_paths
-                    )
+                        raise FigureSpecError(f"Markdown diagram language {lang_info!r} has no supported renderer.")
+                    if lang_info in {"schemdraw", "rdkit", "lilaq"}:
+                        slot_width, slot_height = _required_figure_slot(metadata)
+                        if not metadata.get("alt-text", "").strip():
+                            raise FigureSpecError(f"{lang_info} figures require an authored Alt-Text field.")
+                        if lang_info == "lilaq":
+                            svg, derived_alt = render_lilaq(code_body, slot_width, slot_height)
+                        else:
+                            svg, derived_alt = render_approved_domain_figure(lang_info, code_body)
+                        width_pt = slot_width
+                    else:
+                        svg, width_pt, derived_alt = render_markdown_figure(
+                            lang_info, code_body, font_paths=figure_font_paths
+                        )
+                        slot_width = _optional_slot_dimension(metadata, "slot-width-pt")
+                        slot_height = _optional_slot_dimension(metadata, "slot-height-pt")
                 except Exception as exc:
                     if not should_degrade(exc, policy):
                         raise
                     log_figure_failure(lang_info, external_id or figure_id, exc)
-                    blocks.extend(_figure_failure(lang_info, code_body, figure_id, default_lang, metadata.get("caption"), exc, external_id))
+                    blocks.extend(_figure_failure(lang_info, code_body, figure_id, default_lang, metadata.get("caption"), exc, external_id, slot_width, slot_height, metadata.get("alt-text")))
                 else:
                     blocks.append(
                         ImageNode(
@@ -438,7 +480,8 @@ def _parse_markdown_body_to_ir(
                             alt_text=metadata.get("alt-text") or derived_alt,
                             caption=metadata.get("caption"),
                             width_pt=width_pt,
-                            fallback_summary=figure_semantic_summary(lang_info, code_body),
+                            height_pt=slot_height,
+                            fallback_summary=figure_semantic_summary(lang_info, code_body) or (derived_alt if lang_info in {"schemdraw", "rdkit", "lilaq"} else None),
                             figure_id=external_id,
                             expected_labels=figure_expected_labels(lang_info, code_body),
                         )

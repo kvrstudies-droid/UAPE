@@ -1,0 +1,18 @@
+# Cycle 2 full baseline attempt — 2026-12-19 UTC
+# Repository HEAD before attempt: 46f5177dee23033a7c205abdb84aac334e178cf4
+# Exact source used: git archive 46f5177dee23033a7c205abdb84aac334e178cf4
+# Isolated environment under /tmp/uape-cycle2-baseline.MMTVs4 (not in repo)
+# Command:
+cd /tmp/uape-cycle2-baseline.MMTVs4 && PYTHONPATH=src:. venv/bin/python -m pytest --collect-only -q
+# Provisioning attempt: python -m pip install -e '.[dev]' failed while building Pycairo 1.29.2:
+# Meson could not locate pkg-config or Cairo runtime/development dependency.
+# Follow-up: installed pytest 8.4.2 and all wheel-available project dependencies except pycairo in isolated venv.
+# Result: pytest emitted test node IDs, then collection stopped with:
+#   ERROR collecting tests/test_rendering_harness.py: ModuleNotFoundError: No module named 'cairo'
+#   ERROR collecting tests/test_stage4_render.py: ModuleNotFoundError: No module named 'cairo'
+# Summary from pytest: 2 errors, 302 tests collected in 2.56s.
+# This is a failed collection attempt, NOT a successful baseline and NOT a result count.
+# Apt provisioning attempt: sudo apt-get update
+# Result: all Debian bookworm/bookworm-updates/bookworm-security endpoints unreachable
+# under sandbox outbound-host restrictions; no system packages installed.
+# No repository files, dependencies, fonts, or CI configuration were changed by provisioning.

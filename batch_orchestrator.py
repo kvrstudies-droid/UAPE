@@ -32,6 +32,18 @@ DEFAULT_UNIVERSE_PACKAGES: Tuple[Tuple[str, str], ...] = (
     ("hy-dro-gen", "0.1.1"),
 )
 
+# Explicit opt-in offline snapshot for scientific-plot Markdown fences. Kept
+# separate from the baseline package set so existing documents stay unchanged.
+STEM_UNIVERSE_PACKAGES: Tuple[Tuple[str, str], ...] = (
+    ("lilaq", "0.6.0"),
+    ("elembic", "1.1.1"),
+    ("komet", "0.1.0"),
+    ("komet", "0.2.0"),
+    ("suiji", "0.5.1"),
+    ("tiptoe", "0.4.0"),
+    ("zero", "0.6.1"),
+)
+
 
 @dataclass(frozen=True)
 class ChapterExecutionSummary:
@@ -56,6 +68,11 @@ class BookBuildResult:
     chapter_summaries: List[ChapterExecutionSummary]
     total_elapsed_ms: float
     diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
+
+    @property
+    def degraded(self) -> bool:
+        """True whenever any figure recovery was used; never infer clean release."""
+        return bool(self.diagnostics)
 
 
 # Worker-local persistent renderer keeping Typst's comemo cache and font tables warm

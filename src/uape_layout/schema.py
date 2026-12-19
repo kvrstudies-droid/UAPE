@@ -63,6 +63,7 @@ class ImageNode(BaseBlock):
     alt_text: str
     caption: Optional[str] = None
     width_pt: float = Field(default=360.0, gt=0.0)
+    height_pt: Optional[float] = Field(default=None, gt=0.0, le=10000.0)
     fallback_summary: Optional[str] = None
     figure_id: Optional[str] = None
     # Source-aware critic intent: exact labels the renderer must preserve
@@ -97,6 +98,12 @@ class DiagnosticCalloutNode(BaseBlock):
     reader_visible: bool = True
     reader_message: Optional[str] = None
     figure_id: Optional[str] = None
+    # Exact declared slot for a pending manual insertion. Both values must be
+    # present together; no dimensions are inferred when the source omitted them.
+    slot_width_pt: Optional[float] = Field(default=None, gt=0.0, le=10000.0)
+    slot_height_pt: Optional[float] = Field(default=None, gt=0.0, le=10000.0)
+    preserved_alt_text: Optional[str] = None
+    pending_manual_insertion: bool = False
 
 
 DocumentBlock = Annotated[

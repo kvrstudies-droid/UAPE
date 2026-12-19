@@ -168,15 +168,22 @@
     let w-scale = float(get-override(block.id, "width_scale", 1.0))
     let inline-prefix = "data:image/svg+xml,"
     let inline-svg = block.asset_rel_path.starts-with(inline-prefix)
+    let has-slot-height = "height_pt" in block and block.height_pt != none
+    let slot-height = if has-slot-height { (block.height_pt * w-scale) * 1pt } else { auto }
     let asset = if inline-svg {
-      image(
-        bytes(block.asset_rel_path.slice(inline-prefix.len())),
-        format: "svg",
-        width: (block.width_pt * w-scale) * 1pt,
-        alt: block.alt_text,
-      )
+      if has-slot-height {
+        image(bytes(block.asset_rel_path.slice(inline-prefix.len())), format: "svg",
+          width: (block.width_pt * w-scale) * 1pt, height: slot-height, fit: "contain", alt: block.alt_text)
+      } else {
+        image(bytes(block.asset_rel_path.slice(inline-prefix.len())), format: "svg",
+          width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text)
+      }
     } else {
-      image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text)
+      if has-slot-height {
+        image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, height: slot-height, fit: "contain", alt: block.alt_text)
+      } else {
+        image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text)
+      }
     }
     if inline-svg {
       // Declarative fences already carry the manuscript's numbered caption.
@@ -191,14 +198,26 @@
       } else {
         "Figure unavailable. The remaining content is retained."
       }
-      std.block(
-        width: 100%,
-        inset: 10pt,
-        radius: 3pt,
-        fill: rgb("#FFF4F4"),
-        stroke: (left: 3pt + rgb("#C62828")),
-        [#message],
-      )
+      if "pending_manual_insertion" in block and block.pending_manual_insertion and "slot_width_pt" in block and block.slot_width_pt != none and "slot_height_pt" in block and block.slot_height_pt != none {
+        let pending-label = if "figure_id" in block and block.figure_id != none { "FIGURE PENDING — MANUAL INSERTION · " + str(block.figure_id) } else { "FIGURE PENDING — MANUAL INSERTION" }
+        box(
+          width: block.slot_width_pt * 1pt,
+          height: block.slot_height_pt * 1pt,
+          stroke: 1pt + rgb("#C62828"),
+          fill: rgb("#FFF4F4"),
+          inset: 4pt,
+          align(center + horizon)[#text(size: 8pt, fill: rgb("#8B1E1E"))[#pending-label]],
+        )
+      } else {
+        std.block(
+          width: 100%,
+          inset: 10pt,
+          radius: 3pt,
+          fill: rgb("#FFF4F4"),
+          stroke: (left: 3pt + rgb("#C62828")),
+          [#message],
+        )
+      }
     }
   }
 }
