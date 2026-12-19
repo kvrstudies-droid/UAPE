@@ -40,6 +40,16 @@ from uape_layout.stem_runner import SandboxPolicy
 
 AUTO = SandboxPolicy(mode="auto")
 HAS_BWRAP = subprocess.run(["bash", "-c", "command -v bwrap && command -v prlimit"], capture_output=True).returncode == 0
+REQUIRE_BWRAP = os.environ.get("UAPE_REQUIRE_BWRAP") == "1"
+
+
+def _need_bwrap() -> None:
+    """Skip without bwrap — or FAIL when UAPE_REQUIRE_BWRAP=1 (CI strict gate)."""
+    if HAS_BWRAP:
+        return
+    if REQUIRE_BWRAP:
+        raise AssertionError("UAPE_REQUIRE_BWRAP=1 but bwrap/prlimit not on PATH (live verification mandatory)")
+    pytest.skip("bwrap not available in workspace (CI gate)")
 
 
 def _interpret_seccomp(prog: bytes, syscall_nr: int) -> str:
@@ -92,8 +102,8 @@ def test_t1_ssh_key_read_blocked() -> None:
         assert not source.startswith(home + "/."), source  # no dotfiles (~/.ssh etc.)
 
 
-@pytest.mark.skipif(not HAS_BWRAP, reason="bwrap not available in workspace (CI gate)")
 def test_t1_ssh_key_invisible_inside_bwrap() -> None:
+    _need_bwrap()
     script = (
         "import os, pathlib\n"
         "from pathlib import Path\n"
@@ -210,6 +220,115 @@ def test_t7_subprocess_creation_blocked() -> None:
     assert _interpret_seccomp(prog, 56) == "errno-1"    # no clone -> no subprocess can exist
     assert _interpret_seccomp(prog, 322) == "errno-1"   # execveat denied
     assert _interpret_seccomp(prog, 59) == "allow"      # entrypoint execve (bwrap runs after load)
+
+
+# ---------------------------------------------------------------- live bwrap + seccomp (layer D)
+
+def _run_under_bwrap(script: str, env_extra=None) -> subprocess.CompletedProcess:
+    import tempfile as _tf
+
+    with _tf.TemporaryDirectory(prefix="uape_live_") as tmp:
+        tmp = Path(tmp)
+        (tmp / "job.py").write_text(script, encoding="utf-8")
+        env = dict(os.environ)
+        env.update(env_extra or {})
+        env["UAPE_OUT_SVG"] = str(tmp / "out.svg")
+        env["UAPE_OUT_PNG"] = str(tmp / "out.png")
+        seccomp_fd = os.memfd_create("uape_seccomp_live")
+        os.write(seccomp_fd, _seccomp_bpf())
+        os.lseek(seccomp_fd, 0, os.SEEK_SET)
+        try:
+            cmd = _sandbox_command(
+                script, tmp,
+                SandboxPolicy(mode="strict_bwrap", wall_timeout_seconds=30, cpu_seconds=20),
+                seccomp_fd=seccomp_fd,
+            )
+            return subprocess.run(
+                cmd, cwd=str(tmp), env=_scrub_env(env),
+                capture_output=True, text=True, timeout=60, pass_fds=(seccomp_fd,),
+            )
+        finally:
+            os.close(seccomp_fd)
+
+
+def test_live_seccomp_denies_socket_at_runtime() -> None:
+    _need_bwrap()
+    script = (
+        "import errno\n"
+        "try:\n"
+        "    import socket\n"
+        "    socket.socket()\n"
+        "    print('SOCKET_CREATED')\n"
+        "except OSError as exc:\n"
+        "    print('SOCKET_BLOCKED', exc.errno)\n"
+    )
+    result = _run_under_bwrap(script)
+    assert result.returncode == 0, result.stderr
+    assert "SOCKET_BLOCKED 1" in result.stdout  # EPERM from the seccomp filter
+
+
+def test_live_t2_network_connect_fails() -> None:
+    _need_bwrap()
+    script = (
+        "import socket\n"
+        "try:\n"
+        "    socket.create_connection(('1.1.1.1', 443), timeout=3)\n"
+        "    print('CONNECTED')\n"
+        "except OSError as exc:\n"
+        "    print('CONNECT_BLOCKED', exc.errno)\n"
+    )
+    result = _run_under_bwrap(script)
+    assert "CONNECTED" not in result.stdout
+    assert "CONNECT_BLOCKED" in result.stdout or result.returncode != 0
+
+
+def test_live_t1_home_not_visible() -> None:
+    _need_bwrap()
+    script = (
+        "import os, pathlib\n"
+        "print('HOME_EXISTS', pathlib.Path(os.path.expanduser('~')).exists())\n"
+        "print('SSH_EXISTS', pathlib.Path(os.path.expanduser('~/.ssh')).exists())\n"
+    )
+    result = _run_under_bwrap(script)
+    assert "SSH_EXISTS False" in result.stdout, result.stdout
+
+
+def test_live_t7_os_system_blocked_by_seccomp() -> None:
+    _need_bwrap()
+    script = (
+        "import os\n"
+        "rc = os.system('echo PWNED')\n"
+        "print('SYSTEM_RETURNED', rc)\n"
+    )
+    result = _run_under_bwrap(script)
+    # clone() -> EPERM: the shell never spawns; os.system returns nonzero
+    # (it does not raise).  The command must not have run.
+    assert "PWNED" not in result.stdout
+    assert "SYSTEM_RETURNED 0" not in result.stdout
+
+
+def test_live_t4_fork_bomb_dies_under_nproc() -> None:
+    _need_bwrap()
+    script = (
+        "import os\n"
+        "try:\n"
+        "    while True:\n"
+        "        os.fork()\n"
+        "except OSError as exc:\n"
+        "    print('FORK_BLOCKED', exc.errno)\n"
+    )
+    result = _run_under_bwrap(script)
+    assert "FORK_BLOCKED 1" in result.stdout or result.returncode != 0, (result.stdout, result.stderr)
+
+
+def test_live_worker_renders_inside_bwrap() -> None:
+    """The real pipeline must work under the real sandbox (positive control)."""
+    _need_bwrap()
+    svg, width_pt, _ = render_plugin_figure(
+        "venn",
+        "sets: [{id: A, label: A, size: 1}, {id: B, label: B, size: 1}]\nintersections: {AB: 0.5}\n",
+    )
+    assert "<svg" in svg and width_pt > 0
 
 
 # ---------------------------------------------------------------- policy structure + fail-closed

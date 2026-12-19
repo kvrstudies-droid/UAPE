@@ -1,4 +1,9 @@
-Provenance: fetched verbatim from github.com/coin-or/Cbc (LICENSE) on 2026-12-19 via api.github.com.
+Provenance: fetched VERBATIM from github.com/Mizux/Cbc LICENSE @ tag cmake/2.10.12
+(the exact COIN-OR Cbc source pin used to build the ortools 9.15 PyPI wheels —
+google/or-tools v9.15 cmake/dependencies/CMakeLists.txt: Cbc GIT_TAG "cmake/2.10.12")
+on 2026-12-19 via api.github.com. Cross-checked identical header at
+coin-or/Cbc @ releases/2.10.12. SHA256 of this verbatim text (no header):
+5af94e656b0a51f0694901e8ee715dfb738ab65b88e8e2b9c52fa80340fa1500
 --- verbatim text below ---
 Eclipse Public License - v 2.0
 

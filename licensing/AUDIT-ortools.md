@@ -88,3 +88,18 @@ GMP/MPFR: **not present** in the wheel (no files, no symbols).
 | 5 | GMP/MPFR absent | wheel listing | Y |
 | 6 | abseil Apache-2.0, protobuf/re2 BSD-3, HiGHS MIT | upstream licenses (notices dir) + highspy wheel | Y (version match for bundled libs: soname-only) |
 | 7 | SCIP Apache-2.0 | not in artifact | **N — UNVERIFIED** (legal flag) |
+
+
+## 2026-12-19 updates (Phase B evidence)
+
+- **C-B2**: SCIP **is** bundled (`ortools/.libs/libscip.so.10.0`, SCIP 10.0.0,
+  Apache-2.0 — see `licensing/B2-scip-bundled-resolution.md`); the earlier
+  "SCIP not bundled" non-claim is retracted.
+- **B1 pin**: bundled COIN-OR = Cbc 2.10.12 / Cgl 0.60.9 / Clp 1.17.10 /
+  CoinUtils 2.11.12 / Osi 0.108.11, all **EPL-2.0** (pins from google/or-tools
+  v9.15 `cmake/dependencies/CMakeLists.txt`; license text fetched at those exact
+  tags — see `licensing/B1-coin-or-epl-version.md`).
+- **B3**: complete THIRD_PARTY_NOTICES for ALL bundled components now exists
+  (`licensing/notices/ortools-THIRD_PARTY_NOTICES.md`) and ships in the wheel
+  (see `licensing/B3-ortools-third-party-notices.md`).
+- SoPlex 8.0.0 (Apache-2.0) is statically linked inside libscip (LPS=spx).

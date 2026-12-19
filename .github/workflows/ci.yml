@@ -175,6 +175,16 @@ jobs:
           set -euo pipefail
           python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q
 
+      - name: Sandbox policy T1-T7 live gate (bwrap + seccomp; non-skippable)
+        # B6: live bwrap-positive + seccomp verification.  UAPE_REQUIRE_BWRAP=1
+        # turns any skip of the live checks into a hard failure: this gate must
+        # show live verification with no skip.
+        run: |
+          set -euo pipefail
+          command -v bwrap
+          bwrap --version
+          UAPE_REQUIRE_BWRAP=1 UAPE_SECCOMP=1 python -m pytest tests/test_sandbox_policy.py -v
+
       - name: Run all six stages and wheel test (strict external tools required)
         run: python -m pytest -v
 

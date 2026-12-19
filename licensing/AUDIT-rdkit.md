@@ -57,3 +57,16 @@ Ship: `licensing/notices/rdkit-LICENSE.txt` (core BSD-3), `licensing/notices/boo
 | 4 | Qt/GUI absent & unimported | rdkit.libs listing + DT_NEEDED + guarded import inspection | Y |
 | 5 | Cairo not bundled/linked (mission claim contradicted for this pin) | DT_NEEDED + libs listing | Y |
 | 6 | Boost 1.85 bundled under BSL-1.0 | rdkit.libs listing + boost LICENSE_1_0 fetched | Y |
+
+
+## 2026-12-19 updates (Phase B evidence)
+
+- **C-B4**: `dist-info/LICENSE.md` = MIT of the **PyPI packager** (Christopher
+  Kuenneth); `rdkit/license.txt` = upstream **BSD-3**; `METADATA License:
+  BSD-3-Clause` refers to upstream. Both notices now ship
+  (`rdkit-LICENSE.txt`, `rdkit-PACKAGER-LICENSE.md`, `rdkit-FONT-LICENSES.txt`)
+  — see `licensing/B4-rdkit-license-reconciliation.md`.
+- **F-B4a**: the bundled **Amadeus font has no license**
+  (`rdkit/Data/Fonts/amadeus_font_license.txt` states it was "found on the
+  internet and did not come with a license"). rdkit cannot pass scorecard
+  row 14 while Amadeus ships — legal ruling or font exclusion required.
