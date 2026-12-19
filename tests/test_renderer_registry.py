@@ -89,7 +89,10 @@ def test_every_entry_declares_the_full_contract() -> None:
     for entry in load_registry().entries:
         dumped = entry.model_dump()
         assert required <= set(dumped), entry.renderer_id
-        assert "1.0.0" in entry.ir_versions
+        # IR contract: core/arena renderers ride IR "1.0.0"; computational
+        # backends declare their own versioned IR (geometry.v1 / layout.v1 /
+        # optimization.v1) introduced 2026-12-19.
+        assert "1.0.0" in entry.ir_versions or all(v.endswith(".v1") for v in entry.ir_versions), entry.renderer_id
         assert entry.fence_types
 
 

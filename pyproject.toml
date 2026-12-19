@@ -69,6 +69,22 @@ chem = [
     # AMD-1 §1.3). Native C++ components require platform review at admission.
     "rdkit==2026.9.3",
 ]
+arena-geometry = [
+    # Arena computational backend (2026-12-19): shapely 2.2.0 — BSD-3-Clause
+    # (License-Expression in wheel METADATA). Bundles GEOS 3.14.1 (LGPL-2.1) as
+    # separate replaceable shapely.libs/libgeos*.so files; subprocess-only —
+    # NEVER imported into the document-compiler process.
+    # See licensing/AUDIT-shapely.md + licensing/notices/shapely-LICENSE_GEOS.
+    "shapely==2.2.0",
+]
+arena-optimization = [
+    # Arena computational backend (2026-12-19): ortools 9.15.6755 — Apache-2.0.
+    # Bundles COIN-OR CBC/CLP/Cgl/CoinUtils/Osi (EPL; version UNVERIFIED —
+    # notice shipped in licensing/notices/), abseil/protobuf/re2 (permissive),
+    # HiGHS (MIT), SCIP (Apache-2.0 claim). GLPK verified ABSENT 2026-12-19.
+    # Subprocess-only. See licensing/AUDIT-ortools.md.
+    "ortools==9.15.6755",
+]
 stem-renderers = [
     "schemdraw==0.23",
     "rdkit==2026.9.3",
@@ -101,6 +117,25 @@ where = ["src"]
 
 [tool.setuptools.data-files]
 "share/uape_layout" = ["master.typ", "renderer-registry.json"]
+"share/uape_layout/licensing" = [
+    "licensing/AUDIT-shapely.md",
+    "licensing/AUDIT-ortools.md",
+    "licensing/AUDIT-rdkit.md",
+    "licensing/AUDIT-schemdraw.md",
+    "licensing/AUDIT-typst-packages.md",
+    "licensing/WHEELHOUSE.sha256",
+]
+"share/uape_layout/licensing/notices" = [
+    "licensing/notices/shapely-LICENSE.txt",
+    "licensing/notices/shapely-LICENSE_GEOS",
+    "licensing/notices/ortools-LICENSE",
+    "licensing/notices/coin-or-Cbc-LICENSE.txt",
+    "licensing/notices/re2-LICENSE.txt",
+    "licensing/notices/HiGHS-LICENSE.txt",
+    "licensing/notices/HiGHS-THIRD_PARTY_NOTICES.md",
+    "licensing/notices/rdkit-LICENSE.txt",
+    "licensing/notices/boost-LICENSE_1_0.txt",
+]
 "share/uape_layout/attribution" = [
     "attribution/typst-cetz-RES-1.txt",
     "attribution/typst-lilaq.txt",

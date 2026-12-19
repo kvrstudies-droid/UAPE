@@ -31,6 +31,14 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 REQUIRED_WHEEL_FILES = [
+    "share/uape_layout/licensing/AUDIT-shapely.md",
+    "share/uape_layout/licensing/AUDIT-ortools.md",
+    "share/uape_layout/licensing/AUDIT-rdkit.md",
+    "share/uape_layout/licensing/AUDIT-schemdraw.md",
+    "share/uape_layout/licensing/AUDIT-typst-packages.md",
+    "share/uape_layout/licensing/WHEELHOUSE.sha256",
+    "share/uape_layout/licensing/notices/shapely-LICENSE_GEOS",
+    "share/uape_layout/licensing/notices/coin-or-Cbc-LICENSE.txt",
     "renderer-registry.json",
     "attribution/typst-cetz-RES-1.txt",
     "attribution/typst-lilaq.txt",

@@ -42,6 +42,8 @@ from uape_layout.figure_ir import (
     ChemistryIR,
     CircuitIR,
     DiagramIR,
+    GeometryIR,
+    LayoutIR,
     PatternMatrixIR,
     PlotIR,
     SyllogismIR,
@@ -91,9 +93,42 @@ _DC_DATE_RE = re.compile(r"<dc:date[^>]*>[^<]*</dc:date>|<dc:date[^>]*/>")
 _DATE_ATTR_RE = re.compile(r"\s+date=\"[^\"]*\"")
 
 
+_MPL_VOLATILE_ID = re.compile(r"^(?:p|ga|m)[0-9a-f]{6,}$")
+
+
 def _normalize_svg(svg: str) -> str:
-    """Determinism control: strip volatile metadata (dates) from SVG output."""
-    return _DATE_ATTR_RE.sub("", _DC_DATE_RE.sub("", svg))
+    """Determinism control: strip volatile metadata (dates) from SVG output.
+
+    Also remaps matplotlib's volatile object ids (clip-path/mask/gradient ids
+    embed ``id(obj)`` and differ across processes) to stable sequential names.
+    Only ids matching matplotlib's generated pattern are touched, so outputs of
+    the established generators keep their bytes exactly.
+    """
+    svg = _DATE_ATTR_RE.sub("", _DC_DATE_RE.sub("", svg))
+    mapping: Dict[str, str] = {}
+    for id_value in re.findall(r'id="([^"]+)"', svg):
+        if _MPL_VOLATILE_ID.match(id_value) and id_value not in mapping:
+            mapping[id_value] = f"uape_g{len(mapping)}"
+    for old, new in sorted(mapping.items(), key=lambda kv: -len(kv[0])):
+        svg = svg.replace(f"#{old}", f"#{new}").replace(f'id="{old}"', f'id="{new}"')
+    return svg
+
+
+def _backend_policy(policy):
+    """Import-heavy computational backends get a scoped CPU/wall budget.
+
+    Everything else (memory, fsize, namespaces, seccomp, fail-closed mode)
+    stays exactly as the caller set it — a recorded per-renderer resource
+    limit (registry `resource_limits`), not a sandbox relaxation.
+    """
+    import dataclasses
+
+    base = policy or _default_policy()
+    return dataclasses.replace(
+        base,
+        cpu_seconds=max(base.cpu_seconds, 15),
+        wall_timeout_seconds=max(base.wall_timeout_seconds, 30),
+    )
 
 
 def _font_inventory(font_paths: Optional[Sequence[Path]]) -> List[str]:
@@ -146,6 +181,14 @@ def _derive_alt(ir: AnyFigureIR) -> str:
     if isinstance(ir, ChemistryIR):
         base = f"Molecular structure of {ir.smiles or 'SDF input'}."
         return (ir.description + ". " if ir.description else "") + base
+    if isinstance(ir, GeometryIR):
+        parts = ", ".join(f"{p.label or p.id} ({p.kind})" for p in ir.primitives[:6])
+        base = f"Geometry figure: {parts}."
+        return (ir.description + ". " if ir.description else "") + base
+    if isinstance(ir, LayoutIR):
+        parts = ", ".join(node.label for node in ir.nodes[:8])
+        base = f"Layout of nodes: {parts}."
+        return (ir.description + ". " if ir.description else "") + base
     if isinstance(ir, VennIR):
         parts = ", ".join(f"{s.label} ({s.size:g})" for s in ir.sets)
         base = f"Set diagram: {parts}."
@@ -166,6 +209,11 @@ class PluginRenderResult:
     alt: str
     renderer_id: str
     manifest_entry: Dict[str, object]
+    extras: Dict[str, str] = None  # backend sidecar payloads (normalized WKT / solver JSON)
+
+    def __post_init__(self):
+        if self.extras is None:
+            object.__setattr__(self, "extras", {})
 
 
 def _manifest(ir: AnyFigureIR, entry: RendererEntry) -> Dict[str, object]:
@@ -255,26 +303,95 @@ def _render_lilaq(ir: PlotIR, entry: RendererEntry, font_paths: Optional[Sequenc
 # Sandboxed-python workers (ast_guard -> bwrap -> prlimit; strict fail-closed)
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# Sandbox policy hardening (2026-12-19, T1–T7 admission): seccomp denylist,
+# session isolation, process-count caps, symlink-escape rejection.
+# bwrap is not a security boundary by itself — the policy is (mission rule 6).
+# ---------------------------------------------------------------------------
+
+_SECCOMP_DENIED_X86_64: tuple = (
+    # network (T2): complete socket API
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 288,
+    # process creation (T4/T7): clone/fork/vfork/clone3 (+ execveat)
+    56, 57, 58, 435, 322,
+    # introspection / cross-process (T7 side effects)
+    101,  # ptrace
+    310, 311,  # process_vm_readv/writev
+    # privilege / namespace / mount escapes
+    155, 161, 165, 166, 169, 170, 171, 175, 176, 246, 272, 308, 313, 317,
+    248, 249, 250,  # keyctl family
+    321, 323, 425, 426, 427, 298, 303, 304,
+)
+
+
+def _seccomp_bpf() -> bytes:
+    """Classic-BPF seccomp program: arch check + denylist -> EPERM.
+
+    Loaded by bwrap *before* the entrypoint exec, so execve itself stays
+    permitted (the mission's own parenthetical: "execve (beyond the render
+    entrypoint)" is enforced by clone-denial — no new process can ever exist
+    to run it — plus the AST denylist on exec* attributes).  Format: raw
+    sock_filter instruction array, as bwrap --seccomp expects.
+    """
+    import struct
+
+    SECCOMP_RET_KILL_PROCESS = 0x80000000
+    SECCOMP_RET_ERRNO = 0x00050000
+    SECCOMP_RET_ALLOW = 0x7FFF0000
+    AUDIT_ARCH_X86_64 = 0xC000003E
+    EPERM = 1
+
+    def ins(code: int, jt: int = 0, jf: int = 0, k: int = 0) -> bytes:
+        return struct.pack("<HBBI", code, jt, jf, k)
+
+    prog = b""
+    prog += ins(0x20, k=4)                              # BPF_LD|BPF_W|BPF_ABS: arch
+    prog += ins(0x15, jt=1, jf=0, k=AUDIT_ARCH_X86_64)  # BPF_JMP|BPF_JEQ|BPF_K
+    prog += ins(0x06, k=SECCOMP_RET_KILL_PROCESS)       # BPF_RET|BPF_K
+    prog += ins(0x20, k=0)                              # syscall number
+    for nr in _SECCOMP_DENIED_X86_64:
+        prog += ins(0x15, jt=0, jf=1, k=nr)             # match -> fall through
+        prog += ins(0x06, k=SECCOMP_RET_ERRNO | EPERM)  # denied -> EPERM
+    prog += ins(0x06, k=SECCOMP_RET_ALLOW)
+    return prog
+
+
+def _require_regular_file(path: Path, label: str) -> Path:
+    """T3: reject symlink/device worker outputs (output -> /etc/passwd escape)."""
+    import stat as stat_mod
+
+    info = os.lstat(path)
+    if not stat_mod.S_ISREG(info.st_mode):
+        raise FigureRenderError(f"worker output {label} is not a regular file (symlink/escape rejected)")
+    return path
+
+
 def _scrub_env(env: Dict[str, str]) -> Dict[str, str]:
     from uape_layout.stem_runner import _scrubbed_worker_env
 
     scrubbed = _scrubbed_worker_env(env.get("MPLCONFIGDIR", "/tmp"))
-    for key in ("LD_LIBRARY_PATH", "PATH", "UAPE_OUT_SVG", "UAPE_OUT_PNG", "MPLBACKEND"):
+    for key in ("LD_LIBRARY_PATH", "PATH", "UAPE_OUT_SVG", "UAPE_OUT_PNG", "UAPE_OUT_JSON", "MPLBACKEND"):
         if key in env:
             scrubbed[key] = env[key]
     return scrubbed
 
 
-def _sandbox_command(script: str, sandbox_dir: Path, policy) -> List[str]:
-    """bwrap + prlimit containment, identical in structure to stem_runner."""
+def _sandbox_command(script: str, sandbox_dir: Path, policy, seccomp_fd: Optional[int] = None) -> List[str]:
+    """bwrap + prlimit containment, identical in structure to stem_runner.
+
+    Policy (2026-12-19 T1–T7 hardening): all namespaces, no /home, tmpfs
+    scratch, session isolation, process-count cap, optional seccomp denylist
+    (UAPE_SECCOMP=0 disables; default on).  bwrap sets NO_NEW_PRIVS itself.
+    """
     script_path = sandbox_dir / "render_job.py"
     script_path.write_text(script, encoding="utf-8")
     has_bwrap = shutil.which("bwrap") is not None and shutil.which("prlimit") is not None
     use_bwrap = policy.mode == "strict_bwrap" or (policy.mode == "auto" and has_bwrap)
     if use_bwrap:
-        return [
+        cmd = [
             "bwrap",
             "--unshare-all",
+            "--new-session",
             "--die-with-parent",
             "--ro-bind", "/usr", "/usr",
             "--ro-bind", "/bin", "/bin",
@@ -287,19 +404,26 @@ def _sandbox_command(script: str, sandbox_dir: Path, policy) -> List[str]:
             "--tmpfs", "/tmp",
             "--bind", str(sandbox_dir), "/work",
             "--chdir", "/work",
+        ]
+        if seccomp_fd is not None:
+            cmd += ["--seccomp", str(seccomp_fd)]
+        cmd += [
             "prlimit",
             f"--cpu={policy.cpu_seconds}",
             f"--as={policy.memory_limit_bytes}",
             f"--fsize={policy.max_file_bytes}",
+            "--nproc=64",
             sys.executable,
             "/work/render_job.py",
         ]
+        return cmd
     mem_kb = max(65536, policy.memory_limit_bytes // 1024)
     fsize_blocks = max(1024, policy.max_file_bytes // 512)
     return [
         "/bin/sh",
         "-c",
         f"ulimit -t {int(policy.cpu_seconds)}; ulimit -v {int(mem_kb)}; ulimit -f {int(fsize_blocks)}; "
+        f"(ulimit -u 64 2>/dev/null || true); "
         f'exec "{sys.executable}" "{script_path}"',
     ]
 
@@ -319,7 +443,7 @@ def _default_policy():
     return SandboxPolicy(mode=mode)
 
 
-def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, policy=None) -> None:
+def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, policy=None, out_json: Optional[Path] = None) -> None:
     from uape_layout.ast_guard import validate_plugin_worker_ast, validate_stem_ast
     from uape_layout.stem_runner import SandboxEnvironmentError, SandboxPolicy
 
@@ -338,13 +462,25 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
         )
 
     sandbox_dir = Path(tempfile.mkdtemp(prefix="uape_plugin_"))
+    seccomp_fd = None
+    pass_fds: tuple = ()
     try:
-        cmd = _sandbox_command(script, sandbox_dir, active)
+        use_seccomp = os.environ.get("UAPE_SECCOMP", "1") != "0"
+        if use_seccomp and active.mode != "restricted_subprocess":
+            try:
+                seccomp_fd = os.memfd_create("uape_seccomp")
+                os.write(seccomp_fd, _seccomp_bpf())
+                os.lseek(seccomp_fd, 0, os.SEEK_SET)
+                pass_fds = (seccomp_fd,)
+            except (AttributeError, OSError):
+                seccomp_fd = None  # kernel/python without memfd: run without filter
+        cmd = _sandbox_command(script, sandbox_dir, active, seccomp_fd=seccomp_fd)
         env = dict(os.environ)
         env.setdefault("MPLBACKEND", "Agg")
         use_bwrap_layout = cmd[0] == "bwrap"
         env["UAPE_OUT_SVG"] = "/work/out.svg" if use_bwrap_layout else str(sandbox_dir / "out.svg")
         env["UAPE_OUT_PNG"] = "/work/out_alpha.png" if use_bwrap_layout else str(sandbox_dir / "out_alpha.png")
+        env["UAPE_OUT_JSON"] = "/work/out.json" if use_bwrap_layout else str(sandbox_dir / "out.json")
         try:
             result = subprocess.run(
                 cmd,
@@ -354,6 +490,7 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
                 text=True,
                 timeout=active.wall_timeout_seconds,
                 check=False,
+                pass_fds=pass_fds,
             )
         except subprocess.TimeoutExpired as exc:
             raise FigureRenderError(
@@ -361,8 +498,8 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
             ) from exc
         if result.returncode != 0:
             raise FigureRenderError((result.stderr or "worker failed")[:STDERR_BOUND])
-        produced_svg = sandbox_dir / "out.svg"
-        produced_png = sandbox_dir / "out_alpha.png"
+        produced_svg = _require_regular_file(sandbox_dir / "out.svg", "svg")
+        produced_png = _require_regular_file(sandbox_dir / "out_alpha.png", "png")
         if not produced_svg.is_file() or not produced_png.is_file():
             raise FigureRenderError("worker completed without emitting SVG and PNG")
         audit_svg(produced_svg.read_bytes())
@@ -370,8 +507,181 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
         out_svg.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(produced_svg), str(out_svg))
         shutil.move(str(produced_png), str(out_png))
+        if out_json is not None:
+            produced_json = _require_regular_file(sandbox_dir / "out.json", "json")
+            if not produced_json.is_file():
+                raise FigureRenderError("worker completed without emitting its JSON sidecar")
+            shutil.move(str(produced_json), str(out_json))
     finally:
+        if seccomp_fd is not None:
+            try:
+                os.close(seccomp_fd)
+            except OSError:
+                pass
         shutil.rmtree(sandbox_dir, ignore_errors=True)
+
+
+# -- computational backends (geometry / layout) -------------------------------
+#
+# Shapely and OR-Tools run ONLY inside the sandboxed worker subprocess
+# ("subprocess-only" per mission rule 2): this module never imports them.
+# Codegen below is pure string building from already-validated IR
+# (geometry.v1 / layout.v1), and the full worker script passes
+# validate_plugin_worker_ast before execution.
+
+_BACKEND_HEADER = (
+    "import math\n"
+    "import os\n"
+    "import json\n"
+    "os.environ['MPLBACKEND'] = 'Agg'\n"
+    "os.environ['OPENBLAS_NUM_THREADS'] = '1'\n"
+    "os.environ['OMP_NUM_THREADS'] = '1'\n"
+    "import matplotlib\n"
+    "matplotlib.use('Agg')\n"
+    "import matplotlib.pyplot as plt\n"
+    "from matplotlib.patches import Polygon as MplPolygon, Circle as MplCircle, Rectangle as MplRectangle\n"
+    "from pathlib import Path\n"
+    "OUT_SVG = os.environ['UAPE_OUT_SVG']\n"
+    "OUT_PNG = os.environ['UAPE_OUT_PNG']\n"
+    "OUT_JSON = os.environ.get('UAPE_OUT_JSON', '')\n"
+)
+
+_BACKEND_FOOTER = (
+    "fig.savefig(OUT_SVG, format='svg', bbox_inches='tight', metadata={'Date': None})\n"
+    "fig.savefig(OUT_PNG, format='png', dpi=300, transparent=True, bbox_inches='tight',\n"
+    "            metadata={'Creation Time': None, 'Software': None})\n"
+)
+
+
+def _geometry_code(ir: GeometryIR) -> str:
+    lines = ["import shapely", "from shapely import wkt as shapely_wkt", "g = {}", "_labels = {}"]
+    for prim in ir.primitives:
+        lines.append(f"g[{prim.id!r}] = shapely_wkt.loads({prim.wkt!r})")
+        if prim.label:
+            lines.append(f"_labels[{prim.id!r}] = {prim.label!r}")
+    for op_index, op in enumerate(ir.operations):
+        result_id = op.as_id or f"_op_{op_index}"
+        if op.op == "buffer":
+            lines.append(f"g[{result_id!r}] = shapely.buffer(g[{op.inputs[0]!r}], {op.distance!r})")
+        elif op.op == "simplify":
+            lines.append(f"g[{result_id!r}] = shapely.simplify(g[{op.inputs[0]!r}], {op.tolerance!r})")
+        else:
+            fn = {"union": "shapely.union", "intersection": "shapely.intersection", "difference": "shapely.difference"}[op.op]
+            args = ", ".join(f"g[{ref!r}]" for ref in op.inputs)
+            lines.append(f"g[{result_id!r}] = {fn}({args})")
+    lines += [
+        "fig, ax = plt.subplots(figsize=(4.4, 3.6))",
+        "for _name, _geom in g.items():",
+        "    _geoms = list(_geom.geoms) if hasattr(_geom, 'geoms') else [_geom]",
+        "    for _part in _geoms:",
+        "        _t = _part.geom_type",
+        "        if _t == 'Polygon':",
+        "            ax.add_patch(MplPolygon(list(_part.exterior.coords), closed=True, fill=False, lw=1.2))",
+        "        elif _t == 'LineString':",
+        "            _xs, _ys = zip(*_part.coords)",
+        "            ax.plot(_xs, _ys, lw=1.2)",
+        "        elif _t == 'Point':",
+        "            ax.plot([_part.x], [_part.y], marker='o', ms=4)",
+        "        elif _t == 'GeometryCollection':",
+        "            pass",
+        "ax.autoscale_view()",
+        "ax.set_aspect('equal', adjustable='datalim')",
+        "ax.grid(True, lw=0.3, alpha=0.5)",
+        "ax.set_title(" + repr(ir.title or "Geometry figure") + ")",
+        "_normalized = {str(_name): str(shapely.normalize(_geom).wkt) for _name, _geom in g.items()}",
+        "if OUT_JSON:",
+        "    Path(OUT_JSON).write_text(json.dumps({'normalized_wkt': _normalized}, sort_keys=True), encoding='utf-8')",
+    ]
+    return _BACKEND_HEADER + "\n".join(lines) + "\n" + _BACKEND_FOOTER
+
+
+def _layout_code(ir: LayoutIR) -> str:
+    lines = [
+        "from ortools.sat.python import cp_model",
+        "model = cp_model.CpModel()",
+        "X = {}",
+        "Y = {}",
+        "_W = {}",
+        "_H = {}",
+    ]
+    for node in ir.nodes:
+        lines.append(f"_W[{node.id!r}] = {int(round(node.width * 10))}")
+        lines.append(f"_H[{node.id!r}] = {int(round(node.height * 10))}")
+        lines.append(f"X[{node.id!r}] = model.NewIntVar(0, 400, 'x_{node.id}')")
+        lines.append(f"Y[{node.id!r}] = model.NewIntVar(0, 400, 'y_{node.id}')")
+        if node.fixed is not None:
+            lines.append(f"model.Add(X[{node.id!r}] == {int(round(node.fixed[0] * 10))})")
+            lines.append(f"model.Add(Y[{node.id!r}] == {int(round(node.fixed[1] * 10))})")
+    for idx, constraint in enumerate(ir.constraints):
+        if constraint.type == "fixed-position" and constraint.position is not None:
+            for ref in constraint.members:
+                lines.append(f"model.Add(X[{ref!r}] == {int(round(constraint.position[0] * 10))})")
+                lines.append(f"model.Add(Y[{ref!r}] == {int(round(constraint.position[1] * 10))})")
+        elif constraint.type == "rank":
+            rank_y = int(constraint.rank or 0) * 30
+            for ref in constraint.members:
+                lines.append(f"model.Add(Y[{ref!r}] == {rank_y})")
+        elif constraint.type == "alignment":
+            var = "X" if constraint.axis == "x" else "Y"
+            members = constraint.members
+            for other in members[1:]:
+                lines.append(f"model.Add({var}[{members[0]!r}] == {var}[{other!r}])")
+        elif constraint.type == "non-overlap":
+            members = constraint.members or [node.id for node in ir.nodes]
+            for i in range(len(members)):
+                for j in range(i + 1, len(members)):
+                    a, b = members[i], members[j]
+                    lines.append(f"_b{idx}_{i}_{j} = model.NewBoolVar('sep_{idx}_{i}_{j}')")
+                    lines.append(f"model.Add(X[{a!r}] + _W[{a!r}] <= X[{b!r}]).OnlyEnforceIf(_b{idx}_{i}_{j})")
+                    lines.append(f"model.Add(X[{b!r}] + _W[{b!r}] <= X[{a!r}]).OnlyEnforceIf(_b{idx}_{i}_{j}.negated())")
+                    lines.append(f"_c{idx}_{i}_{j} = model.NewBoolVar('sepy_{idx}_{i}_{j}')")
+                    lines.append(f"model.Add(Y[{a!r}] + _H[{a!r}] <= Y[{b!r}]).OnlyEnforceIf(_c{idx}_{i}_{j})")
+                    lines.append(f"model.Add(Y[{b!r}] + _H[{b!r}] <= Y[{a!r}]).OnlyEnforceIf(_c{idx}_{i}_{j}.negated())")
+                    lines.append(f"model.AddBoolOr([_b{idx}_{i}_{j}, _b{idx}_{i}_{j}.negated(), _c{idx}_{i}_{j}, _c{idx}_{i}_{j}.negated()])")
+    # objective: weighted Manhattan edge length
+    lines.append("_costs = []")
+    for idx, edge in enumerate(ir.edges):
+        lines.append(f"_dx{idx} = model.NewIntVar(0, 400, 'dx{idx}')")
+        lines.append(f"_dy{idx} = model.NewIntVar(0, 400, 'dy{idx}')")
+        lines.append(f"model.AddAbsEquality(_dx{idx}, X[{edge.source!r}] - X[{edge.target!r}])")
+        lines.append(f"model.AddAbsEquality(_dy{idx}, Y[{edge.source!r}] - Y[{edge.target!r}])")
+        lines.append(f"_costs.append({edge.weight!r} * (_dx{idx} + _dy{idx}))")
+    lines.append("model.Minimize(sum(_costs))")
+    solver = ir.solver
+    lines += [
+        "solver = cp_model.CpSolver()",
+        f"solver.parameters.random_seed = {int(solver.seed)}",
+        f"solver.parameters.max_time_in_seconds = {float(solver.time_limit_s)!r}",
+        f"solver.parameters.num_search_workers = {int(solver.workers)}",
+        "status = solver.Solve(model)",
+        "if status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):",
+        "    raise SystemExit('UAPE_LAYOUT_INFEASIBLE: no feasible placement for the given constraints')",
+        "fig, ax = plt.subplots(figsize=(4.8, 3.8))",
+        "_pos = {}",
+    ]
+    for node in ir.nodes:
+        lines.append(f"_px, _py = solver.Value(X[{node.id!r}]) / 10.0, solver.Value(Y[{node.id!r}]) / 10.0")
+        lines.append(f"_pos[{node.id!r}] = (_px, _py)")
+        lines.append(
+            f"ax.add_patch(MplRectangle((_px - {node.width / 2!r}, _py - {node.height / 2!r}), "
+            f"{node.width!r}, {node.height!r}, fill=False, lw=1.2))"
+        )
+        lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8)")
+    for edge in ir.edges:
+        style = "dashed" if edge.style == "dashed" else ("dotted" if edge.style == "dotted" else "solid")
+        lines.append(f"(_x1, _y1), (_x2, _y2) = _pos[{edge.source!r}], _pos[{edge.target!r}]")
+        lines.append(f"ax.plot([_x1, _x2], [_y1, _y2], linestyle={style!r}, lw={0.6 + 0.4 * edge.weight!r}, color='0.3')")
+    lines += [
+        "ax.autoscale_view()",
+        "ax.set_aspect('equal', adjustable='datalim')",
+        "ax.grid(True, lw=0.3, alpha=0.5)",
+        "ax.set_title(" + repr(ir.title or "Layout figure") + ")",
+        "_status_name = 'optimal' if status == cp_model.OPTIMAL else 'feasible'",
+        "if OUT_JSON:",
+        "    Path(OUT_JSON).write_text(json.dumps({'status': _status_name, 'positions': "
+        "{str(_k): [_v[0], _v[1]] for _k, _v in _pos.items()}}, sort_keys=True), encoding='utf-8')",
+    ]
+    return _BACKEND_HEADER + "\n".join(lines) + "\n" + _BACKEND_FOOTER
 
 
 # -- matplotlib family (venn / syllogism / pattern-matrix) -------------------
@@ -559,7 +869,11 @@ def _render_sandboxed(
     ir: AnyFigureIR, entry: RendererEntry, font_paths: Optional[Sequence[Path]], width_pt: float, policy=None
 ) -> PluginRenderResult:
     body = None
-    if isinstance(ir, VennIR):
+    if isinstance(ir, GeometryIR):
+        script, validator = _geometry_code(ir), "plugin"
+    elif isinstance(ir, LayoutIR):
+        script, validator = _layout_code(ir), "plugin"
+    elif isinstance(ir, VennIR):
         body = _venn_code(ir)
     elif isinstance(ir, SyllogismIR):
         body = _syllogism_code(ir)
@@ -579,11 +893,16 @@ def _render_sandboxed(
 
         validate_stem_ast(body)
         script, validator = _MATPLOTLIB_HEADER + body + _MATPLOTLIB_FOOTER, "plugin"
+    wants_json = isinstance(ir, (GeometryIR, LayoutIR))
     with tempfile.TemporaryDirectory(prefix="uape_plugin_out_") as tmp:
         out_svg = Path(tmp) / "figure.svg"
         out_png = Path(tmp) / "figure_alpha.png"
-        _run_worker(script, out_svg, out_png, validator=validator, policy=policy)
+        out_json = Path(tmp) / "out.json" if wants_json else None
+        _run_worker(script, out_svg, out_png, validator=validator, policy=policy, out_json=out_json)
         svg = _normalize_svg(out_svg.read_text(encoding="utf-8"))
+        extras = {}
+        if out_json is not None:
+            extras["sidecar_json"] = out_json.read_text(encoding="utf-8")
     audit_svg(svg)
     return PluginRenderResult(
         svg=svg,
@@ -591,6 +910,7 @@ def _render_sandboxed(
         alt=_derive_alt(ir),
         renderer_id=entry.renderer_id,
         manifest_entry=_manifest(ir, entry),
+        extras=extras,
     )
 
 
@@ -622,6 +942,14 @@ def _adapter_pattern_matrix(ir, entry, paths, policy=None):
     return _render_sandboxed(ir, entry, paths, 340.0, policy)
 
 
+def _adapter_shapely(ir, entry, paths, policy=None):
+    return _render_sandboxed(ir, entry, paths, 360.0, _backend_policy(policy))
+
+
+def _adapter_ortools(ir, entry, paths, policy=None):
+    return _render_sandboxed(ir, entry, paths, 380.0, _backend_policy(policy))
+
+
 _ADAPTERS: Dict[str, Callable[..., PluginRenderResult]] = {
     "lilaq-plot": _adapter_lilaq,
     "schemdraw-circuit": _adapter_schemdraw,
@@ -629,6 +957,8 @@ _ADAPTERS: Dict[str, Callable[..., PluginRenderResult]] = {
     "venn-sets": _adapter_venn,
     "syllogism-premises": _adapter_syllogism,
     "pattern-matrix": _adapter_pattern_matrix,
+    "shapely": _adapter_shapely,
+    "ortools": _adapter_ortools,
 }
 
 

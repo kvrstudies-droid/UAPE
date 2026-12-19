@@ -7,6 +7,104 @@
   },
   "policy_note": "runs under SandboxPolicy(mode='auto')/restricted fallback where bwrap is absent; strict mode fails closed",
   "candidates": {
+    "shapely": {
+      "checks": {
+        "domain": {
+          "pass": true,
+          "detail": "21512 bytes, width 360.0pt"
+        },
+        "determinism": {
+          "pass": true,
+          "detail": "10 runs, unique payloads=1"
+        },
+        "offline": {
+          "pass": true,
+          "detail": "pinned wheel (sha256 in licensing/WHEELHOUSE.sha256) from local mirror; no network at render time"
+        },
+        "fonts": {
+          "pass": true,
+          "detail": "probe 'బిందువు' shaped; cmap+measure preflight passed"
+        },
+        "asset-quality": {
+          "pass": "4ee0f0bb8a55bfe96d6c2e0bdec70d56c850fe28c6767f0a2451cb540243e8e2",
+          "detail": "audit_svg pass; manifest hashed"
+        },
+        "security": {
+          "pass": true,
+          "detail": "ast_guard rejects escapes; worker env scrubbed"
+        },
+        "failure-semantics": {
+          "pass": true,
+          "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['list', 'table']"
+        },
+        "licensing": {
+          "pass": true,
+          "detail": "license='BSD-3-Clause'; attribution shipped=True"
+        }
+      },
+      "overall": true
+    },
+    "ortools": {
+      "checks": {
+        "domain": {
+          "pass": true,
+          "detail": "23302 bytes, width 380.0pt"
+        },
+        "determinism": {
+          "pass": true,
+          "detail": "10 runs, unique payloads=1"
+        },
+        "offline": {
+          "pass": true,
+          "detail": "pinned wheel (sha256 in licensing/WHEELHOUSE.sha256) from local mirror; no network at render time"
+        },
+        "fonts": {
+          "pass": true,
+          "detail": "probe 'అంశం' shaped; cmap+measure preflight passed"
+        },
+        "asset-quality": {
+          "pass": "98b604fa7458eeadf7ed8d45f8faead9e17a151d8db42ef27417dc0373539a2a",
+          "detail": "audit_svg pass; manifest hashed"
+        },
+        "security": {
+          "pass": true,
+          "detail": "ast_guard rejects escapes; worker env scrubbed"
+        },
+        "failure-semantics": {
+          "pass": true,
+          "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['paragraph', 'table']"
+        },
+        "licensing": {
+          "pass": true,
+          "detail": "license='Apache-2.0'; attribution shipped=True"
+        }
+      },
+      "overall": true
+    },
     "lilaq-plot": {
       "checks": {
         "domain": {
@@ -37,6 +135,18 @@
           "pass": true,
           "detail": "bounded FigureSpecError"
         },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['table']"
+        },
         "licensing": {
           "pass": true,
           "detail": "license='MIT'; attribution shipped=True"
@@ -48,11 +158,11 @@
       "checks": {
         "domain": {
           "pass": true,
-          "detail": "5363 bytes, width 340.0pt"
+          "detail": "5351 bytes, width 340.0pt"
         },
         "determinism": {
           "pass": true,
-          "detail": "sha256 591f504cdd0b1412"
+          "detail": "sha256 4063cb97f45cef14"
         },
         "offline": {
           "pass": true,
@@ -73,6 +183,18 @@
         "failure-semantics": {
           "pass": true,
           "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['table']"
         },
         "licensing": {
           "pass": true,
@@ -111,6 +233,18 @@
           "pass": true,
           "detail": "bounded FigureRenderError"
         },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['list']"
+        },
         "licensing": {
           "pass": true,
           "detail": "license='BSD-3-Clause'; attribution shipped=True"
@@ -122,11 +256,11 @@
       "checks": {
         "domain": {
           "pass": true,
-          "detail": "16106 bytes, width 320.0pt"
+          "detail": "16094 bytes, width 320.0pt"
         },
         "determinism": {
           "pass": true,
-          "detail": "sha256 73409e72de667d74"
+          "detail": "sha256 e668e259d9ab9c7e"
         },
         "offline": {
           "pass": true,
@@ -147,6 +281,18 @@
         "failure-semantics": {
           "pass": true,
           "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['list']"
         },
         "licensing": {
           "pass": true,
@@ -185,6 +331,18 @@
           "pass": true,
           "detail": "bounded FigureSpecError"
         },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['list']"
+        },
         "licensing": {
           "pass": true,
           "detail": "license='MIT (UAPE codegen) + PSF-2.0 (matplotlib)'; attribution shipped=True"
@@ -196,11 +354,11 @@
       "checks": {
         "domain": {
           "pass": true,
-          "detail": "7101 bytes, width 340.0pt"
+          "detail": "7081 bytes, width 340.0pt"
         },
         "determinism": {
           "pass": true,
-          "detail": "sha256 b342fc8d473e9edf"
+          "detail": "sha256 fa44c2ceac6db2e1"
         },
         "offline": {
           "pass": true,
@@ -221,6 +379,18 @@
         "failure-semantics": {
           "pass": true,
           "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['table']"
         },
         "licensing": {
           "pass": true,
