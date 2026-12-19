@@ -165,6 +165,20 @@ the contract.
   OS fonts excluded from all compile entry points. Typst pinned 0.15.2.
   Both vendored Noto files are **variable** (`static: false` + `variable_axes`
   in the manifest) — variable files are admitted by policy (R-FA-3.4).
+  > **CORRECTIONS NOTE — 2026-12-19 (Cycle 3, R-1 + X11; visible recorded correction,
+  > never a silent edit).** The bullet above records "Typst pinned 0.15.2" — the
+  > draft-era conflation reversed by correction **C1** (MOP-STEM-001 v1.0-F §5.5).
+  > Recorded ruling, verbatim per MOP-STEM-C3 R-1: *"pin 0.15.2 is the draft error
+  > reversed by C1, MOP-STEM-001 v1.0-F §5.5; source: official releases page, fetched
+  > 2026-12-19."* Fetched evidence (2026-12-19): latest Typst **compiler** release
+  > **v0.15.1** (2026-07-17, tag `9dfd3a0…`, marked "Latest"); the 0.15.x compiler
+  > line is 0.15.1 → 0.15.0 → 0.15.0-rc.1; **no 0.15.2 compiler tag, release, or
+  > changelog entry exists** (github.com/typst/typst/releases — GitHub API, fetched
+  > 2026-12-19). PyPI `typst` **binding** 0.15.2 (uploaded 2026-11-05; no binding
+  > 0.15.1 exists — PyPI JSON API, fetched 2026-12-19) wraps compiler 0.15.1
+  > (README §13.2, BUILD.md §13.3). The authoritative **compiler-pin constant is
+  > 0.15.1** (`evidence/adr-0013/STEM_Authoritative_Extract_Bundle_v1.0.md` E-1).
+  > Original text preserved above unchanged.
 - **Font-set triage (ADR-0004):** of 15 reference candidates, only **Tiro
   Telugu** was adopted (full TELUGU_CORE, only candidate covering U+0C5D,
   Telugu italic, OFL, blob-verified); 12 rejected (wrong script, core
