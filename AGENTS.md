@@ -162,13 +162,15 @@ the contract.
 
 ## Decisions already recorded (do not re-litigate without new evidence)
 
-- **Skill registration:** `skills/content-wrapping-contract/SKILL.md` and
-  `skills/font-assurance/SKILL.md` were created but deliberately **not
-  registered** — this repository has no skill registry (`AGENTS.md`,
-  `CLAUDE.md`, `.cursor/` had none before this work; `skills/` is just the
-  skill files). A second skill now exists and the decision is unchanged:
-  creating a registry for two files would be untested infrastructure; the
-  skill files are the reusable methods and are referenced here instead.
+- **Skill locations:** the legacy project playbooks remain at
+  `skills/content-wrapping-contract/SKILL.md`, `skills/font-assurance/SKILL.md`,
+  and `skills/layout-composition/SKILL.md`; they are not automatically discoverable
+  as agent skills merely because they are named `SKILL.md`. The repository governance
+  workflow is registered at `.agents/skills/repo-governance/SKILL.md` for agent
+  surfaces that support that project-skill location. Discovery and instruction-file
+  precedence vary across agent clients; verify the current runtime instead of assuming
+  every client loads every path. Keep the legacy playbooks in place unless a separate,
+  tested migration is approved.
 - **Font assurance (ADR-0003, option C hybrid):** Noto Sans/Serif Telugu
   vendored in `fonts/` (byte-verified vs google/fonts, OFL-1.1, manifest with
   SHA-256 + git-blob); Libertinus/New CM/NcM Math/DejaVu Sans Mono are
