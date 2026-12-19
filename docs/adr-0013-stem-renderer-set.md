@@ -128,10 +128,13 @@ approvals.
 Phase 0 evidence and bounded Cycle 2 P-01–P-05 probes are recorded. The owner accepted
 implementation-development scope for the three proposed candidates and failure safety
 rail. On 2026-12-19 the owner explicitly overrode the exact-tip baseline prerequisite for
-bounded non-Cairo implementation work only. The baseline remains **UNVERIFIED**, not
-passed; it is deferred until Cairo/Pycairo development prerequisites are provisioned.
-This exception does not authorize release/deployment: full baseline and remaining release
-gates must pass first. See `docs/adr-0013-cycle2-acceptance-package.md`.
+bounded non-Cairo implementation work only. The **pre-change base** baseline remains
+UNVERIFIED because local Pycairo/Cairo prerequisites could not be installed. The approved
+GitHub Actions runner later provisioned them and passed the full six-stage strict workflow
+on implementation commit `d9216bf113ec34990b0c47cf45a5f87f2d5938e0` (run `50479282037`).
+That validates the implementation tree but does not retroactively certify the old base
+commit. P-05 accessibility review remains a release blocker; do not claim complete PDF/UA
+or release readiness. See `docs/adr-0013-cycle2-acceptance-package.md`.
 
 The separate `contracts/stem-figure-1.0.0-DRAFT.md` remains **not accepted / not activated**.
 Contract acceptance, CI activation, or broader candidate scope needs its own explicit

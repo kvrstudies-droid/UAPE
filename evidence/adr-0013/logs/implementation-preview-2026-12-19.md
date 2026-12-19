@@ -26,8 +26,10 @@
 
    — **33 passed**. Coverage includes all Schemdraw allowlisted component constructors, repeated-byte SVG output after stable-ID normalization, RDKit stereochemical SMILES and invalid-input negative control, Lilaq rendering from a local-only package closure, markdown fence integration, missing exact-slot rejection, dimension-preserving placeholder generation, and Typst PDF placeholder compilation/visible identifier.
 
-5. `sudo -n apt-get update` — Debian bookworm, updates, and security endpoints all unreachable. No apt packages installed. The environment still has no `pkg-config`, Cairo headers, or `cairo` module.
-6. Full `pytest --collect-only` / full test suite — **NOT RUN on this implementation tree**. Earlier exact-base collection evidence is a failure (two collection errors due missing Pycairo). Do not reinterpret the 33 targeted passes as a full baseline.
+5. `sudo -n apt-get update` — Debian bookworm, updates, and security endpoints all unreachable locally. No apt packages installed in this sandbox; it still has no `pkg-config`, Cairo headers, or `cairo` module.
+6. GitHub Actions PR workflow **Six-Stage Verification Gate #9** (run `50479282037`, commit `d9216bf113ec34990b0c47cf45a5f87f2d5938e0`) — **SUCCESS** in 2m47s. All steps passed, including Linux tool installation (Cairo/Pycairo prerequisites), Python dependency installation, CWC/FA/LCC/VCC gates, strict all-six-stage suite, wheel test, and trigger evidence upload: https://github.com/kvrstudies-droid/UAPE/actions/runs/50479282037.
+
+The remote CI confirms that the prerequisites can be provisioned on the approved runner and validates this implementation commit. It is not the pre-change test result for base commit `46f5177dee23033a7c205abdb84aac334e178cf4`; the owner explicitly waived that sequencing requirement for this bounded work. The 33 local targeted passes are not by themselves a full baseline.
 
 ## Scope and limitations
 
