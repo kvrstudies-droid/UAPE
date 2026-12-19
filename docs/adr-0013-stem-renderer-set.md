@@ -9,6 +9,38 @@
   chain, closing the reviewer gate item). Probe date 2026-12-18, pin = typst-py
   **0.15.2** / CPython **3.11** / Linux x86_64, registry mirror pin `fad4d991…d31b`.
 
+> **CORRECTIONS NOTE — 2026-12-19 (Cycle 3, R-1 + X11; visible recorded correction, never a silent edit).**
+> The pin line above ("pin = typst-py **0.15.2**") and §5's "Typst 0.15.2" carry the
+> draft-era conflation reversed by correction **C1**. Recorded ruling, verbatim per
+> MOP-STEM-C3 R-1: *"pin 0.15.2 is the draft error reversed by C1, MOP-STEM-001
+> v1.0-F §5.5; source: official releases page, fetched 2026-12-19."*
+>
+> Fetched evidence (2026-12-19): the latest Typst **compiler** release is **v0.15.1**
+> (2026-07-17, tag SHA `9dfd3a0…`), marked "Latest"; the 0.15.x release line is
+> 0.15.1 → 0.15.0 → 0.15.0-rc.1; **no 0.15.2 tag, release, or changelog entry exists**
+> (github.com/typst/typst/releases; typst.app/docs/changelog — GitHub API, fetched
+> 2026-12-19). The string "0.15.2" in this entry names the **typst-py PyPI binding
+> package version** (PyPI `typst` 0.15.2, uploaded 2026-11-05; no binding 0.15.1
+> exists; PyPI JSON API, fetched 2026-12-19) — the binding that wraps compiler 0.15.1
+> (corroborated by README §13.2: "The Python `typst` wheel reports `0.15.2`; its
+> generated PDF metadata reports `Typst 0.15.1`", and BUILD.md §13.3: "typst-py 0.15.2
+> wrapping typst 0.15.1"). The authoritative **compiler-pin constant is 0.15.1**
+> (MOP-STEM-001 v1.0-F §4 Table 4, E-1). The original text of this entry is preserved
+> above unchanged.
+>
+> Standing meta-rule (R-1 ruling 4): version constants are verified same-day against
+> the official release history on probe day; P-01 prints the compiler version and CI
+> asserts equality; any 0.15.x bump requires a fresh P-01 probe and a recorded
+> re-baseline.
+>
+> Additionally (Cycle 3, ingestion rule 1 of `STEM_Authoritative_Extract_Bundle_v1.0.md`,
+> SHA256 `af94203c…c01566`): the §1 disposition table in this proposal predates the
+> ADR-0013-RES-1/RES-2/RES-3 rulings (v1.0-F §7, verbatim in bundle E-4 and the
+> per-tool register Table 8, verbatim in bundle E-3). Where this proposal and the
+> bundle conflict, **the bundle text governs**; the conflict is reported in the Cycle-3
+> audit delta list, not silently patched here. This ADR remains **PROPOSED**; no
+> implementation is authorized.
+
 ## 1. Decision summary (per-tool dispositions)
 
 | Family | Candidate | Disposition | One-line reason |
