@@ -1,0 +1,41 @@
+
+===== A: procrustes 0.1.0 (Apache-2.0, compiler 0.15.0) =====
+[a1_default] compiled 12724b in 11.6ms
+[a1_flush] compiled 13378b in 24.6ms
+A1 one-column default gaps: [2.18, 205.38]
+A1 one-column flush gaps: [-2.21, 205.38]
+[a2_default_twocol] compiled 16794b in 14.9ms
+[a2_flush_twocol] compiled 18057b in 32.0ms
+A2 two-col default col bottoms: {'left_bottom': 434.74, 'right_bottom': 434.74, 'page_h': 500.0, 'margin_line': 440.0}
+A2 two-col flush col bottoms: {'left_bottom': 442.21, 'right_bottom': 442.21, 'page_h': 500.0, 'margin_line': 440.0}
+[a3_blocks_flush] compiled 19971b in 21.9ms
+A3 blocks+flush gaps: [195.79]
+[a4_pagebreak_flush] compiled 8888b in 9.9ms
+A4 pagebreak pages: [{'page': 1, 'page_h': 300.0, 'bottom_ink_y': 38.14, 'gap_to_margin_line': 216.86}, {'page': 2, 'page_h': 300.0, 'bottom_ink_y': 38.14, 'gap_to_margin_line': 216.86}]
+[a5_sparse_flush] compiled 6886b in 8.2ms
+A5 sparse (nothing to stretch): [{'page': 1, 'page_h': 400.0, 'bottom_ink_y': 48.14, 'gap_to_margin_line': 291.86}]
+a1_flush ink within page: OK
+a2_flush ink within page: OK
+a3_blocks ink within page: OK
+
+===== B: baler 0.1.0 (MPL-2.0) =====
+[b1_baled_auto] compiled 9320b in 28.1ms
+[b1_native_table] compiled 9321b in 5.6ms
+B1 pages baled vs native: 1 1
+[b2_minmax] compiled 9725b in 42.7ms
+B2 stroke x positions: [40.0, 141.7, 310.0, 380.0]
+B2 column widths: [101.7, 168.3, 70.0]
+B3 impossible constraints: REJECTED -> assertion failed: Expected minimum value to be less or equal to the maximum value in column 0 size
+[b4_narrow_widths] compiled 7942b in 18.9ms
+B4 stroke xs: [30.0, 128.7, 210.0] ink: within page
+[b1_baled_auto_repeat] compiled 9320b in 26.5ms
+B5 determinism byte-identical: True
+
+===== C: oasis-align 0.4.1 (MIT) =====
+[c1_basic] compiled 9403b in 13.0ms
+C1 side rect heights: [{'x0': 35.0, 'x1': 112.5, 'y0': 35.0, 'y1': 109.8, 'h': 74.8}, {'x0': 112.5, 'x1': 345.0, 'y0': 35.0, 'y1': 109.8, 'h': 74.8}]
+[c2_narrow] compiled 9099b in 10.9ms
+C2 narrow heights: [{'x0': 25.0, 'x1': 74.8, 'y0': 25.0, 'y1': 92.6, 'h': 67.6}, {'x0': 82.8, 'x1': 215.0, 'y0': 25.0, 'y1': 92.6, 'h': 67.6}] ink: within
+
+TOTAL runtime: 0.45s
+saved /tmp/probes2/abc-results.json

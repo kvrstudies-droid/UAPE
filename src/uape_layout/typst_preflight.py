@@ -45,6 +45,15 @@ _UNKNOWN_FONT_RE = re.compile(r"unknown font family", re.IGNORECASE)
 _MISSING_GLYPH_RE = re.compile(r"missing glyph|no glyph|notdef|tofu", re.IGNORECASE)
 
 
+#: Layout non-convergence (ADR-0007 P5). The pinned 0.15.2 emits
+#: "document did not converge within five attempts"; older issue text
+#: (#6175) read "layout did not converge within 5 attempts" — match both.
+_NONCONVERGENCE_RE = re.compile(
+    r"(?:document|layout) did not converge within (?:5|five) attempts",
+    re.IGNORECASE,
+)
+
+
 def audit_typst_warnings(warnings: Iterable[Any]) -> List[PreflightIssue]:
     """Classify ``compile_with_warnings`` output into fail-closed issues.
 
@@ -63,6 +72,10 @@ def audit_typst_warnings(warnings: Iterable[Any]) -> List[PreflightIssue]:
             issues.append(PreflightIssue("font/unknown-family", message))
         elif _MISSING_GLYPH_RE.search(message):
             issues.append(PreflightIssue("glyph/missing", message))
+        elif _NONCONVERGENCE_RE.search(message):
+            # R-VCC-7.1 fail-closed with a diagnosable code: exit codes are
+            # blind to warnings (ADR-0007 P5), so this MUST be text-matched.
+            issues.append(PreflightIssue("typst/layout-nonconvergence", message))
         else:
             issues.append(PreflightIssue("typst/warning", message))
     return issues

@@ -1,0 +1,17 @@
+a2a_ua1: REJECTED error=PDF/UA-1 error: missing document title
+a2b_ua1: REJECTED error=PDF/UA-1 error: missing document title
+a2u_ua1: REJECTED error=PDF/UA-1 error: missing document title
+a4_ua1: REJECTED error=PDF standards error: HintedString(["PDF/A-4 and PDF/UA-1 are mutually incompatible because they do not have any overlapping PDF versions", "PDF/A-4 requires version PDF 2.0", "PDF/UA-1 requires a version between PDF 1.4 and PDF 1.7"])
+a4: ACCEPTED sha256=1020a926e2ff07be… bytes=8233
+a2b: ACCEPTED sha256=7d3ce56950b69bcd… bytes=10656
+a2u: ACCEPTED sha256=ab58722ef8551b67… bytes=10656
+a2a: ACCEPTED sha256=deeac45821c0a9d7… bytes=10663
+plain: ACCEPTED sha256=30866755ac2630fa… bytes=6977
+saved results json
+a2a_ua1_t: ACCEPTED sha256=0867e0c929f26bed… bytes=11551
+a2b_ua1_t: ACCEPTED sha256=27294a7b98654ed4… bytes=11551
+a2u_ua1_t: ACCEPTED sha256=07be927f51831345… bytes=11551
+plain_t: rebuilt 7112b
+a2b_t: rebuilt 10790b
+a2a_t: rebuilt 10797b
+a2b_untagged rebuilt 10287

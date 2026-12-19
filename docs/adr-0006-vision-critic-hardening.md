@@ -124,6 +124,32 @@ required, every solver/check bounded (per-span O(n), fidelity O(figures)).
   exception) reporting of renderer geometry errors; an offline VLM
   artifact; a real top-edge clipped-text escape.
 
+### Process record — VCC-1.0.0 hardening closure (2026-12-17)
+
+Post-implementation audit surfaced eight residual gaps. ADR-0006 is
+**not** reopened: no architectural decision changes (§5/§6 stand); this
+record disposes each gap as fixed / accepted / deferred-with-trigger.
+`contracts/vision-critic-1.0.0.md` is untouched (stays 1.0.0 per its
+§11 — no version bump). VCC controls: 20 -> 26.
+
+| # | Gap | Disposition | Evidence (control / artefact) |
+| --- | --- | --- | --- |
+| 1 | Tiling/resolution for small-text detection | **FIXED** — strategy pinned: deterministic path is vector-point full-res (no raster in the decision path); perceptual path is 300 dpi native crops + 1024 px tiles with 128 px overlap | `test_tile_windows_cover_crop_without_blind_gaps` (numpy grid proves zero blind gaps for 5 crop shapes incl. sub-tile and non-divisible; consecutive starts <=896 px ⇒ >=128 px context overlap; package `tile_count` equals `_tile_windows` over real crop pixels; wide crop splits >=2 tiles); plus `test_build_spread_audit_package_full_resolution`, `test_illegible_downscale_control` |
+| 2 | VLM critic status | **ACCEPTED — OPTIONAL external callback**, never auto-invoked; deterministic audits remain the gate (§6 defer-with-trigger stands, not reopened) | `test_default_path_no_vlm_and_audit_trail_captured` (`vlm_critic_fn=None` ⇒ zero `vlm_package_fingerprint` entries, clean converge); invoked-path fingerprint capture pinned by `tests/test_fig_canov_critic.py::test_convergence_carries_defects_and_intent` |
+| 3 | Pathified-label SSIM cross-check, direct test | **FIXED** | `test_pathified_label_ssim_cross_check`: PDF extraction yields no alphabetic characters (label is paths only ⇒ extraction cannot verify it), source-vs-render fidelity flags a moved label (`broken_image`, SSIM evidence), verdict != pass; matching source stays clean |
+| 4 | `FigureLayoutError` retirement safety | **FIXED** — retired kinds must be *rejected upstream*, not dropped | `test_retired_conditions_rejected_upstream`: three real geometry constructions raise `FigureLayoutError` ("is detached" = `arrow_detached`; "overlaps a connector"; "edge labels overlap each other" = `label_overlap`); absence from the critic taxonomy remains pinned by `test_taxonomy_retired_kinds_absent` |
+| 5 | Typst warnings preflight ownership | **ACCEPTED — owned by `uape_layout.typst_preflight` (render stack), coverage gate owned by FA; VCC consumes both** (contract R-VCC-7.1 cites, does not own) | `compile_typst_source(fail_on_warnings=True)` + `audit_typst_warnings`; controls `test_compile_typst_source_fails_on_unknown_font`, `test_renderer_coverage_gate_fails_with_no_fonts`; the strengthened `test_vcc_clause_control_matrix` now asserts every §10 citation actually exists |
+| 6 | Top-edge clip <=40% non-claim | **ACCEPTED — miss demonstrated and pinned** (reopen/trigger unchanged: ink-raster detector, contract §9) | `test_top_edge_clip_band_miss_demonstrated`: center-in top straddle measured at 38.2% outside ⇒ **silent today** (the miss); same text at 41.8% ⇒ `text_outside_container` (threshold pinned); center-out span at 56% never container-checked (center-in scope, contract §9) |
+| 7 | VLM log capture going forward | **capture machinery FIXED; disk persistence DEFERRED-WITH-TRIGGER** | pinned by `test_default_path_no_vlm_and_audit_trail_captured`: every pass appends a structured entry (`pass`, `defects` full `VisualDefect` dumps) and the trail JSON-round-trips (loggable). **Trigger: the first non-test invocation of `vlm_critic_fn` MUST persist `ConvergenceResult.audit_trail` as JSONL (`<output>.vlm-audit.jsonl`) in the same run** — in-repo there is no external VLM, so persistence has no consumer yet (§6 defer-with-trigger) |
+| 8 | `misplaced_figure` end-to-end wiring | **DEFERRED-WITH-TRIGGER — assessment: wiring is an LCC change, not a VCC change** | `test_misplaced_figure_wiring_trigger_pin`: plan intent (`box_width_pt=120`) is recorded but `plan_to_layout_state` keeps `width_scale=1.0` — the unrealized delta is exactly what `test_misplaced_figure_plan` detects at the critic boundary. Realising boxes means changing `plan_to_layout_state` (ADR-0005 §3.6/§6.3 semantics, byte-reproducibility risk) → would reopen **ADR-0005**, out of this ADR's scope. **Trigger: the first pipeline run consuming an image `LayoutPlan` end-to-end ⇒ LCC amendment for box realisation + upgrade this control from synthetic to pipeline** |
+
+Citation note: `test_figure_collision_real_case` (real figure-collision
+negative control, complementary with LCC) is cited here as the companion
+control for contract R-VCC-2.4 — it lives outside §10's clause rows.
+
+Suite impact: full suite 292 + 1 -> 298 + 1 expected (6 new controls;
+272 + 1 pre-VCC baseline chain unchanged).
+
 ## 8. Non-claims
 
 No OCR / universal accessibility certification · no VLM judgement is

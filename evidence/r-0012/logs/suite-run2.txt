@@ -1,0 +1,19 @@
+E           note: This error originates from a subprocess, and is likely not a problem with pip.
+E         error: metadata-generation-failed
+E
+E         × Encountered error while generating package metadata.
+E         ╰─> See above for output.
+E
+E         note: This is an issue with the package mentioned above, not pip.
+E         hint: See above for details.
+E
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/tmp/pytest-of-user/pytest-1/test_installed_wheel_renders_w0/clean-venv/bin/python', '-m', 'pi...bove for output.\n\nnote: This is an issue with the package mentioned above, not pip.\nhint: See above for details.\n').returncode
+
+tests/test_wheel_install.py:22: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_stage4_render.py::test_stage4a_typst_zero_injection_and_probes
+FAILED tests/test_stage6_batch.py::test_full_stage1_to_stage6_end_to_end_book_build
+FAILED tests/test_wheel_install.py::test_installed_wheel_renders_with_bundled_template_outside_checkout
+3 failed, 314 passed, 1 skipped in 51.21s
+ELAPSED=52s

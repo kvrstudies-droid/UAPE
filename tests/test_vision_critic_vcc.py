@@ -27,10 +27,13 @@ from vision_critic import (
     CriticVerdict,
     DefectKind,
     VisualDefect,
+    _tile_windows,
     audit_document_channels,
+    audit_figure_fidelity,
     audit_ink_collisions,
     audit_pdf_text_geometry,
     audit_svg_masks,
+    build_spread_audit_package,
     is_font_substitution,
     verdict_from_defects,
 )
@@ -302,37 +305,41 @@ def test_declaration_mismatch_channel(tmp_path):
     assert "declaration_mismatch" not in _kinds(ok_defs)
 
 
+def _make_image_plan(box_w: float):
+    """A minimal LayoutPlan with one image whose box intent is box_w pt."""
+    from uape_layout.layout_composition import (
+        ConstraintReport, ImageDecision, LayoutPlan, PageSetup,
+        PaginationDecision, PlacementDecision, Provenance, TypographyDecision,
+    )
+
+    return LayoutPlan(
+        page_setup=PageSetup(),
+        typography=[TypographyDecision(
+            block_id="i1", role="figure", family_hint="Noto Sans Telugu",
+            size_pt=10.5, leading_mult=1.5)],
+        images=[ImageDecision(
+            block_id="i1", native_px=(800, 600), aspect=4 / 3,
+            focal_norm=(0.5, 0.5), quiet_zone_px=(0, 0, 0, 0),
+            palette_hex=["#ffffff"], text_color="#000000",
+            contrast_ratio=21.0, requested_pt=(box_w, box_w * 0.75),
+            box_width_pt=box_w, box_height_pt=box_w * 0.75,
+            saliency_peak_ratio=1.0)],
+        placements=[PlacementDecision(block_id="i1", order=0, role="figure",
+                                      width_scale=1.0, gap_after_pt=10)],
+        pagination=PaginationDecision(block_order=["i1"]),
+        provenance=Provenance(engine_version="t", lcc_version=lcc.LCC_VERSION,
+                              manifest_sha256="0" * 64, ir_sha256="1" * 64),
+        constraints=ConstraintReport(hard_ok=True, n_variables=2, n_constraint_rows=2),
+    )
+
+
 def test_misplaced_figure_plan():
     """R-VCC-5.2: probe rect vs LayoutPlan box (±2pt) -> misplaced_figure."""
     probe = {"kind": "image", "page": 1, "id": "i1",
              "x": 40.0, "y": 40.0, "width_pt": 200.0, "height_pt": 150.0}
     pdf = _mk(lambda page: page.draw_rect(pymupdf.Rect(40, 40, 240, 190)))
 
-    from uape_layout.layout_composition import (
-        ConstraintReport, ImageDecision, LayoutPlan, PageSetup,
-        PaginationDecision, PlacementDecision, Provenance, TypographyDecision,
-    )
-
-    def make_plan(box_w: float) -> LayoutPlan:
-        return LayoutPlan(
-            page_setup=PageSetup(),
-            typography=[TypographyDecision(
-                block_id="i1", role="figure", family_hint="Noto Sans Telugu",
-                size_pt=10.5, leading_mult=1.5)],
-            images=[ImageDecision(
-                block_id="i1", native_px=(800, 600), aspect=4 / 3,
-                focal_norm=(0.5, 0.5), quiet_zone_px=(0, 0, 0, 0),
-                palette_hex=["#ffffff"], text_color="#000000",
-                contrast_ratio=21.0, requested_pt=(box_w, box_w * 0.75),
-                box_width_pt=box_w, box_height_pt=box_w * 0.75,
-                saliency_peak_ratio=1.0)],
-            placements=[PlacementDecision(block_id="i1", order=0, role="figure",
-                                          width_scale=1.0, gap_after_pt=10)],
-            pagination=PaginationDecision(block_order=["i1"]),
-            provenance=Provenance(engine_version="t", lcc_version=lcc.LCC_VERSION,
-                                  manifest_sha256="0" * 64, ir_sha256="1" * 64),
-            constraints=ConstraintReport(hard_ok=True, n_variables=2, n_constraint_rows=2),
-        )
+    make_plan = _make_image_plan
 
     # Aligned intent (200pt landed vs 200pt plan): silent.
     aligned = audit_document_channels(pdf, b"#set page(width:300pt,height:300pt)\nx", [probe],
@@ -508,12 +515,280 @@ def test_vcc_clause_control_matrix():
     mapped = set(re.findall(r"R-VCC-\d+\.\d+", section10))
     missing = clauses - mapped
     assert not missing, f"clauses without §10 controls: {sorted(missing)}"
-    # Every test in this file is named in §10 (≥90% coverage).
+    # Every control CITED in §10 must actually exist (cited != dropped).
     here = Path(__file__).read_text(encoding="utf-8")
+    canov = Path("tests/test_fig_canov_critic.py").read_text(encoding="utf-8")
     tests = set(re.findall(r"def (test_[a-z0-9_]+)\(", here))
-    named = set(re.findall(r"`(test_[a-z0-9_]+)`", section10))
-    covered = tests & named
-    assert len(covered) >= 0.9 * len(tests), sorted(tests - named)
-    # The ADR gate exists and records the root cause (evidence, not narrative).
+    canov_tests = set(re.findall(r"def (test_[a-z0-9_]+)\(", canov))
+    cited = set(re.findall(r"`(test_[a-z0-9_]+)`", section10))
+    missing_cited = cited - tests - canov_tests
+    assert not missing_cited, f"cited controls missing: {sorted(missing_cited)}"
+    # Every test in this file is cited in §10 OR in the ADR-0006 §7 process
+    # record (hardening-closure rows) — no uncited controls, ever.
     adr = ADR.read_text(encoding="utf-8")
+    adr_sec7 = adr.split("## 7.")[1].split("## 8.")[0]
+    uncited = {t for t in tests if t not in cited and t not in adr_sec7}
+    assert not uncited, f"tests cited nowhere (§10 or ADR §7): {sorted(uncited)}"
+    # The ADR gate exists and records the root cause (evidence, not narrative).
     assert "Phase 2" in adr and "Confirmed" in adr and "Unverifiable" in adr
+
+
+# ==========================================================================
+# VCC hardening closure — residual gaps 1-8 (ADR-0006 §7 process record)
+# ==========================================================================
+
+
+def test_tile_windows_cover_crop_without_blind_gaps():
+    """Gap 1 (FIXED): tiling strategy — windows tile the whole crop with
+    >=128px context overlap; package tile_count derives from crop pixels."""
+    import numpy as np
+
+    tile, overlap = 1024, 128
+    step = tile - overlap
+    for w, h in [(2500, 1400), (1024, 1024), (100, 80), (1025, 37), (5000, 100)]:
+        windows = _tile_windows(w, h, tile, overlap)
+        assert windows, (w, h)
+        grid = np.zeros((h, w), dtype=bool)
+        for x0, y0, x1, y1 in windows:
+            assert 0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h, (w, h, (x0, y0, x1, y1))
+            grid[y0:y1, x0:x1] = True
+        assert grid.all(), f"blind gap in {w}x{h} tiling"
+        # Row/column starts: first at 0, consecutive starts <= step apart
+        # (=> consecutive tiles overlap by >= overlap px, context preserved).
+        xs = sorted({x0 for x0, _, _, _ in windows})
+        ys = sorted({y0 for _, y0, _, _ in windows})
+        assert xs[0] == 0 and ys[0] == 0
+        assert all(b - a <= step for a, b in zip(xs, xs[1:]))
+        assert all(b - a <= step for a, b in zip(ys, ys[1:]))
+        assert max(x1 for _, _, x1, _ in windows) == w
+        assert max(y1 for _, _, _, y1 in windows) == h
+
+    # Package level: a 300pt figure at 300dpi is ~1250px > one tile, so the
+    # tile_count must equal the window derivation over the real crop pixels.
+    def build(page):
+        page.insert_text((100, 170), "Figure label Start",
+                         fontsize=12, fontname="helv")
+
+    pdf = _mk(build, width=500, height=400)  # probe (90..390) fits the page
+    probes = [{"id": "fig_t", "kind": "image", "page": 1, "x": 90.0, "y": 100.0,
+               "width_pt": 300.0, "height_pt": 200.0, "caption_height_pt": 0.0}]
+    pkg = build_spread_audit_package(pdf, [1], probes, dpi=300)
+    crop = pkg.figure_crops[0]
+    assert crop.width_px >= 1000
+    t0 = pkg.figure_tiles[0]
+    assert t0.tile_count == len(_tile_windows(
+        crop.width_px, crop.height_px, pkg.tile_size_px, pkg.tile_overlap_px))
+    assert t0.tile_count >= 2, "wide crop must split into >=2 full-res tiles"
+    assert all(t.width_px <= pkg.tile_size_px for t in pkg.figure_tiles)
+
+
+def test_default_path_no_vlm_and_audit_trail_captured(tmp_path: Path):
+    """Gaps 2+7: VLM critic status = OPTIONAL external callback (never
+    engaged by default — ADR-0006 §6 defer-with-trigger); the deterministic
+    audit trail is captured per pass and JSON-round-trips (persistence for
+    a real external callback: named trigger in ADR-0006 §7)."""
+    import json
+
+    md = (
+        "```fletcher\ndirection: LR\nnodes:\n"
+        " - id: A\n   label: Start\n"
+        " - id: B\n   label: Finish\n"
+        "edges:\n - from: A\n   to: B\n   label: next\n```\n"
+        "Alt-Text: Start to Finish flow\nCaption: Figure 1: Flow\n"
+    )
+    from convergence_engine import ConvergenceConfig, run_convergent_layout
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.parsers import parse_markdown_to_ir
+    from uape_layout.schema import DocumentManifest
+    from uape_layout.stage3_processor import enrich_manifest_geometry
+    from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
+
+    blocks = parse_markdown_to_ir(md)
+    manifest = DocumentManifest(doc_title="T", blocks=blocks)
+    s2 = render_stem_blocks(manifest, tmp_path / "root", tmp_path / "cache",
+                            policy=SandboxPolicy(mode="auto"))
+    s3 = enrich_manifest_geometry(s2, tmp_path / "root", tmp_path / "cache")
+    renderer = TypstMasterRenderer(typst_root_dir=tmp_path / "root2")
+    result = run_convergent_layout(
+        renderer=renderer,
+        stage3_result=s3,
+        config=ConvergenceConfig(max_outer_passes=2),
+        vlm_critic_fn=None,  # the default production path
+    )
+    # Gap 2: optional-by-default — no VLM package evidence is ever built.
+    assert result.converged is True, (result.stop_reason, result.visual_defects)
+    assert not any("vlm_package_fingerprint" in e for e in result.audit_trail)
+    # Gap 7: deterministic capture machinery — every pass dumps structured
+    # defects; the trail is JSON-serialisable (loggable when persisted).
+    assert result.audit_trail, "audit trail must not be empty"
+    for entry in result.audit_trail:
+        assert "pass" in entry and "defects" in entry, entry.keys()
+        assert isinstance(entry["defects"], list)
+    json.dumps(result.audit_trail)  # fails if the trail is not loggable
+
+
+def test_pathified_label_ssim_cross_check(tmp_path: Path):
+    """Gap 3 (FIXED): pathified labels carry no extractable text, so the
+    source-vs-render SSIM fidelity check is the ONLY cross-check — a direct
+    control that it detects a moved pathified label."""
+    import typst
+
+    def svg_with_label(label_dx: int) -> str:
+        # Label drawn as glyph-stroke paths: no <text> anywhere (pathified).
+        return (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200" '
+            'width="400pt" height="200pt">'
+            '<rect x="0" y="0" width="400" height="200" fill="#ffffff"/>'
+            f'<g transform="translate({label_dx},0)" fill="#000000">'
+            '<path d="M 40 150 L 40 170 M 40 150 L 60 150 L 60 160 L 40 160"/>'
+            '<path d="M 70 150 L 70 170 M 70 150 L 90 150 M 70 160 L 85 160"/>'
+            '<path d="M 100 150 L 100 170 M 100 150 L 120 150 L 120 170 L 100 170"/>'
+            '<path d="M 130 150 L 150 150 M 140 150 L 140 170"/>'
+            "</g></svg>"
+        )
+
+    root = tmp_path / "pathified_root"
+    root.mkdir()
+    svg = svg_with_label(0)
+    (root / "figure.svg").write_text(svg, encoding="utf-8")
+    pdf_bytes = typst.compile(
+        (
+            "#set page(width: 400pt, height: 200pt, margin: 0pt)\n"
+            '#image("figure.svg", width: 100%)'
+        ).encode("utf-8"),
+        root=str(root),
+        format="pdf",
+    )
+    # The label is pathified: nothing alphabetic is extractable from the PDF.
+    with pymupdf.open(stream=pdf_bytes, filetype="pdf") as doc:
+        text = doc[0].get_text()
+    assert not any(c.isalpha() for c in text), repr(text)
+
+    probe = {"id": "fig_path", "kind": "image", "page": 1, "x": 0.0, "y": 0.0,
+             "width_pt": 400.0, "height_pt": 200.0, "caption_height_pt": 0.0,
+             "wrap_mode": "none"}
+    clean = audit_figure_fidelity(pdf_bytes, [probe], {"fig_path": svg}, dpi=72)
+    assert [d for d in clean if d.severity == "error"] == []
+
+    moved = audit_figure_fidelity(
+        pdf_bytes, [probe], {"fig_path": svg_with_label(160)}, dpi=72)
+    hits = [d for d in moved if d.kind == "broken_image"]
+    assert hits, [(d.kind, d.message) for d in moved]
+    assert "SSIM" in hits[0].message, hits[0].message
+    assert verdict_from_defects(moved).status in ("warn", "fail")
+
+
+def _arrow_like(points):
+    """Arrow triangle whose tip equals the route tip (valid arrowhead)."""
+    import math
+
+    (x0, y0), (x1, y1) = points[-2:]
+    length = math.hypot(x1 - x0, y1 - y0)
+    ux, uy = (x1 - x0) / length, (y1 - y0) / length
+    bx, by = x1 - 6 * ux, y1 - 6 * uy
+    return [(bx + 3.5 * uy, by - 3.5 * ux), (x1, y1), (bx - 3.5 * uy, by + 3.5 * ux)]
+
+
+def test_retired_conditions_rejected_upstream():
+    """Gap 4 (FIXED): the retired taxonomy kinds are still REJECTED — as
+    native FigureLayoutError render rejections at geometry-audit level.
+    Retirement removes dead critic constructors; it must not drop checks."""
+    from uape_layout.markdown_figures import (
+        Box,
+        DiagramGeometry,
+        EdgeRoute,
+        FigureLayoutError,
+        audit_diagram_geometry,
+    )
+
+    # (a) arrowhead detached — retired kind `arrow_detached`.
+    nodes = {"A": Box(10, 10, 40, 20), "B": Box(60, 10, 60, 20)}
+    pts = [(50, 20), (60, 20)]
+    detached = EdgeRoute("A", "B", "", pts, [(54, 20), (59, 20), (54, 24)], None)
+    with pytest.raises(FigureLayoutError, match="is detached"):
+        audit_diagram_geometry(DiagramGeometry(200, 100, nodes, [detached]))
+
+    # (b) label overlaps a connector — retired connector/label family.
+    nodes2 = {"A": Box(0, 0, 40, 20), "B": Box(100, 0, 40, 20),
+              "C": Box(100, 60, 40, 20)}
+    r1_pts = [(40, 10), (100, 10)]
+    r1 = EdgeRoute("A", "B", "lbl", r1_pts, _arrow_like(r1_pts), Box(70, 40, 20, 12))
+    r2_pts = [(40, 10), (100, 70)]
+    r2 = EdgeRoute("A", "C", "", r2_pts, _arrow_like(r2_pts), None)
+    with pytest.raises(FigureLayoutError, match="overlaps a connector"):
+        audit_diagram_geometry(DiagramGeometry(200, 100, nodes2, [r1, r2]))
+
+    # (c) edge labels overlap each other — retired kind `label_overlap`.
+    nodes3 = {"A": Box(0, 0, 40, 20), "B": Box(100, 0, 40, 20),
+              "C": Box(100, 60, 40, 20)}
+    p1 = [(40, 10), (100, 10)]
+    p2 = [(40, 20), (40, 70), (100, 70)]
+    l1 = EdgeRoute("A", "B", "x", p1, _arrow_like(p1), Box(55, 30, 40, 12))
+    l2 = EdgeRoute("A", "C", "y", p2, _arrow_like(p2), Box(60, 34, 40, 12))
+    with pytest.raises(FigureLayoutError, match="edge labels overlap each other"):
+        audit_diagram_geometry(DiagramGeometry(200, 100, nodes3, [l1, l2]))
+
+
+def test_top_edge_clip_band_miss_demonstrated():
+    """Gap 6 (DEMONSTRATED non-claim): a TOP-edge straddle inside the 40%
+    band passes the critic silently even though the line box is cut by the
+    probe edge — the recorded bbox-heuristic miss (contract §9). The
+    threshold boundary and the center-in scope are pinned alongside so the
+    miss is falsifiable, not folklore."""
+    probe = {"kind": "image", "page": 1, "id": "f1",
+             "x": 40.0, "y": 40.0, "width_pt": 120.0, "height_pt": 80.0}
+    rect = pymupdf.Rect(40, 40, 160, 120)
+
+    def measure(baseline: float):
+        def build(page):
+            page.draw_line((50, 100), (150, 100))  # ink keeps blank_figure quiet
+            page.insert_text((60, baseline), "ascender straddle",
+                             fontsize=10, fontname="helv")
+        pdf = _mk(build)
+        with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+            spans = [s for b in doc[0].get_text("dict")["blocks"]
+                     for l in b.get("lines", []) for s in l["spans"]]
+        assert len(spans) == 1
+        bb = pymupdf.Rect(spans[0]["bbox"])
+        inter = (max(0.0, min(bb.x1, rect.x1) - max(bb.x0, rect.x0))
+                 * max(0.0, min(bb.y1, rect.y1) - max(bb.y0, rect.y0)))
+        outside = 1.0 - inter / (bb.width * bb.height)
+        center = pymupdf.Point((bb.x0 + bb.x1) / 2.0, (bb.y0 + bb.y1) / 2.0)
+        defects = audit_pdf_text_geometry(pdf, [probe])
+        return outside, bool(rect.contains(center)), [d.kind for d in defects]
+
+    # THE MISS: center inside, top-edge straddle within the 40% band.
+    outside, center_in, kinds = measure(45.5)
+    assert center_in
+    assert 0.30 <= outside <= 0.40, f"expected in-band straddle, got {outside:.1%}"
+    assert kinds == [], f"band miss must stay silent today, got {kinds}"
+
+    # Boundary: the same text a hair deeper crosses 40% -> flagged.
+    outside_b, center_b, kinds_b = measure(45.0)
+    assert center_b
+    assert outside_b > 0.40, outside_b
+    assert "text_outside_container" in kinds_b, kinds_b
+
+    # Center-in scope (contract §9): center outside the probe -> never
+    # container-checked, however large the escape.
+    outside_s, center_s, kinds_s = measure(43.0)
+    assert not center_s and outside_s > 0.40
+    assert "text_outside_container" not in kinds_s
+    assert "clipped_text" not in kinds_s
+
+
+def test_misplaced_figure_wiring_trigger_pin():
+    """Gap 8 (DEFERRED-WITH-TRIGGER, assessment pinned): the detector sees
+    plan box intent vs landed probe, but plan_to_layout_state does NOT
+    realise image box widths (width_scale stays 1.0). Wiring that would be
+    an LCC semantic change (ADR-0005), not a VCC change — trigger: the
+    first pipeline run consuming an image LayoutPlan end-to-end
+    (ADR-0006 §7 process record)."""
+    plan = _make_image_plan(120.0)
+    state = lcc.plan_to_layout_state(plan)
+    # Intent recorded...
+    assert plan.images[0].box_width_pt == 120.0
+    # ...but NOT realised through the overrides channel today:
+    assert state["overrides"]["i1"]["width_scale"] == 1.0
+    # The unrealized delta is exactly what test_misplaced_figure_plan
+    # detects at the critic boundary (200pt landed vs 120pt intent).

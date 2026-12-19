@@ -18,6 +18,8 @@ dist/
 *.egg-info/
 output/
 vendored_packages/
+# Hot-folder backup: consumed sources moved by build_from_import.py --archive
+import/processed/
 *.pdf
 *.svg
 *.png

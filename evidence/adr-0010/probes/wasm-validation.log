@@ -1,0 +1,19 @@
+a2b_t.pdf vs 2b: compliant=true profile=PDF/A-2b validation profile assertions=620 failedRules=0 logs=0 1692ms
+a2b_ua1_t.pdf vs 2b: compliant=true profile=PDF/A-2b validation profile assertions=640 failedRules=0 logs=0 54ms
+a2b_ua1_t.pdf vs ua1: compliant=true profile=PDF/UA-1 validation profile assertions=132 failedRules=0 logs=0 54ms
+a2a_ua1_t.pdf vs 2a: compliant=true profile=PDF/A-2a validation profile assertions=697 failedRules=0 logs=0 46ms
+a2a_ua1_t.pdf vs ua1: compliant=true profile=PDF/UA-1 validation profile assertions=132 failedRules=0 logs=0 18ms
+a2u_ua1_t.pdf vs 2u: compliant=true profile=PDF/A-2u validation profile assertions=676 failedRules=0 logs=0 41ms
+a2b_untagged.pdf vs ua1: compliant=false profile=PDF/UA-1 validation profile assertions=109 failedRules=5 logs=0 53ms
+   first failed rule: ISO 14289-1:2014 5 | The PDF/UA version and conformance level of a file shall be specified using the PDF/UA Identification extension schema
+plain_t.pdf vs 2b: compliant=false profile=PDF/A-2b validation profile assertions=524 failedRules=1 logs=0 37ms
+   first failed rule: ISO 19005-2:2011 6.6.4 | The PDF/A version and conformance level of a file shall be specified using the PDF/A Identification extension schema
+plain_t.pdf vs ua1: compliant=false profile=PDF/UA-1 validation profile assertions=128 failedRules=2 logs=0 20ms
+   first failed rule: ISO 14289-1:2014 5 | The PDF/UA version and conformance level of a file shall be specified using the PDF/UA Identification extension schema
+a4.pdf vs 4: compliant=true profile=PDF/A-4 validation profile assertions=199 failedRules=0 logs=0 27ms
+detectFlavours(a2a_ua1_t): ["2a","ua1"]
+validateDeclared(a2a_ua1_t): PDF/A-2a validation profile=true, PDF/UA-1 validation profile=true
+detectFlavours(plain_t): []
+repeat-stability stable-fields: IDENTICAL
+repeat-stability check-contexts: IDENTICAL
+saved 12 records

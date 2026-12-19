@@ -1,0 +1,14 @@
+pip-freeze-sha256:
+095e5575f1077f03917a7b22c2743e1c527318bee99cc1a41a0b93e27adc6d79  -
+key-deps:
+Name: typst
+Version: 0.15.2
+Name: pymupdf
+Version: 1.28.2
+Name: numpy
+Version: 2.4.6
+Name: pydantic
+Version: 2.14.4
+pre-commit-config-sha256:
+553a3f17456bb06e99c5788103a08377081de501a54bbdb9c379e9a53d27e3cd  .pre-commit-config.yaml
+typst-py-compile-api: typst.compile(..., pdf_standards=, sys_inputs=, timestamp=, package_path=, pdf_tags=True default)

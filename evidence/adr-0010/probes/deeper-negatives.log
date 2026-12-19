@@ -1,0 +1,12 @@
+StructTreeRoot: ('null', 'null') | MarkInfo: ('null', 'null')
+XMP declares pdfuaid: True
+ua1_structure_stripped sha256: 3d8f3d087441399753cf59c1a27eee295b5714dda84f26fb7d800fb9d7af9698 12102 bytes
+DECLARED ua1 + structure-stripped vs ua1: compliant = false | failed rules = 3 | assertions = 118
+  - ISO 14289-1:2014 6.2 | The document catalog dictionary shall include a MarkInfo dictionary containing an entry, Marked, whose value shall be true
+  - ISO 14289-1:2014 7.1 | Content shall be marked as Artifact or tagged as real content
+  - ISO 14289-1:2014 7.1 | The logical structure of the conforming file shall be described by a structure hierarchy rooted in the StructTreeRoot entry of the document catalog di
+corrupt-wasm control: threw as required -> TypstPdfError: createPdfValidator: The veraPDF image could not be started: WebAssembly.instantiate(): expected magic word 00 61 73 6d, found 00 01 02 03 @+0
+missing-runtime control: threw as required -> TypstPdfError: createPdfValidator could not load @typfolio/verapdf-wasm. Install @typfolio/verapdf-wasm (an optional peer dependency of @typfolio/dev-tools) to use @typfolio/dev-tools/validate.
+NODE_DEBUG=net,http,https,tls,dns runtime audit during full validation run: zero NET/HTTP/HTTPS/TLS/DNS trace lines (network denied at observation level; unshare -n unavailable: Operation not permitted)
+wasm host imports: {interop:23, jsbody:22, compat:8, convert:1} — no socket/connect/net imports; static scan of validate.js/validation.js/verapdf dist: no fetch/XMLHttpRequest/WebSocket/sendBeacon
+typst pin itself fail-closes: pdf_tags=false + pdf_standards=["ua-1"] -> TypstError "cannot disable PDF tags when exporting a PDF/UA-1 document"

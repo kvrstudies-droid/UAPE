@@ -107,7 +107,69 @@ jobs:
         run: |
           set -euo pipefail
           python -m uape_layout.layout_composition check
-          python -m pytest tests/test_layout_composition.py -q
+          python -m pytest tests/test_layout_composition.py tests/test_feature_parity.py -q
+      - name: Print preflight PDF/X demo (Ghostscript, ADR-0008 R-LCC-15.6)
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y ghostscript icc-profiles-free
+          gs --version
+          python - <<'PY'
+          import glob
+          import tempfile
+          from pathlib import Path
+
+          import typst
+
+          from uape_layout.print_preflight import convert_pdfx, pdfx_command
+
+          tmp = Path(tempfile.mkdtemp(prefix="pdfx-demo-"))
+          pdf = typst.compile(
+              b"#set page(width: 240pt, height: 140pt)\n"
+              b"PDF/X external-path demo input produced by Typst (PDF/A-2b).\n",
+              format="pdf",
+              pdf_standards=["a-2b"],
+              root=str(tmp),
+              font_paths=["fonts"],
+              ignore_system_fonts=True,
+          )
+          assert pdf.startswith(b"%PDF"), "typst PDF/A-2b input missing"
+          src_pdf = tmp / "input_a2b.pdf"
+          src_pdf.write_bytes(pdf)
+
+          profiles = sorted(
+              {
+                  p
+                  for pat in (
+                      "/usr/share/color/icc/**/*.icc",
+                      "/usr/share/color/icc/**/*.ICM",
+                      "/usr/share/ghostscript/**/*.icc",
+                      "/usr/share/ghostscript/**/*.icm",
+                  )
+                  for p in glob.glob(pat, recursive=True)
+              }
+          )
+          print("icc candidates:", profiles)
+          assert profiles, "no free ICC profile found (icc-profiles-free)"
+          rgb = next(
+              (Path(p) for p in profiles if "srgb" in p.lower()),
+              Path(profiles[0]),
+          )
+          cmyk = next(
+              (
+                  Path(p)
+                  for p in profiles
+                  if any(k in p.lower() for k in ("cmyk", "swop", "coated", "graco"))
+              ),
+              None,
+          )
+          out = tmp / "output_pdfx.pdf"
+          cmd = pdfx_command(src_pdf, out, icc_rgb=rgb, icc_cmyk=cmyk)
+          print("cmd:", " ".join(cmd))
+          convert_pdfx(src_pdf, out, icc_rgb=rgb, icc_cmyk=cmyk)
+          data = out.read_bytes()
+          assert data.startswith(b"%PDF"), "converted output is not a PDF"
+          print(f"PDF/X external path OK: {len(pdf)} -> {len(data)} bytes")
+          PY
       - name: Vision critic gate (VCC-1.0.0)
         run: |
           set -euo pipefail

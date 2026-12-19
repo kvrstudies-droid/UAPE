@@ -1,0 +1,102 @@
+[
+ {
+  "candidate": "schemdraw",
+  "result": "FAIL",
+  "error": "TypeError: Element2Term.down() got an unexpected keyword argument 'label'",
+  "traceback": "Traceback (most recent call last):\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 27, in record\n    outs = fn()  # returns list of Path written (run 1)\n           ^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 51, in schemdraw_probe\n    d.add(el.Resistor().down(label=\"1 k$\\\\Omega$\"))\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nTypeError: Element2Term.down() got an unexpected keyword argument 'label'\n"
+ },
+ {
+  "candidate": "rdkit",
+  "result": "FAIL",
+  "error": "ImportError: cannot import name 'rdMolDraw2D' from 'rdkit.Chem' (/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/rdkit/Chem/__init__.py)",
+  "traceback": "Traceback (most recent call last):\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 27, in record\n    outs = fn()  # returns list of Path written (run 1)\n           ^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 73, in rdkit_probe\n    from rdkit.Chem import Draw, rdMolDraw2D\nImportError: cannot import name 'rdMolDraw2D' from 'rdkit.Chem' (/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/rdkit/Chem/__init__.py)\n"
+ },
+ {
+  "candidate": "xenopict",
+  "result": "FAIL",
+  "error": "ModuleNotFoundError: No module named 'six'",
+  "traceback": "Traceback (most recent call last):\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 27, in record\n    outs = fn()  # returns list of Path written (run 1)\n           ^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 95, in xenopict_probe\n    import xenopict\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/xenopict/__init__.py\", line 6, in <module>\n    from .drawer import Xenopict\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/xenopict/drawer.py\", line 20, in <module>\n    from six.moves.collections_abc import Mapping  # type: ignore\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'six'\n"
+ },
+ {
+  "candidate": "biopython-phylo",
+  "outputs": {
+   "biopython_phylo_0.png": "492dca214bc5c976ea4a9904ac6d936cd55d22963d485ef4a22fdbb8ff760f14",
+   "biopython_phylo_1.png": "492dca214bc5c976ea4a9904ac6d936cd55d22963d485ef4a22fdbb8ff760f14"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "iplotx",
+  "result": "FAIL",
+  "error": "TypeError: object of type 'NoneType' has no len()",
+  "traceback": "lib/python3.11/site-packages/iplotx/plotting.py\", line 117, in network\n    nwkart = NetworkArtist(\n             ^^^^^^^^^^^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/iplotx/network/__init__.py\", line 92, in __init__\n    self._ipx_internal_data = ingest_network_data(\n                              ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/iplotx/ingest/__init__.py\", line 131, in ingest_network_data\n    layout = normalise_layout(layout)\n             ^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/iplotx/ingest/heuristics.py\", line 45, in normalise_layout\n    if len(layout) == 0:\n       ^^^^^^^^^^^\nTypeError: object of type 'NoneType' has no len()\n"
+ },
+ {
+  "candidate": "dna_features_viewer",
+  "outputs": {
+   "dfv_probe_0.png": "d079057ef22aca5aa6d614ef6d2a2bce05c902a5c523970563b68c53dcdc445d",
+   "dfv_probe_1.png": "d079057ef22aca5aa6d614ef6d2a2bce05c902a5c523970563b68c53dcdc445d"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "paperplot",
+  "result": "FAIL",
+  "error": "ModuleNotFoundError: No module named 'scipy'",
+  "traceback": "Traceback (most recent call last):\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 27, in record\n    outs = fn()  # returns list of Path written (run 1)\n           ^^^^\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/probe_python.py\", line 199, in paperplot_probe\n    import paperplot\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/paperplot/__init__.py\", line 3, in <module>\n    from .contour_grid_filter import ContourGridFilter\n  File \"/home/REDACTED/UAPE/.cache/stem-probes/venv/lib/python3.11/site-packages/paperplot/contour_grid_filter.py\", line 2, in <module>\n    from scipy.interpolate import griddata\nModuleNotFoundError: No module named 'scipy'\n"
+ },
+ {
+  "candidate": "schemdraw",
+  "attempt": 2,
+  "outputs": {
+   "schemdraw_probe_0.svg": "77f0903367144740f14fcdbd294ea3c1ec8791061a0189ba5ecc3f8789cfe545",
+   "schemdraw_probe_1.svg": "782c48c94799add7e6a3d00963cd122ef6c3497edfc29740503e1313ef9071a3"
+  },
+  "second_run_identical": false,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "rdkit",
+  "attempt": 2,
+  "outputs": {
+   "rdkit_probe_0.svg": "6b01cb901d581744e1dff7bf025c57293ed91a8dce08a38d4d79818c2ca6ee90",
+   "rdkit_probe_0.png": "c9e0c402b51b2487e88fbfc1fa1f0abfccf88a8a4314ccf86d12cd4f679f0f1e",
+   "rdkit_probe_1.svg": "6b01cb901d581744e1dff7bf025c57293ed91a8dce08a38d4d79818c2ca6ee90",
+   "rdkit_probe_1.png": "c9e0c402b51b2487e88fbfc1fa1f0abfccf88a8a4314ccf86d12cd4f679f0f1e"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "xenopict",
+  "attempt": 2,
+  "outputs": {
+   "xenopict_probe_0.svg": "455b815b2a727f5655f32502055514a744fce23c6c2f9de8d72e7479396ba1e9",
+   "xenopict_probe_1.svg": "455b815b2a727f5655f32502055514a744fce23c6c2f9de8d72e7479396ba1e9"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "iplotx",
+  "attempt": 2,
+  "outputs": {
+   "iplotx_probe_0.png": "b1154d77f38171c01481c24955bddd3e0663c2936b4a55611882d8f3360a715d",
+   "iplotx_probe_1.png": "b1154d77f38171c01481c24955bddd3e0663c2936b4a55611882d8f3360a715d"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ },
+ {
+  "candidate": "paperplot",
+  "attempt": 2,
+  "outputs": {
+   "paperplot_probe_0.png": "49ec5f0b623972f2896492bd210ea05dad1f9f49c8dce0ca9aaa1342540855e2",
+   "paperplot_probe_1.png": "49ec5f0b623972f2896492bd210ea05dad1f9f49c8dce0ca9aaa1342540855e2"
+  },
+  "second_run_identical": true,
+  "result": "RENDER_OK"
+ }
+]

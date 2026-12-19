@@ -1,0 +1,12 @@
+# Native stack rebuild pins (Gate 0, 2026-12-18) — sources: git tags / codeload tarball
+# Prefix: /home/REDACTED/UAPE/.cache/rendering-deps-prefix (NOT transferable; rebuilt in place)
+pkgconf: 2bf7a8cff3efc09d9ec3242e09cbf1fbaee80710 (github.com/pkgconf/pkgconf, Makefile.lite, v3.0.0 binary)
+zlib: 51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf (github.com/madler/zlib tag v1.3.1, ./configure && make)
+pixman: 46655e15671e1ca62d699821d75a85d341d7229c (github.com/NoMercy-CI-Mirrors/pixman tag pixman-0.44.2, meson -Dlibpng=disabled)
+libpng: cd952f49f95bb27154ae77dbb103032d95f6e580 (github.com/pnggroup/libpng tag v1.6.59, manual gcc -shared from source + pnglibconf.h.prebuilt, hand-written libpng16.pc)
+cairo: 4541e0cd3a751b85e52e2a83d02ac6145a5efa85 (github.com/sailfishos-mirror/cairo tag 1.18.4, meson -Dfontconfig=disabled -Dfreetype=disabled -Dxlib=disabled -Dxcb=disabled -Dpng=enabled -Dtests=disabled, LDFLAGS rpath=prefix)
+cpython headers: codeload github.com/python/cpython tarball tag v3.11.2 (sha256 see below), ./configure only (pyconfig.h + Include/)
+pycairo: 5617d48b204e817779c259d958470527f034cb96 (github.com/pygobject/pycairo tag v1.29.2, meson-python wheel via pip wheel --no-build-isolation, CFLAGS=cpython headers, LDFLAGS rpath=prefix)
+typst registry mirror: fad4d9917ceb94e5633fd6e0816c8159b760d31b (github.com/typst/packages sparse checkout -> ~/.cache/typst/packages/preview/{meander,mitex,wrap-it,hy-dro-gen,xarrow})
+pip wheel cache slot: ~/.cache/pip/wheels/cd/75/2a/b136fa81ce1940705d0b85aac986aba38c3db56ee9ee13b2b0/ (index-identity pycairo build; same slot as pre-Continue env)
+5ce2b6e8363d3a170e6fc2c5b7ef26f2c2565d4c4183ff092d3d36b7727499e8  .cache/native-build/cpython.tar.gz
