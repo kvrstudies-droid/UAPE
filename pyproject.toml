@@ -53,6 +53,32 @@ dev = [
     "pytest>=8.3.0,<9.0.0",
     "hypothesis>=6.100,<7.0.0",
 ]
+# Renderer profiles (ADR-0013-AMD-1: eligibility != admission != shipment).
+# Nothing in these extras is part of the default runtime; each is opt-in and
+# every pin carries its licence annotation.
+core = [
+    # Default core renderer stack is provided by the base dependencies
+    # (matplotlib PSF-2.0; typst binding Apache-2.0). No additions.
+]
+circuits = [
+    # schemdraw 0.23 — MIT, pure Python (PyPI wheel sha256 b6af33cf…; AMD-1 §1.4)
+    "schemdraw==0.23",
+]
+chem = [
+    # rdkit 2026.9.3 — BSD-3-Clause (cp311 manylinux wheel sha256 e6076cff…;
+    # AMD-1 §1.3). Native C++ components require platform review at admission.
+    "rdkit==2026.9.3",
+]
+stem-renderers = [
+    "schemdraw==0.23",
+    "rdkit==2026.9.3",
+]
+arena = [
+    # Arena channel bundle: sandboxed-python candidates only. Typst-native
+    # arena renderers ship as vendored @preview source (vendor_typst_packages).
+    "schemdraw==0.23",
+    "rdkit==2026.9.3",
+]
 
 [project.scripts]
 uape-figure-harness = "uape_layout.rendering_harness:main"
@@ -74,7 +100,12 @@ package-dir = {"" = ".", "uape_layout" = "src/uape_layout"}
 where = ["src"]
 
 [tool.setuptools.data-files]
-"share/uape_layout" = ["master.typ"]
+"share/uape_layout" = ["master.typ", "renderer-registry.json"]
+"share/uape_layout/attribution" = [
+    "attribution/typst-cetz-RES-1.txt",
+    "attribution/typst-lilaq.txt",
+    "attribution/python-renderers.txt",
+]
 # FA-1.0.0 R-FA-9/R-FA-10.2: the vendored font inventory travels with the
 # wheel so installed builds are byte-deterministic too.
 "share/uape_layout/fonts" = [

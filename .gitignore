@@ -31,3 +31,4 @@ import/processed/
 
 # hypothesis test-cache (fuzz suite)
 .hypothesis/
+dist-release/

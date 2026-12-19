@@ -1,0 +1,30 @@
+Attribution register — Typst packages under ADR-0013-RES-1
+=========================================================
+
+Scope: cetz 0.5.3 and cetz-plot 0.1.4 (and any future Typst package whose
+upstream licence is LGPL-3.0-or-later) are ELIGIBLE as compile-time source
+build inputs under the recorded ruling ADR-0013-RES-1
+(docs/adr-0013-amendment-eligibility-2026-12-19.md §1.1).  Observed licence
+fields (typst/packages registry @ fad4d991, probed 2026-12-19):
+
+  cetz      0.5.3   LGPL-3.0-or-later
+  cetz-plot 0.1.4   LGPL-3.0-or-later
+
+RES-1 ruling (verbatim, bundle E-4): the constraint 'no LGPL chain' is
+interpreted to govern code linked or embedded into distributed software
+artifacts.  Typst packages are source-level build inputs interpreted at
+compile time; the emitted PDF is an output document, not a linked derivative
+of the library.  The owner MUST obtain an explicit policy ruling before this
+interpretation is relied on in any regulatory context.  Trigger for
+reversal: an explicit legal ruling that build-time source interpretation
+counts as linking.
+
+Mandatory attribution (this file): figures produced via these packages are
+generated with CeTZ (https://github.com/cetz-package/cetz), licensed
+LGPL-3.0-or-later, used as a Typst compile-time source package.  CeTZ source
+is not redistributed inside UAPE distributed binaries; the vendored snapshot
+(vendor_typst_packages/) retains its upstream LICENSE file and is distributed
+in source form with the repository, satisfying LGPL source-availability
+obligations for the interpreted package.
+
+Non-claims: this register records an engineering ruling, not legal advice.

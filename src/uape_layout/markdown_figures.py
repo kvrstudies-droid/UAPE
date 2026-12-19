@@ -738,7 +738,9 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
             )
     except FigureSpecError:
         return None
-    return None
+    from uape_layout.plugin_pipeline import plugin_semantic_summary
+
+    return plugin_semantic_summary(language, code)
 
 
 def figure_expected_labels(language: str, code: str) -> List[str]:
@@ -762,6 +764,9 @@ def figure_expected_labels(language: str, code: str) -> List[str]:
             return labels
     except FigureSpecError:
         return []
+    from uape_layout.plugin_pipeline import plugin_expected_labels
+
+    return plugin_expected_labels(language, code)
     return []
 
 
@@ -786,7 +791,12 @@ def fallback_markdown_figure(
             rows = [[TableCell(spans=[TextSpan(text=label)]), TableCell(spans=[TextSpan(text=str(value))])] for label, value in chart.rows]
             blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[1.0, 1.0]))
         else:
-            return None
+            from uape_layout.plugin_pipeline import plugin_semantic_blocks
+
+            plugin_blocks = plugin_semantic_blocks(language, code, figure_id, lang, None)
+            if not plugin_blocks:
+                return None
+            blocks.extend(plugin_blocks)
     except FigureSpecError:
         return None
     return blocks
@@ -801,4 +811,20 @@ def render_markdown_figure(
         return _fletcher(code, paths)
     if language == "vega-lite":
         return _vega_lite(code, paths)
+    # Registry-driven plugin dialects (Phases 3–6): IR -> selection -> adapter.
+    from uape_layout.plugin_pipeline import render_plugin_figure
+    from uape_layout.renderer_registry import default_registry, select_renderer
+
+    registry = default_registry()
+    if language in registry.fence_index():
+        try:
+            entry = select_renderer(language)
+        except KeyError as exc:
+            raise FigureSpecError(str(exc)) from exc
+        if entry.channel == "arena" and os.environ.get("UAPE_ENABLE_ARENA") != "1":
+            raise FigureSpecError(
+                f"arena renderer '{entry.renderer_id}' is disabled by default; "
+                "set UAPE_ENABLE_ARENA=1 to enable arena-channel figures"
+            )
+        return render_plugin_figure(language, code, font_paths=font_paths)
     raise FigureSpecError(f"Unsupported Markdown figure language {language!r}.")
