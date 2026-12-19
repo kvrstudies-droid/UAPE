@@ -1,0 +1,105 @@
+{
+  "candidate": "schemdraw-circuit",
+  "scorecard_version": "14-row-promotion-2026-12-19",
+  "artifact": "/home/user/uape-scorecard-venv",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "rows": [
+    {
+      "row": 1,
+      "name": "domain correctness (reference circuit fixtures)",
+      "status": "PASS",
+      "evidence": "2 fixtures; voltage-divider: svg 9960B 21 paths; voltage-divider: width 340.0; voltage-divider: refs ['R1', 'R2', 'V1']; voltage-divider: labels in netlist fallback; voltage-divider: alt mentions element refs; vo"
+    },
+    {
+      "row": 2,
+      "name": "determinism (repeat renders byte-identical; locale/fonts; cache on/off)",
+      "status": "PASS",
+      "evidence": "3x repeat identical=True; locale C vs C.UTF-8 identical=True; cache on/off identical=True; svg sha256=f2931bd370e8e653"
+    },
+    {
+      "row": 3,
+      "name": "offline (network disabled, empty caches, vendored-only)",
+      "status": "PASS",
+      "evidence": "bwrap --unshare-all render exit=0; stdout='OFFLINE_RENDER_OK 9960' stderr=''"
+    },
+    {
+      "row": 4,
+      "name": "platform matrix + explicit unsupported",
+      "status": "PASS",
+      "evidence": "verified: Linux-6.1.158+-x86_64-with-glibc2.36 (x86_64, glibc). Unsupported-not-tested: macOS, Windows, linux-aarch64 (seccomp filter has aarch64 code path but untested), musl (manylinux glibc wheels)."
+    },
+    {
+      "row": 5,
+      "name": "security (parser attacks + sandbox audit)",
+      "status": "PASS",
+      "evidence": "6/6 structural attacks rejected (accepted: none); content-attack labels inert=True; audit layers: mounts, namespaces, network, env, fds, symlinks, limits, fail-closed"
+    },
+    {
+      "row": 6,
+      "name": "resource limits + cleanup on timeout/crash",
+      "status": "PASS",
+      "evidence": "tight-policy: success; kill-policy: success (fast render beat 1s limit); leaked sandbox dirs: []"
+    },
+    {
+      "row": 7,
+      "name": "Telugu + mixed-script labels (measure() preflight + cmap)",
+      "status": "PASS",
+      "evidence": "in-figure render=True; TELUGU_CORE in cmap=True; overflow preflight catches=True; labels as cmap'd typst text (netlist fallback)=True; mixed-script=True"
+    },
+    {
+      "row": 8,
+      "name": "layout contract (exact dims + probe metadata + wrap)",
+      "status": "PASS",
+      "evidence": "width_pt exact 340.0=True; svg width/height/viewBox probe metadata=True; deterministic=True; wrap preflight=True"
+    },
+    {
+      "row": 9,
+      "name": "audit (SVG/PNG validators, PDF/A-2u where PDF)",
+      "status": "PASS",
+      "evidence": "audit_svg clean; svg script/foreignObject tags=[]; external refs=[]; PDF/A-2u=True (XMP part2=True conformanceU=True size=13038)"
+    },
+    {
+      "row": 10,
+      "name": "failure semantics (structured rejection/degraded, never silent clean)",
+      "status": "PASS",
+      "evidence": "FigureSpecError: Unsupported schemdraw field(s): hax. ; render failure structured: Traceback (most recent call last):\n  File \"/work/render_job.; semantic fallback blocks present=True"
+    },
+    {
+      "row": 11,
+      "name": "cache safety (key covers code+config+fonts+version+data)",
+      "status": "PASS",
+      "evidence": "schemdraw renders cache-free+identical=True; telemetry key= schema+flags+asset-bytes (fonts/data in bytes)=True; stem key changes on code/config/version=True"
+    },
+    {
+      "row": 12,
+      "name": "maintenance (pin/update path/owner/deprecation)",
+      "status": "PASS",
+      "evidence": "pins schemdraw==0.23 + matplotlib==3.11.2=True; registry entry complete=True; ADR docs=True; update path: PyPI schemdraw releases -> pin bump -> 14-row scorecard re-run -> registry update; deprecation: registry channel switch (stable-plugin -> arena/blocked) + UAPE_ENABLE gate"
+    },
+    {
+      "row": 13,
+      "name": "user value (netlist fallback semantic + usable schematics)",
+      "status": "PASS",
+      "evidence": "netlist fallback complete=True; svg+alt usable=True; 14 element types mapped (fixtures cover 3)"
+    },
+    {
+      "row": 14,
+      "name": "license/attribution (direct+transitive+native+fonts+data+registry+obligations)",
+      "status": "PASS",
+      "evidence": "schemdraw=MIT; matplotlib=matched (License agreement for matplotlib ver); numpy=matched (BSD-3-Clause AND 0BSD AND MIT AND Zl); schemdraw native libs=0; schemdraw bundled fonts=0; GPL-licensed components=none; notice files present=True; registry attribution fields=True"
+    },
+    {
+      "row": 15,
+      "name": "INV-001 (shapely/ortools never in the compiler process)",
+      "status": "PASS",
+      "evidence": "compiler-graph shapely/ortools imports=none (vision tooling import-isolated: ['contour_engine', 'stage3_processor']); wheel import audit after importing compiler modules=CLEAN"
+    },
+    {
+      "row": 16,
+      "name": "INV-003 spot-check (GLPK absent from ortools wheel)",
+      "status": "PASS",
+      "evidence": "filenames clean=True; libortools strings clean=True"
+    }
+  ],
+  "overall": "PASS"
+}

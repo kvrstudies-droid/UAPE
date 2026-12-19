@@ -63,6 +63,9 @@ core = [
 circuits = [
     # schemdraw 0.23 — MIT, pure Python (PyPI wheel sha256 b6af33cf…; AMD-1 §1.4)
     "schemdraw==0.23",
+    # matplotlib 3.11.2 — PSF-based matplotlib license; hard dependency of the
+    # schemdraw matplotlib backend (see licensing/notices/matplotlib-LICENSE.txt)
+    "matplotlib==3.11.2",
 ]
 chem = [
     # rdkit 2026.9.3 — BSD-3-Clause (cp311 manylinux wheel sha256 e6076cff…;
@@ -151,6 +154,9 @@ where = ["src"]
     "licensing/notices/osi-LICENSE.txt",
     "licensing/notices/clp-LICENSE.txt",
     "licensing/notices/cgl-LICENSE.txt",
+    "licensing/notices/schemdraw-LICENSE.txt",
+    "licensing/notices/matplotlib-LICENSE.txt",
+    "licensing/notices/numpy-LICENSE.txt",
 ]
 "share/uape_layout/attribution" = [
     "attribution/typst-cetz-RES-1.txt",

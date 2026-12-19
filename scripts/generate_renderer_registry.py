@@ -150,6 +150,10 @@ def main() -> None:
             domain="circuits",
             fence_types=["schemdraw"],
             output_formats=["svg", "png"],
+            # PROMOTED 2026-12-19: 14-row scorecard + INV-001/003 passed on the
+            # INSTALLED artifact (evidence/adr-0013/schemdraw-scorecard.json).
+            channel="stable-plugin",
+            promotion_status="admitted",
             python_package="schemdraw==0.23",
             python_extra="circuits",
             license="MIT",

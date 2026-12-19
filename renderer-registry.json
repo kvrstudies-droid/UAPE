@@ -194,8 +194,8 @@
       "ir_versions": [
         "1.0.0"
       ],
-      "channel": "arena",
-      "promotion_status": "arena",
+      "channel": "stable-plugin",
+      "promotion_status": "admitted",
       "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
       "owner": "field-deployment",
       "supported_platforms": [

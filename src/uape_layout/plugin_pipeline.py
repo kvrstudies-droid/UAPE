@@ -137,6 +137,63 @@ def _font_inventory(font_paths: Optional[Sequence[Path]]) -> List[str]:
     return _font_paths(font_paths)
 
 
+_FONT_BOOTSTRAP = (
+    "_UAPE_FONTS = os.environ.get('UAPE_FONT_DIR', '')\n"
+    "if _UAPE_FONTS and os.path.isdir(_UAPE_FONTS):\n"
+    "    from matplotlib import font_manager as _fm\n"
+    "    for _f in sorted(os.listdir(_UAPE_FONTS)):\n"
+    "        if _f.lower().endswith(('.ttf', '.otf')):\n"
+    "            _fm.fontManager.addfont(os.path.join(_UAPE_FONTS, _f))\n"
+    "    matplotlib.rcParams['font.family'] = ['Noto Sans Telugu', 'DejaVu Sans']\n"
+)
+
+
+def _ir_label_texts(ir: AnyFigureIR) -> List[str]:
+    texts: List[str] = []
+    for attr in ("title", "description", "x_label", "y_label", "caption"):
+        value = getattr(ir, attr, None)
+        if isinstance(value, str):
+            texts.append(value)
+    for attr in ("series", "nodes", "edges", "elements", "primitives", "sets", "premises", "rows", "columns", "labels"):
+        for item in getattr(ir, attr, None) or []:
+            if isinstance(item, str):
+                texts.append(item)
+            elif isinstance(item, dict):
+                for key in ("label", "name", "ref", "id"):
+                    value = item.get(key)
+                    if isinstance(value, str):
+                        texts.append(value)
+            else:
+                for key in ("label", "name", "ref", "id"):
+                    value = getattr(item, key, None)
+                    if isinstance(value, str):
+                        texts.append(value)
+    for net in getattr(ir, "nets", None) or []:
+        name = getattr(net, "name", None)
+        if isinstance(name, str):
+            texts.append(name)
+    for row in getattr(ir, "cells", None) or []:
+        for cell in row or []:
+            if isinstance(cell, str):
+                texts.append(cell)
+    return [t for t in texts if t]
+
+
+def _inject_fonts(sandbox_dir: Path, font_paths: Optional[Sequence[Path]]) -> None:
+    """Copy the assured font stack into the job dir (readable as /work/fonts)."""
+    fonts_out = sandbox_dir / "fonts"
+    copied = 0
+    for raw in font_paths or []:
+        path = Path(raw)
+        if path.is_file() and path.suffix.lower() in (".ttf", ".otf"):
+            fonts_out.mkdir(exist_ok=True)
+            target = fonts_out / path.name
+            if not target.exists():
+                target.write_bytes(path.read_bytes())
+                copied += 1
+    return None
+
+
 def _preflight_labels(texts: Sequence[str], font_paths: List[str]) -> None:
     """FA-1.0.0 cmap + measure() preflight for Telugu/mixed-script labels.
 
@@ -443,7 +500,7 @@ def _default_policy():
     return SandboxPolicy(mode=mode)
 
 
-def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, policy=None, out_json: Optional[Path] = None) -> None:
+def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, policy=None, out_json: Optional[Path] = None, font_paths: Optional[Sequence[Path]] = None) -> None:
     from uape_layout.ast_guard import validate_plugin_worker_ast, validate_stem_ast
     from uape_layout.stem_runner import SandboxEnvironmentError, SandboxPolicy
 
@@ -462,6 +519,7 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
         )
 
     sandbox_dir = Path(tempfile.mkdtemp(prefix="uape_plugin_"))
+    _inject_fonts(sandbox_dir, font_paths)
     seccomp_fd = None
     pass_fds: tuple = ()
     try:
@@ -481,6 +539,7 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
         env["UAPE_OUT_SVG"] = "/work/out.svg" if use_bwrap_layout else str(sandbox_dir / "out.svg")
         env["UAPE_OUT_PNG"] = "/work/out_alpha.png" if use_bwrap_layout else str(sandbox_dir / "out_alpha.png")
         env["UAPE_OUT_JSON"] = "/work/out.json" if use_bwrap_layout else str(sandbox_dir / "out.json")
+        env["UAPE_FONT_DIR"] = "/work/fonts" if use_bwrap_layout else str(sandbox_dir / "fonts")
         try:
             result = subprocess.run(
                 cmd,
@@ -698,7 +757,8 @@ _MATPLOTLIB_HEADER = (
     "plt.close = lambda *a, **k: None\n"
     "plt.show = lambda *a, **k: None\n"
     "matplotlib.rcParams['font.family'] = 'DejaVu Sans'\n"
-    "matplotlib.rcParams['svg.fonttype'] = 'path'\n"
+    + _FONT_BOOTSTRAP
+    + "matplotlib.rcParams['svg.fonttype'] = 'path'\n"
     "matplotlib.rcParams['svg.hashsalt'] = 'uape_static_v1'\n"
     "OUT_SVG = os.environ.get('UAPE_OUT_SVG', '/work/out.svg')\n"
     "OUT_PNG = os.environ.get('UAPE_OUT_PNG', '/work/out_alpha.png')\n"
@@ -811,6 +871,7 @@ def _schemdraw_code(ir: CircuitIR) -> str:
         "import matplotlib.pyplot as plt",
         "matplotlib.rcParams['svg.fonttype'] = 'path'",
         "matplotlib.rcParams['svg.hashsalt'] = 'uape_static_v1'",
+        _FONT_BOOTSTRAP,
         "import schemdraw",
         "import schemdraw.elements as elm",
         "schemdraw.use('matplotlib')",
@@ -869,6 +930,8 @@ def _render_sandboxed(
     ir: AnyFigureIR, entry: RendererEntry, font_paths: Optional[Sequence[Path]], width_pt: float, policy=None
 ) -> PluginRenderResult:
     body = None
+    paths = _font_inventory(font_paths)
+    _preflight_labels(_ir_label_texts(ir), paths)
     if isinstance(ir, GeometryIR):
         script, validator = _geometry_code(ir), "plugin"
     elif isinstance(ir, LayoutIR):
@@ -898,7 +961,7 @@ def _render_sandboxed(
         out_svg = Path(tmp) / "figure.svg"
         out_png = Path(tmp) / "figure_alpha.png"
         out_json = Path(tmp) / "out.json" if wants_json else None
-        _run_worker(script, out_svg, out_png, validator=validator, policy=policy, out_json=out_json)
+        _run_worker(script, out_svg, out_png, validator=validator, policy=policy, out_json=out_json, font_paths=paths)
         svg = _normalize_svg(out_svg.read_text(encoding="utf-8"))
         extras = {}
         if out_json is not None:

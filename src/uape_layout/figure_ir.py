@@ -784,6 +784,11 @@ def parse_diagram(code: str) -> DiagramIR:
         raise FigureSpecError(f"diagram spec: {exc}") from exc
 
 
+def _reject_control_chars(value: str, where: str) -> None:
+    if any(ord(ch) < 32 and ch not in "\t" for ch in value):
+        raise FigureSpecError(f"schemdraw {where} contains control characters.")
+
+
 def parse_circuit(code: str) -> CircuitIR:
     data = _yaml_mapping(code, "schemdraw")
     _allowed(data, {"title", "description", "elements", "nets"}, "schemdraw")
@@ -795,6 +800,10 @@ def parse_circuit(code: str) -> CircuitIR:
         if not isinstance(entry, dict):
             raise FigureSpecError(f"schemdraw element {index} must be a mapping.")
         _allowed(entry, {"ref", "type", "label", "at", "rotation"}, f"schemdraw element {index}")
+        for _field in ("ref", "type", "label"):
+            _value = entry.get(_field)
+            if isinstance(_value, str):
+                _reject_control_chars(_value, f"element {index} {_field}")
         at = entry.get("at", [0, 0])
         if not isinstance(at, (list, tuple)) or len(at) != 2:
             raise FigureSpecError(f"schemdraw element {index} at must be [x, y].")
@@ -814,6 +823,9 @@ def parse_circuit(code: str) -> CircuitIR:
     for index, entry in enumerate(raw_nets):
         if isinstance(entry, dict):
             _allowed(entry, {"name", "members"}, f"schemdraw net {index}")
+            _name = entry.get("name")
+            if isinstance(_name, str):
+                _reject_control_chars(_name, f"net {index} name")
             nets.append(
                 {"name": str(entry.get("name") or f"n{index + 1}")[:24], "members": entry.get("members")}
             )
@@ -1049,6 +1061,7 @@ def fallback_blocks(ir: AnyFigureIR, figure_id: str, lang: str, caption: Optiona
         headers = [
             TableCell(spans=[TextSpan(text="Ref")], is_header=True),
             TableCell(spans=[TextSpan(text="Type")], is_header=True),
+            TableCell(spans=[TextSpan(text="Label")], is_header=True),
             TableCell(spans=[TextSpan(text="Net")], is_header=True),
         ]
         net_of: Dict[str, str] = {}
@@ -1059,11 +1072,12 @@ def fallback_blocks(ir: AnyFigureIR, figure_id: str, lang: str, caption: Optiona
             [
                 TableCell(spans=[TextSpan(text=element.ref)]),
                 TableCell(spans=[TextSpan(text=element.type)]),
+                TableCell(spans=[TextSpan(text=element.label or "")]),
                 TableCell(spans=[TextSpan(text=net_of.get(element.ref, ""))]),
             ]
             for element in ir.elements
         ]
-        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[1.0, 1.0, 1.0]))
+        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[0.8, 1.0, 1.4, 1.0]))
     elif isinstance(ir, ChemistryIR):
         items = [[TextSpan(text=f"SMILES: {ir.smiles}")]] if ir.smiles else [[TextSpan(text="SDF structure (see source)")]]
         for symbol, count in sorted(_smiles_atom_table(ir.smiles or "").items()):
