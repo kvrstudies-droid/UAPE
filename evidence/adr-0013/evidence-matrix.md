@@ -17,6 +17,32 @@ recorded local inputs. Typst compiles used `package_path=package_cache_path=
 network fetch could occur (a missing package would have raised a download error; none
 did). Python probes ran only in the scratch venv. Every first-attempt failure is retained.
 
+> **CORRECTIONS NOTE — 2026-12-19 (Cycle 3, R-1 + X11; visible recorded correction, never a silent edit).**
+> The header line above ("typst-py **0.15.2**") and §D's "typst-py 0.15.2" record the
+> **typst-py PyPI binding package version** the probe environment ran, not a Typst
+> compiler release. Recorded ruling, verbatim per MOP-STEM-C3 R-1: *"pin 0.15.2 is the
+> draft error reversed by C1, MOP-STEM-001 v1.0-F §5.5; source: official releases page,
+> fetched 2026-12-19."*
+>
+> Fetched evidence (2026-12-19): latest Typst **compiler** release **v0.15.1**
+> (2026-07-17, tag SHA `9dfd3a0…`, marked "Latest"); the 0.15.x compiler line is
+> 0.15.1 → 0.15.0 → 0.15.0-rc.1; **no 0.15.2 compiler tag, release, or changelog entry
+> exists** (github.com/typst/typst/releases — GitHub API, fetched 2026-12-19). On PyPI
+> the `typst` binding has a 0.15.x line of 0.15.0 → 0.15.2 (0.15.2 uploaded 2026-11-05;
+> **no binding 0.15.1 exists** — PyPI JSON API, fetched 2026-12-19); the 0.15.2 binding
+> wraps compiler 0.15.1 (corroborated by README §13.2 "wheel reports 0.15.2 / PDF
+> metadata reports Typst 0.15.1" and BUILD.md §13.3 "typst-py 0.15.2 wrapping typst
+> 0.15.1"). The authoritative **compiler-pin constant is 0.15.1**
+> (`STEM_Authoritative_Extract_Bundle_v1.0.md` E-1, v1.0-F §4 Table 4).
+>
+> The raw logs in `logs/` remain untouched as point-in-time records of the binding
+> version that actually ran. Per-run dispositions in tables A/B predate the
+> ADR-0013-RES-1/RES-2/RES-3 rulings (bundle E-3/E-4, verbatim, which govern where they
+> conflict — see the corrections note on `docs/adr-0013-stem-renderer-set.md`). P-01
+> remains the probe-day duty: print the compiler version; any 0.15.x bump requires a
+> fresh P-01 probe and a recorded re-baseline. Original text preserved unchanged; this
+> entry remains evidence for a PROPOSED ADR — no implementation is authorized.
+
 ---
 
 ## A. Typst family (source: registry mirror; artifact identity = sha256 of package tree,
