@@ -1,0 +1,29 @@
+
+===== A6/A7 procrustes extras =====
+[a6_asym_default] 8587b 9.4ms
+[a6_asym_flush] 8745b 15.9ms
+A6 asymmetric default bottoms: {'left': 59.91, 'right': 236.49, 'margin_line': 440.0}
+A6 asymmetric flush bottoms: {'left': 59.91, 'right': 236.49, 'margin_line': 440.0}
+[a7_default] 9821b 9.7ms
+[a7_flush] 10313b 27.5ms
+A7 default max gap: 6.46 flush max gap: 6.46 lines: 30 30
+
+===== F: tysty 0.2.0 (Apache-2.0) =====
+[f_tysty_pdf] 19968b 108.9ms
+F PDF text checks: {'notebook_title': True, 'sub_entry': True, 'body': True} pages: 2
+F HTML: accepted 4505 bytes
+
+===== G: latexy-book 0.0.4 (MIT-0, reference only) =====
+[g_latexy] 53308b 126.6ms
+G checks: {'part': True, 'chapter': True, 'outline': True, 'bib': True, 'appendix': True} pages: 10
+
+===== H: min-book 1.5.1 (MIT-0, reference only) =====
+H FAILED -> missing argument: body
+
+===== E: typst-pagemaker 0.3.0 OutputIntent fail-closed semantics =====
+E _gs_exists(): False
+E inject with gs absent: InjectResult(ok=False, reason='gs missing', used_preset=None, tool='gs')
+E maybe_ sRGB discovery: InjectResult(ok=False, reason='sRGB ICC profile not found', used_preset=None, tool='gs')
+
+TOTAL 0.51s
+saved /tmp/probes2/followup-results.json

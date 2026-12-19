@@ -1,0 +1,41 @@
+# Phase 0 probe commands (2026-12-18, arena/e2fdb779-uape @ c181903)
+# Baseline
+PYTHONPATH=src:. .venv/bin/python -m pytest --collect-only -q        # 318 collected
+PYTHONPATH=src:. .venv/bin/python -m pytest -q                       # 317 passed, 1 skipped, 72.37s
+# Registry mirror (source of all Typst candidates + transitive deps)
+git clone --depth 1 --filter=blob:none --sparse https://github.com/typst/packages.git /tmp/typst-packages
+git sparse-checkout add packages/preview/{inknertia,typed-physics,cetz-feynman-lite,typed-smiles,molchemist,genotypst,typshade,cetz,lilaq,cetz-plot,tidy,chemformula,alchemist,tiptoe,oxifmt,elembic,komet,suiji,zero}
+#   registry pin: fad4d9917ceb94e5633fd6e0816c8159b760d31b
+# Typst compile probes (offline: package_path = package_cache_path = mirror tree)
+.venv/bin/python .cache/stem-probes/probe_typst.py      # v1: 7 RENDER_OK, 2 IMPORT_ONLY, 1 FAIL
+.venv/bin/python .cache/stem-probes/probe_typst_v2.py   # typshade+cetz-plot RENDER_OK; genotypst API error retained
+.venv/bin/python .cache/stem-probes/probe_typst_v3.py   # genotypst RENDER_OK
+# Determinism re-compiles: cetz/lilaq/genotypst double-compile sha256 compared (all identical=True)
+# Python identity (PyPI JSON, no install)
+curl https://pypi.org/pypi/<name>/json  for: schemdraw figworks vecwire pyvista-vector rdkit xenopict molpic biopython iplotx dna_features_viewer cnsplots paperplot
+# Scratch venv (isolated; project env untouched)
+python3.11 -m venv .cache/stem-probes/venv
+.cache/stem-probes/venv/bin/pip install schemdraw rdkit xenopict biopython iplotx dna-features-viewer paperplot
+.cache/stem-probes/venv/bin/pip install --dry-run figworks   # REJECT: versions: none (requires >=3.12)
+.cache/stem-probes/venv/bin/pip install --dry-run vecwire    # REJECT: versions: none (requires >=3.12)
+.cache/stem-probes/venv/bin/pip install --dry-run pyvista-vector   # Would install ... vtk-9.7.2 (no install)
+.cache/stem-probes/venv/bin/pip install --dry-run cnsplots         # ~55 pkgs (no install)
+# undeclared-dep evidence: xenopict import -> No module named 'six'; paperplot import -> No module named 'scipy'
+# Render probes (MPLBACKEND=Agg SOURCE_DATE_EPOCH=0, double-run byte compare)
+.venv/bin/python is wrong here -> .cache/stem-probes/venv/bin/python .cache/stem-probes/probe_python.py    # v1
+.venv/bin/python is wrong here -> .cache/stem-probes/venv/bin/python .cache/stem-probes/probe_python_v2.py # v2 fixes
+# Licences (api.github.com /repos/<owner>/<repo>/license): biopython=NOASSERTION(Biopython License Agreement),
+#   DnaFeaturesViewer=MIT, figworks=MIT, vecwire=MIT, pyvista-vector=MIT
+# Wheel hashes for adopt candidates: pip download --no-deps -> sha256sum (see evidence-matrix.md)
+# --- genotypst bundled-WASM third-party licence review (2026-12-18, reviewer gate item) ---
+# Inputs: apcamargo/genotypst @0.12.0 via api.github.com contents (wasm shas verified sha256sum);
+#   plugin Cargo.lock x3 fetched (base64) -> .cache/stem-probes/genotypst-src/, copied to logs/genotypst-*_Cargo.lock
+# Embedded-version check: strings -n 8 <wasm> | grep cargo/registry/src  -> newick-0.11.0, sorbus-0.12.1, pest-2.8.8, bio-3.0.0, csv-1.4.0 ...
+# Licence resolution: GET api.github.com/repos/<o>/<r>/license | /contents/Cargo.toml[?ref=<tag>] | /tags | /search/repositories (all 2026-12-18)
+# Decisive: delehef/newick @v0.11.0 Cargo.toml license="LGPL-3.0-or-later" (name+version match embedded)
+#           delehef/sorbus @v0.12.1 Cargo.toml license="LGPL-3.0-or-later" (name+version match embedded)
+# Blocked sources (recorded): crates.io, static.crates.io, docs.rs, codeberg.org
+# Scripts: .cache/stem-probes/genotypst-src/resolve_licences.py, resolve_pass2.py, resolve_pass3.py
+# Output: evidence/adr-0013/genotypst-wasm-licence-review.md + logs/genotypst-wasm-licence-table.json
+# False positives discarded: Mozilla-extensions/pest (wrong project, MPL-2.0), tejasprabhune/bv, Anders429/identity_hasher
+# UNVERIFIED (5): itertools, rustc_version, derefable, identity-hash, pest — methods logged in review §4

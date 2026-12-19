@@ -27,6 +27,7 @@ import hashlib
 import json
 import math
 import sys
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -123,6 +124,8 @@ class LccFailure(str, Enum):
     SCH = "LCC-SCH-001"
     BGT = "LCC-BGT-001"
     REC = "LCC-REC-001"  # cross-channel disagreement (contract §9.4)
+    ENG = "LCC-ENG-001"  # layout-energy evaluation failed (contract §14)
+    PRN = "LCC-PRN-001"  # external PDF/X conversion unavailable/failed (§15.6)
 
 
 #: Every failure code this contract defines (R-LCC-12.1).  The stability
@@ -1093,6 +1096,193 @@ def plan_to_layout_state(plan: LayoutPlan) -> Dict[str, Any]:
         "overrides": overrides,
         "block_order": list(plan.pagination.block_order),
     }
+
+
+# ---------------------------------------------------------------------------
+# Layout energy / objective function (contract §14, amendment A2)
+# ---------------------------------------------------------------------------
+
+#: Coordinate-alignment tolerance in points (contract §14.1).
+ALIGN_TOL_PT = 0.5
+
+#: Recorded (never learned) term weights for the total energy.
+ENERGY_WEIGHTS: Dict[str, float] = {
+    "alignment": 0.35,
+    "overlap": 0.30,
+    "spacing": 0.20,
+    "balance": 0.15,
+}
+
+
+@dataclass(frozen=True)
+class BlockBox:
+    """Axis-aligned block box in points (caller-supplied coordinates)."""
+
+    block_id: str
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class LayoutEnergy:
+    """Deterministic structural score (lower is better; contract §14.1)."""
+
+    alignment_energy: float
+    overlap_ratio: float
+    spacing_energy: float
+    balance_energy: float
+    total: float
+    box_count: int
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def _energy_boxes(
+    boxes: Sequence[BlockBox],
+    page_width_pt: float,
+    page_height_pt: float,
+) -> List[BlockBox]:
+    """Validate inputs fail-closed (contract §14.2, `LCC-ENG-001`)."""
+    if not boxes:
+        raise LccError(LccFailure.ENG, "layout energy: no boxes supplied")
+    for name, value in (("page_width_pt", page_width_pt),
+                        ("page_height_pt", page_height_pt)):
+        if not math.isfinite(value) or value <= 0:
+            raise LccError(
+                LccFailure.ENG, f"layout energy: {name} must be finite and > 0"
+            )
+    checked: List[BlockBox] = []
+    for box in boxes:
+        coords = (box.x, box.y, box.width, box.height)
+        if not all(math.isfinite(c) for c in coords):
+            raise LccError(
+                LccFailure.ENG,
+                f"layout energy: non-finite box {box.block_id!r}",
+            )
+        if box.width <= 0 or box.height <= 0:
+            raise LccError(
+                LccFailure.ENG,
+                f"layout energy: non-positive box size {box.block_id!r}",
+            )
+        checked.append(box)
+    return checked
+
+
+def _pair_alignment(a: BlockBox, b: BlockBox) -> bool:
+    """True when the pair shares any O'Donovan coordinate (contract §14.1)."""
+    ax = (a.x, a.x + a.width / 2.0, a.x + a.width)
+    bx = (b.x, b.x + b.width / 2.0, b.x + b.width)
+    ay = (a.y, a.y + a.height / 2.0, a.y + a.height)
+    by = (b.y, b.y + b.height / 2.0, b.y + b.height)
+    if any(abs(u - v) <= ALIGN_TOL_PT for u in ax for v in bx):
+        return True
+    return any(abs(u - v) <= ALIGN_TOL_PT for u in ay for v in by)
+
+
+def layout_energy(
+    boxes: Sequence[BlockBox],
+    *,
+    page_width_pt: float,
+    page_height_pt: float,
+) -> LayoutEnergy:
+    """Score block boxes on alignment / overlap / spacing / balance.
+
+    Deterministic, computed on demand, never stored in plan bytes
+    (contract §14.1/R-LCC-14.4). Lower `total` is better.
+    """
+    boxes = _energy_boxes(boxes, page_width_pt, page_height_pt)
+    n = len(boxes)
+
+    # Alignment: fraction of pairs sharing none of the six coordinates.
+    if n < 2:
+        alignment = 0.0
+    else:
+        aligned = 0
+        pairs = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                pairs += 1
+                if _pair_alignment(boxes[i], boxes[j]):
+                    aligned += 1
+        alignment = 1.0 - (aligned / pairs)
+
+    # Overlap: pairwise intersection area / total box area (CAL-RAG).
+    total_area = sum(b.width * b.height for b in boxes)
+    overlap_area = 0.0
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = boxes[i], boxes[j]
+            ix = min(a.x + a.width, b.x + b.width) - max(a.x, b.x)
+            iy = min(a.y + a.height, b.y + b.height) - max(a.y, b.y)
+            if ix > 0 and iy > 0:
+                overlap_area += ix * iy
+    overlap = overlap_area / total_area
+
+    # Spacing: variance of consecutive vertical gaps / page height^2.
+    if n < 2:
+        spacing = 0.0
+    else:
+        ordered = sorted(boxes, key=lambda b: (b.y, b.x, b.block_id))
+        gaps = [
+            ordered[i + 1].y - (ordered[i].y + ordered[i].height)
+            for i in range(n - 1)
+        ]
+        mean = sum(gaps) / len(gaps)
+        var = sum((g - mean) ** 2 for g in gaps) / len(gaps)
+        spacing = min(1.0, max(0.0, var / (page_height_pt ** 2)))
+
+    # Balance: area-weighted centre-of-mass x deviation from page centre.
+    com_x = sum(
+        (b.x + b.width / 2.0) * (b.width * b.height) for b in boxes
+    ) / total_area
+    balance = min(1.0, max(0.0, abs(com_x - page_width_pt / 2.0)
+                           / (page_width_pt / 2.0)))
+
+    terms = {
+        "alignment": round(alignment, 6),
+        "overlap": round(overlap, 6),
+        "spacing": round(spacing, 6),
+        "balance": round(balance, 6),
+    }
+    total = round(
+        ENERGY_WEIGHTS["alignment"] * terms["alignment"]
+        + ENERGY_WEIGHTS["overlap"] * terms["overlap"]
+        + ENERGY_WEIGHTS["spacing"] * terms["spacing"]
+        + ENERGY_WEIGHTS["balance"] * terms["balance"],
+        6,
+    )
+    return LayoutEnergy(
+        alignment_energy=terms["alignment"],
+        overlap_ratio=terms["overlap"],
+        spacing_energy=terms["spacing"],
+        balance_energy=terms["balance"],
+        total=total,
+        box_count=n,
+    )
+
+
+def rank_layout_candidates(
+    candidates: Dict[str, Sequence[BlockBox]],
+    *,
+    page_width_pt: float,
+    page_height_pt: float,
+) -> List[str]:
+    """Order candidate ids best-first: (round(total, 9), id) — R-LCC-14.3."""
+    if not candidates:
+        raise LccError(LccFailure.ENG, "layout energy: no candidates supplied")
+    scored: List[Tuple[float, str]] = []
+    for candidate_id in sorted(candidates):
+        energy = layout_energy(
+            candidates[candidate_id],
+            page_width_pt=page_width_pt,
+            page_height_pt=page_height_pt,
+        )
+        scored.append((round(energy.total, 9), candidate_id))
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [candidate_id for _, candidate_id in scored]
 
 
 # --------------------------------------------------------------------------

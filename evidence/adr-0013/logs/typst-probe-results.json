@@ -1,0 +1,166 @@
+{
+ "typst_py": "0.15.2",
+ "package_path": "/tmp/typst-packages/packages",
+ "cases": [
+  {
+   "package": "inknertia",
+   "version": "0.1.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/inknertia/0.1.0",
+   "tree_sha256": "9ef7f4637d89361b92fb7b1a004ad920869e37d03d395e61171f3b43f9705917",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 11014,
+    "sha256": "9220ff9d337a2082c09949f74f0029b00e6dbc7853ef6f3c160eb83d75d99f06"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "typed-physics",
+   "version": "0.3.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/typed-physics/0.3.0",
+   "tree_sha256": "dab2c6355007331528204c867e419e74ddf84e32f1c4a97f927c1caa58a10feb",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 9836,
+    "sha256": "8cd8ed7c184b9a3e8c75081bab9e529d5143ab85004cc497e310431c65a0098b"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "cetz-feynman-lite",
+   "version": "0.1.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/cetz-feynman-lite/0.1.0",
+   "tree_sha256": "0c2b90e9b672d840c08bdc02f30f210dadc2944f52fb423a19372d25ce80c8c6",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 6501,
+    "sha256": "29fd9a93314e6aad497652669a95f2fd353c18b3fee692d4993b291b00052fd2"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "typed-smiles",
+   "version": "0.14.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/typed-smiles/0.14.0",
+   "tree_sha256": "2d59048a94c114b91fab06b2badcdcef3d97efa995f9dc4e5a99086132d9f69b",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 5547,
+    "sha256": "e08e040c5c505e16f25ce62c901ae0925801a2c0e487faaeb0f88f1911b55f90"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "molchemist",
+   "version": "0.1.6",
+   "registry_path": "/tmp/typst-packages/packages/preview/molchemist/0.1.6",
+   "tree_sha256": "a6956567af3f15bf2f5edf3df857afad54f5f02ca2719b16bef3acfe264475a6",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 5827,
+    "sha256": "ede9b144c66784a0bfd543bf885c4f2ea1c2ec021fb86821862217991e4d1801"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "genotypst",
+   "version": "0.12.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/genotypst/0.12.0",
+   "tree_sha256": "0e5933c687086a522cb55a44fe97d5fb30214cd4ae91878a9432ab863c5148ad",
+   "present": true,
+   "render_probe": {
+    "ok": false,
+    "error": "TypstError: missing argument: seq-2"
+   },
+   "import_only_probe": {
+    "ok": false,
+    "error": "TypstError: assertion failed: Provide either 'scoring-matrix' or both 'match-score' and 'mismatch-score'."
+   },
+   "result": "RENDER_OK",
+   "render_probe_v2": {
+    "ok": false,
+    "error": "TypstError: the argument `seq-1` is positional"
+   },
+   "render_probe_v3": {
+    "ok": true,
+    "bytes": 14531,
+    "sha256": "ab0394d702b45b81c18daa4924038cf8016571904e4a34ca01b4efe544d7cb26"
+   }
+  },
+  {
+   "package": "typshade",
+   "version": "0.1.4",
+   "registry_path": "/tmp/typst-packages/packages/preview/typshade/0.1.4",
+   "tree_sha256": "f17f33c3531c4b587ab79ee643330e1743d21a650a78041383a3a59307ba57c5",
+   "present": true,
+   "render_probe": {
+    "ok": false,
+    "error": "TypstError: assertion failed: typshade: MSF alignment is empty"
+   },
+   "import_only_probe": {
+    "ok": true,
+    "bytes": 2141,
+    "sha256": "66ef17897aca37dd383f89675fac06e9140fa517ab19f6ca05ddcd9d9a6632c4"
+   },
+   "result": "RENDER_OK",
+   "render_probe_v2": {
+    "ok": true,
+    "bytes": 19772,
+    "sha256": "568fde525de34b8f777aaebb65e02997f89de9dbff27c22a6e5b84f8936e3662"
+   }
+  },
+  {
+   "package": "cetz",
+   "version": "0.5.3",
+   "registry_path": "/tmp/typst-packages/packages/preview/cetz/0.5.3",
+   "tree_sha256": "c240eb71f168b133797e92d79721bd68aa7de9c87e2f9f8c73e5973fcb74de26",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 2737,
+    "sha256": "bea0d8af0cd05f4b7143feb80258d6c64edb1f8f24f5af85d5e862ca6a19cf8a"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "lilaq",
+   "version": "0.6.0",
+   "registry_path": "/tmp/typst-packages/packages/preview/lilaq/0.6.0",
+   "tree_sha256": "0e117a141a16830248704f45ea5a22897bcb5f978647904b45a9e489973ace3b",
+   "present": true,
+   "render_probe": {
+    "ok": true,
+    "bytes": 17087,
+    "sha256": "6c94e5e471891502ce35722ea5ba019c6c1ea8a03e516e4533a132859a2441b3"
+   },
+   "result": "RENDER_OK"
+  },
+  {
+   "package": "cetz-plot",
+   "version": "0.1.4",
+   "registry_path": "/tmp/typst-packages/packages/preview/cetz-plot/0.1.4",
+   "tree_sha256": "887f075cee7c18fec8dc205a7f8bf78478edd48bb0cbce44fc2e206b1ef507bc",
+   "present": true,
+   "render_probe": {
+    "ok": false,
+    "error": "TypstError: expected function, found module"
+   },
+   "import_only_probe": {
+    "ok": true,
+    "bytes": 2141,
+    "sha256": "66ef17897aca37dd383f89675fac06e9140fa517ab19f6ca05ddcd9d9a6632c4"
+   },
+   "result": "RENDER_OK",
+   "render_probe_v2": {
+    "ok": true,
+    "bytes": 8870,
+    "sha256": "c5b94cd055e650fcedc0864bb5aadee6425899929e34b90752f2cf73e68ed497"
+   }
+  }
+ ]
+}

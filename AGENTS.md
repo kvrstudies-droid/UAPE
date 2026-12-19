@@ -130,7 +130,7 @@ This file is the content/working contract for AI agents in this repository
   fails; overlap/overflow use word boxes (4 pt margin tolerance);
   figure-ink collisions belong to `vision_critic` (contract §8.5);
   channel disagreement on a shared fact is `LCC-REC-001`, never a silent
-  pass (§9.4). Failure codes are exactly the 12 in contract §10.
+  pass (§9.4). Failure codes are exactly the 14 in contract §10 (`LCC-ENG-001` added by amendment A2, §14 layout energy; `LCC-PRN-001` added by amendment A3, §15.6 external print preflight).
 
 ## If you are changing the visual critic (`vision_critic.py`)
 

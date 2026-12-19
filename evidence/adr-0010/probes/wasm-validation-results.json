@@ -1,0 +1,155 @@
+[
+ {
+  "file": "a2b_t.pdf",
+  "flavour": "2b",
+  "note": "good: Typst a-2b vs 2b",
+  "sha256": "15d13b311bec191c210d12c976aef601e494caad6e355ffee8bcd5988ee515d1",
+  "compliant": true,
+  "profile": "PDF/A-2b validation profile",
+  "profileRules": 144,
+  "totalAssertions": 620,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 1692
+ },
+ {
+  "file": "a2b_ua1_t.pdf",
+  "flavour": "2b",
+  "note": "good: combined a-2b,ua-1 vs 2b",
+  "sha256": "27294a7b98654ed4db2d803d7083e9fad816b5f751fe47c2689f7c7b9690c529",
+  "compliant": true,
+  "profile": "PDF/A-2b validation profile",
+  "profileRules": 144,
+  "totalAssertions": 640,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 54
+ },
+ {
+  "file": "a2b_ua1_t.pdf",
+  "flavour": "ua1",
+  "note": "good: combined a-2b,ua-1 vs ua1",
+  "sha256": "27294a7b98654ed4db2d803d7083e9fad816b5f751fe47c2689f7c7b9690c529",
+  "compliant": true,
+  "profile": "PDF/UA-1 validation profile",
+  "profileRules": 106,
+  "totalAssertions": 132,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 54
+ },
+ {
+  "file": "a2a_ua1_t.pdf",
+  "flavour": "2a",
+  "note": "good: combined a-2a,ua-1 vs 2a",
+  "sha256": "0867e0c929f26bedbdf60edf7fc82fdcdbafd26753ef5b79cb37fc057f1cc66b",
+  "compliant": true,
+  "profile": "PDF/A-2a validation profile",
+  "profileRules": 153,
+  "totalAssertions": 697,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 46
+ },
+ {
+  "file": "a2a_ua1_t.pdf",
+  "flavour": "ua1",
+  "note": "good: combined a-2a,ua-1 vs ua1",
+  "sha256": "0867e0c929f26bedbdf60edf7fc82fdcdbafd26753ef5b79cb37fc057f1cc66b",
+  "compliant": true,
+  "profile": "PDF/UA-1 validation profile",
+  "profileRules": 106,
+  "totalAssertions": 132,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 18
+ },
+ {
+  "file": "a2u_ua1_t.pdf",
+  "flavour": "2u",
+  "note": "good: combined a-2u,ua-1 vs 2u",
+  "sha256": "07be927f518313453c97fdfc1e18c29fdf54c1db9fdea64c440be85562aac96e",
+  "compliant": true,
+  "profile": "PDF/A-2u validation profile",
+  "profileRules": 146,
+  "totalAssertions": 676,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 41
+ },
+ {
+  "file": "a2b_untagged.pdf",
+  "flavour": "ua1",
+  "note": "known-bad: a-2b with pdf_tags=false vs ua1",
+  "sha256": "38aba937a994b7a4fab556a22dfe6bf0660430831a0dfc7e7a0a99d43e0ac55c",
+  "compliant": false,
+  "profile": "PDF/UA-1 validation profile",
+  "profileRules": 106,
+  "totalAssertions": 109,
+  "failedRules": 5,
+  "logs": 0,
+  "ms": 53
+ },
+ {
+  "file": "plain_t.pdf",
+  "flavour": "2b",
+  "note": "known-bad: no pdf_standards vs 2b",
+  "sha256": "9ba45be3fb3d505d8f54e802a2792250b45b515c9a547c88fb0da1167456711c",
+  "compliant": false,
+  "profile": "PDF/A-2b validation profile",
+  "profileRules": 144,
+  "totalAssertions": 524,
+  "failedRules": 1,
+  "logs": 0,
+  "ms": 37
+ },
+ {
+  "file": "plain_t.pdf",
+  "flavour": "ua1",
+  "note": "known-bad: no pdf_standards vs ua1",
+  "sha256": "9ba45be3fb3d505d8f54e802a2792250b45b515c9a547c88fb0da1167456711c",
+  "compliant": false,
+  "profile": "PDF/UA-1 validation profile",
+  "profileRules": 106,
+  "totalAssertions": 128,
+  "failedRules": 2,
+  "logs": 0,
+  "ms": 20
+ },
+ {
+  "file": "a4.pdf",
+  "flavour": "4",
+  "note": "good: Typst a-4 vs 4",
+  "sha256": "1020a926e2ff07be4c409094a577d867e8ded8523a29264bfee66d78b3c1dd92",
+  "compliant": true,
+  "profile": "PDF/A-4 validation profile",
+  "profileRules": 109,
+  "totalAssertions": 199,
+  "failedRules": 0,
+  "logs": 0,
+  "ms": 27
+ },
+ {
+  "file": "a2a_ua1_t.pdf",
+  "declared": [
+   "2a",
+   "ua1"
+  ],
+  "declaredReports": [
+   {
+    "profile": "PDF/A-2a validation profile",
+    "compliant": true
+   },
+   {
+    "profile": "PDF/UA-1 validation profile",
+    "compliant": true
+   }
+  ]
+ },
+ {
+  "nondeterminism": {
+   "stableFields": true,
+   "checkContexts": true
+  }
+ }
+]

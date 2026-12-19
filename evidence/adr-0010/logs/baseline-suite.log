@@ -1,0 +1,6 @@
+........................................................................ [ 67%]
+.........................................................s.............. [ 90%]
+..............................                                           [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_stage2_stem.py:212: bwrap/prlimit not provisioned on this host (environment-conditional, not a product defect: CI provisions bubblewrap and runs this test with UAPE_REQUIRE_STRICT_TOOLS=1 — see AGENTS.md 'Decisions already recorded' and ADR-0002 closure record)
+317 passed, 1 skipped in 84.82s (0:01:24)

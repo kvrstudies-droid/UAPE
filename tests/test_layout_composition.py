@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import re
 import tempfile
 from pathlib import Path
@@ -561,7 +562,7 @@ def test_failure_code_set_matches_contract():
         f"contract §10 vs module mismatch: only-contract={named - set(FAILURE_CODES)} "
         f"only-module={set(FAILURE_CODES) - named}"
     )
-    assert len(FAILURE_CODES) == 12  # 11 original + LCC-REC-001 (A1)
+    assert len(FAILURE_CODES) == 14  # 11 original + REC (A1) + ENG (A2) + PRN (A3)
 
 
 def test_cli_check_passes(capsys):
@@ -1042,3 +1043,140 @@ def test_clause_control_matrix():
     assert len(covered) >= 0.9 * len(tests), (
         f"tests not in §12 map: {sorted(tests - named_tests)}"
     )
+
+
+# --------------------------------------------------------------------------
+# R-LCC-14: layout energy / objective function (ADR-0007, amendment A2)
+# --------------------------------------------------------------------------
+
+
+def _energy_aligned():
+    return [
+        lcc.BlockBox("a", 0.0, 0.0, 100.0, 50.0),
+        lcc.BlockBox("b", 100.0, 0.0, 100.0, 50.0),
+        lcc.BlockBox("c", 0.0, 60.0, 200.0, 40.0),
+    ]
+
+
+def _energy_shuffled():
+    return [
+        lcc.BlockBox("a", 0.0, 0.0, 100.0, 50.0),
+        lcc.BlockBox("c", 13.0, 77.0, 200.0, 40.0),
+        lcc.BlockBox("b", 151.0, 9.0, 100.0, 50.0),
+    ]
+
+
+def test_layout_energy_ranks_aligned_over_shuffled():
+    """R-LCC-14.1/14.3: before/after scoring on two candidate layouts —
+    the aligned grid must beat the shuffled one on total energy and in
+    the deterministic ranking."""
+    page = {"page_width_pt": 300.0, "page_height_pt": 300.0}
+    aligned = lcc.layout_energy(_energy_aligned(), **page)
+    shuffled = lcc.layout_energy(_energy_shuffled(), **page)
+    # Before/after evidence (ADR-0007 Phase 5): totals differ materially.
+    assert aligned.total < shuffled.total, (aligned.total, shuffled.total)
+    assert aligned.alignment_energy < shuffled.alignment_energy
+    # Terms are within their documented ranges and rounded to 6 decimals.
+    for value in (aligned.alignment_energy, aligned.overlap_ratio,
+                  aligned.spacing_energy, aligned.balance_energy, aligned.total):
+        assert 0.0 <= value <= 1.5
+        assert round(value, 6) == value
+    order = lcc.rank_layout_candidates(
+        {"shuffled": _energy_shuffled(), "aligned": _energy_aligned()}, **page
+    )
+    assert order == ["aligned", "shuffled"]
+
+
+def test_layout_energy_detects_overlap_and_real_probe_is_clean():
+    """R-LCC-14.1/14.2: overlap is reported (CAL-RAG normalisation) —
+    synthetic overlap is detected; a real rendered probe is clean."""
+    page = {"page_width_pt": 300.0, "page_height_pt": 300.0}
+    overlapping = [
+        lcc.BlockBox("x", 0.0, 0.0, 100.0, 100.0),
+        lcc.BlockBox("y", 50.0, 50.0, 100.0, 100.0),
+    ]
+    energy = lcc.layout_energy(overlapping, **page)
+    # 50x50 intersection / (10000 + 10000) total area = 0.125 exactly.
+    assert energy.overlap_ratio == 0.125
+    assert energy.total > 0.0
+
+    # Real probe: word boxes extracted from the committed baseline PDF.
+    import pymupdf
+
+    pdf_path = Path("tests/baselines/vcc_probe.pdf")
+    assert pdf_path.exists(), pdf_path
+    with pymupdf.open(str(pdf_path)) as doc:
+        rect = doc[0].rect
+        words = doc[0].get_text("words")  # x0, y0, x1, y1, word, ...
+    boxes = [
+        lcc.BlockBox(f"w{i}", float(w[0]), float(w[1]),
+                     float(w[2] - w[0]), float(w[3] - w[1]))
+        for i, w in enumerate(words)
+    ]
+    assert len(boxes) >= 5, "probe PDF must yield words"
+    real = lcc.layout_energy(
+        boxes, page_width_pt=float(rect.width), page_height_pt=float(rect.height)
+    )
+    assert real.box_count == len(boxes)
+    # Measured 0.0324 on the committed probe (word-box bearings on Telugu
+    # runs) — far below the synthetic 0.125 detection case.
+    assert real.overlap_ratio < 0.05, real.overlap_ratio
+    assert all(math.isfinite(v) for v in (
+        real.alignment_energy, real.overlap_ratio,
+        real.spacing_energy, real.balance_energy, real.total))
+
+
+def test_layout_energy_fail_closed_on_degenerate_input():
+    """R-LCC-14.2: empty/non-finite/degenerate input raises LCC-ENG-001."""
+    page = {"page_width_pt": 300.0, "page_height_pt": 300.0}
+    with pytest.raises(lcc.LccError) as ei:
+        lcc.layout_energy([], **page)
+    assert ei.value.code == lcc.LccFailure.ENG.value
+
+    with pytest.raises(lcc.LccError) as ei:
+        lcc.layout_energy(
+            [lcc.BlockBox("nan", float("nan"), 0.0, 10.0, 10.0)], **page)
+    assert ei.value.code == lcc.LccFailure.ENG.value
+
+    with pytest.raises(lcc.LccError) as ei:
+        lcc.layout_energy(
+            [lcc.BlockBox("neg", 0.0, 0.0, 0.0, 10.0)], **page)
+    assert ei.value.code == lcc.LccFailure.ENG.value
+
+    with pytest.raises(lcc.LccError) as ei:
+        lcc.layout_energy(
+            [lcc.BlockBox("a", 0.0, 0.0, 10.0, 10.0)],
+            page_width_pt=float("inf"), page_height_pt=300.0)
+    assert ei.value.code == lcc.LccFailure.ENG.value
+
+    with pytest.raises(lcc.LccError) as ei:
+        lcc.rank_layout_candidates({}, **page)
+    assert ei.value.code == lcc.LccFailure.ENG.value
+
+
+def test_layout_energy_deterministic_with_stable_tiebreak():
+    """R-LCC-14.3: identical inputs give identical energies; equal
+    energies rank by candidate id (ASCII total order)."""
+    page = {"page_width_pt": 300.0, "page_height_pt": 300.0}
+    first = lcc.layout_energy(_energy_aligned(), **page)
+    second = lcc.layout_energy(_energy_aligned(), **page)
+    assert first == second and first.to_dict() == second.to_dict()
+
+    # Two identical candidates: tie-break must be id-ascending, and the
+    # dict insertion order must not matter.
+    a, b = _energy_aligned(), list(reversed(_energy_aligned()))
+    order1 = lcc.rank_layout_candidates({"beta": a, "alpha": b}, **page)
+    order2 = lcc.rank_layout_candidates({"alpha": b, "beta": a}, **page)
+    assert order1 == order2 == ["alpha", "beta"]
+
+
+def test_layout_energy_never_in_plan_bytes():
+    """R-LCC-14.4: the energy report is computed on demand and MUST NOT
+    enter plan bytes or the plan schema (R-LCC-10.1 untouched)."""
+    schema = lcc.dump_schema()
+    assert "energy" not in schema.lower()
+    assert "LayoutEnergy" not in schema
+    assert "energy" not in str(getattr(lcc.LayoutPlan, "model_fields", {}))
+    # And the module exposes the scorer OUTSIDE the plan model.
+    assert not hasattr(lcc.LayoutPlan, "layout_energy")
+    assert callable(lcc.layout_energy) and callable(lcc.rank_layout_candidates)

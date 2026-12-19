@@ -282,6 +282,8 @@ set (tested), and any code not defined here MUST NOT be emitted.
 | `LCC-SCH-001` | schema | plan ≠ checked-in schema (drift) / plan fails validation |
 | `LCC-BGT-001` | budget | page count exceeds plan page budget |
 | `LCC-REC-001` | reconciliation | the two what-landed-where channels disagree on a shared fact (§9.4) — structured defect, fail closed |
+| `LCC-ENG-001` | energy | layout-energy evaluation failed: empty/non-finite/degenerate boxes (§14) |
+| `LCC-PRN-001` | print | external PDF/X conversion unavailable or failed: Ghostscript absent/non-zero exit/no PDF output (§15.6) |
 
 ## 11. Non-claims
 
@@ -302,7 +304,47 @@ visual-regression threshold behaviour untested · repeated-image-on-
 multiple-pages reconciliation out of scope · the full `vision_critic`
 Tier-1/Tier-2 suite is not re-verified by LCC (only the figure-collision
 boundary control) · no CI cross-version matrix (deliberate: single
-pinned env; trigger = first reported cross-env plan-byte divergence).
+pinned env; trigger = first reported cross-env plan-byte divergence) ·
+**multi-column/float evidence (ADR-0007 P1/P2):** Typst's flow
+layouter rewrite (PR #5017) merged 2024-09-25 so multi-column floats
+exist in Typst, LCC still solves `columns=1` only and fails closed;
+`columns(balanced: true)` is NOT available on the pinned 0.15.2
+(`unexpected argument: balanced`; #8652 open); #6948 is closed as a
+duplicate while its overlap example remains, #6325 (content in
+`place` cut off at the page bottom) is open — these are the citations,
+**not** #1879 (fixed in 2023, must never be cited) · **seenread-style
+glyph-outline proof REJECTED with evidence (ADR-0007 P4):** seenread
+0.1.1 is AGPL-3.0-or-later OR commercial and produced 7 DIFFERENT
+verdicts on a clean FA-font Typst PDF (Latin segmentation + Telugu
+U+FFFD reconstruction) — reopen trigger: permissive license AND <1%
+false-DIFFERENT on the FA corpus AND Telugu reconstruction without
+U+FFFD · gridlock 0.4.0 is incompatible with the pinned 0.15.2
+(`lock()` length/string comparison failure — ADR-0007 P3); baseline
+grid trigger = a gridlock release passing a vendored 0.15 probe OR a
+native LCC baseline-grid clause · image-semantics trigger = an
+offline, version+license+SHA-256-pinned subject detector plus
+`text_safe_area`/`text_surface_policy` clauses · PDF/UA-1 trigger =
+the R-FA-8.2 canary `pdf_ua1_probe_failure_reason` succeeding (the
+corpus gaining an equation-alt channel) · energy scores are
+deterministic structural proxies, never human-aesthetics claims ·
+**feature-parity non-claims (A3, ADR-0008):** no native PDF/X or ICC
+in Typst (#3143) — the external Ghostscript `-dPDFX` path has PDF/X-3
+semantics only, is demonstrated in CI, and full PDF/X conformance is
+NOT validated (no free PDF/X validator in the stack) · PDF/UA-2 is
+planned upstream (0.15) — a-2u/a-2b plus the tagged tree and `/Alt`
+remain the claimed accessibility surface; PDF/UA-1 stays deferred (R-FA-
+8.2 trigger) · reading order = IR/structure-channel order (§9), no
+page-diff-aware reordering claim · the template emits no TOC/
+footnotes/bibliography today (R-LCC-15.1 verifies primitives only;
+wiring trigger in ADR-0008 §4.2); no index, no recto/verso, no
+section-aware running heads (hydra trigger, §1) · `tablex` not adopted
+(native header repeat/spans verified — reopen on a demonstrated native
+control gap) · markly rejected (cetz 0.3.3 LGPL-3.0 chain) — the
+sheetwise fixture claims no print-shop conformance · column balancing
+cites #8652 open + PR #8207 unmerged (never #1879) · learned energy
+weights and global pagination are deferred with named triggers
+(ADR-0008 §4.2) · `sys.inputs` determinism is claimed only for
+identical pinned inputs (R-LCC-15.4).
 
 ## 12. Clause → control map
 
@@ -330,6 +372,14 @@ pinned env; trigger = first reported cross-env plan-byte divergence).
 | R-LCC-11.1 / R-LCC-11.3 | `test_visual_baseline_passes`, `test_visual_baseline_detects_change`, `test_baseline_provenance_gate`, `test_baseline_provenance_tamper_fails` |
 | R-LCC-12.1 / R-LCC-12.2 | `test_failure_code_set_matches_contract`, `test_cli_check_passes`, `test_cli_schema_out` |
 | R-LCC-13.1 | `test_clause_control_matrix` |
+| R-LCC-14.1 / R-LCC-14.2 / R-LCC-14.3 / R-LCC-14.4 | `test_layout_energy_ranks_aligned_over_shuffled`, `test_layout_energy_detects_overlap_and_real_probe_is_clean`, `test_layout_energy_fail_closed_on_degenerate_input`, `test_layout_energy_deterministic_with_stable_tiebreak`, `test_layout_energy_never_in_plan_bytes` |
+| R-LCC-15.1 | `test_assembly_primitives_render_on_pin` |
+| R-LCC-15.2 | `test_table_header_repeats_across_pages` |
+| R-LCC-15.3 | `test_table_colspan_rowspan_render` |
+| R-LCC-15.4 | `test_sys_inputs_output_is_deterministic`, `test_record_iteration_renders_all_records` |
+| R-LCC-15.5 | `test_sheetwise_imposition_fixture`, `test_sheetwise_invalid_job_fails_closed` |
+| R-LCC-15.6 | `test_pdfx_command_construction`, `test_pdfx_convert_fails_closed_without_gs` |
+| R-LCC-15.7 | `test_hard_limit_register_and_matrix_citations` |
 
 ## 13. Versioning and amendments
 
@@ -352,3 +402,108 @@ unchanged — are recorded here with an id instead of a file rename:
   Plan schema semantics, solver bounds, analysis thresholds, and the
   meaning of the original eleven codes are unchanged; `LCC_VERSION`
   remains `1.0.0`.
+
+- **A2 (2026-12-17, awareness-completeness closure, ADR-0007):** adds
+  `LCC-ENG-001` (§14), clauses R-LCC-14.1–14.4 (layout energy: scorer,
+  fail-closed evaluation, deterministic ranking, plan purity), and the
+  corrected multi-column/seenread/gridlock/UA-1/subject-detector
+  non-claim evidence in §11. The energy report is computed on demand
+  from caller-supplied boxes and is **never** stored in plan bytes; the
+  plan schema, solver bounds, existing analysis thresholds, and the
+  meaning of the original twelve codes are unchanged; `LCC_VERSION`
+  remains `1.0.0`.
+
+- **A3 (2026-12-14, feature-completeness gate, ADR-0008):** adds
+  `LCC-PRN-001` (external print preflight, §15.6), clauses
+  R-LCC-15.1–15.7 (assembly/table/variable-data/print/fixture/register
+  verification), and the feature-parity non-claims in §11. The plan
+  schema, solver bounds, analysis thresholds, and the meaning of the
+  original thirteen codes are unchanged; `LCC_VERSION` remains `1.0.0`.
+
+
+## 14. Layout energy (objective function) — Amendment A2
+
+Deterministic structural scoring over axis-aligned block boxes, after
+O'Donovan et al. (alignment/balance/white space), LayoutDM (overlap),
+and CAL-RAG (normalised overlap). It is a **quality report and ranking
+device**, not a solver constraint and not an aesthetic claim.
+
+1. **Scorer (R-LCC-14.1).** `layout_energy(boxes, *, page_width_pt,
+   page_height_pt)` MUST compute all four terms, lower-is-better:
+   - `alignment_energy` ∈ [0, 1] — fraction of unordered box pairs that
+     share NONE of the six coordinates (xL/xC/xR, yT/yC/yB) within
+     0.5 pt; `n < 2` → 0.0;
+   - `overlap_ratio` ≥ 0 — sum of pairwise intersection areas divided
+     by the sum of box areas (CAL-RAG normalisation);
+   - `spacing_energy` ∈ [0, 1] — variance of consecutive vertical gaps
+     (boxes sorted by top edge) divided by `page_height_pt²`, clamped;
+     `n < 2` → 0.0;
+   - `balance_energy` ∈ [0, 1] — area-weighted centre-of-mass x
+     deviation from the page centre, divided by `page_width_pt / 2`,
+     clamped;
+   - `total` = 0.35·alignment + 0.30·overlap + 0.20·spacing +
+     0.15·balance. The weights are recorded constants (never learned).
+   Recorded floats MUST be rounded to 6 decimals.
+2. **Fail-closed evaluation (R-LCC-14.2).** Empty input, non-finite
+   coordinates, non-positive width/height, or a page with non-positive
+   dimensions MUST raise `LccError(LCC-ENG-001)`. Overlap is REPORTED
+   (`overlap_ratio`), never raised here; controls MUST show detection
+   on synthetic overlapping boxes (0.125 measured) and a near-clean
+   value on the committed rendered probe (< 0.05 measured, 0.0324).
+3. **Ranking (R-LCC-14.3).** `rank_layout_candidates(candidates, …)`
+   MUST order candidate ids by `(round(total, 9), id ascending)` — a
+   total order with an ASCII tie-break; identical inputs MUST produce
+   identical orders.
+4. **Plan purity (R-LCC-14.4).** The energy report MUST be computed
+   on demand from caller-supplied boxes and MUST NOT be added to plan
+   bytes, the plan schema, or `plan_to_layout_state` output — §3, §10
+   (original twelve codes), and R-LCC-10.1 byte-reproducibility are
+   unchanged by this section (amendment A2).
+
+## 15. Print production and feature parity — Amendment A3
+
+Free-stack feature-completeness surface per ADR-0008. Every clause is
+additive verification: no plan-schema, solver-bound, threshold, or
+existing failure-code meaning changes (amendment A3, §13).
+
+1. **Assembly primitives (R-LCC-15.1).** A fixture MUST compile
+   `outline`, `ref`, `footnote`, `bibliography`/`cite` on the pinned
+   Typst (0.15.2) offline and assert the extracted text (TOC entry,
+   resolved reference, footnote marker, cited work). The template does
+   NOT emit these today (unwired = deferred; trigger named in ADR-0008
+   §4.2) — this clause claims primitive availability only. Index and
+   recto/verso are out of scope (triggers in ADR-0008 §4.2).
+2. **Table header repeat (R-LCC-15.2).** A multi-page fixture using
+   native `table.header` MUST place the header row on page ≥ 2 (text
+   extraction asserted) on the pin.
+3. **Table spans (R-LCC-15.3).** A fixture with `colspan`/`rowspan`
+   MUST compile and expose all spanned cell text. `tablex` is NOT
+   adopted (reopen = demonstrated native control gap).
+4. **Variable data (R-LCC-15.4).** The `sys.inputs` JSON channel MUST
+   be deterministic: identical inputs → identical PDF bytes
+   (timestamp-pinned compile), a changed `doc_title` input → different
+   bytes; record iteration MUST render every record (all N present, an
+   N+1th record absent as the negative control). No runtime file IO
+   beyond `sys.inputs`/manifest is claimed.
+5. **Print marks/imposition fixture (R-LCC-15.5).** sheetwise 0.1.0
+   (MIT, compiler 0.14.0, self-contained) MUST be vendored under
+   `tests/fixtures/typst_packages/` with its LICENSE recorded and MUST
+   compile an imposition fixture on the pin; an invalid job MUST fail
+   closed (Typst panic → compile error). markly is REJECTED (cetz 0.3.3
+   LGPL-3.0 chain, ADR-0005/0008); no print-shop conformance is
+   claimed.
+6. **External PDF/X path (R-LCC-15.6).** `pdfx_command()` MUST be a
+   pure argv builder (`-sDEVICE=pdfwrite -dPDFX=true` plus optional
+   `-sDefaultRGBProfile`/`-sDefaultCMYKProfile`); `convert_pdfx()` MUST
+   fail closed with `LCC-PRN-001` when Ghostscript is absent, the
+   conversion exits non-zero, or no PDF output is produced (no silent
+   fallback). The CI gate MUST demonstrate the external path on a
+   Typst-produced PDF/A-2b output. Non-claims: no native PDF/X or ICC
+   in Typst (#3143), PDF/X-3 semantics only, full PDF/X conformance NOT
+   validated, local conversion with gs absent NOT claimed.
+7. **Hard-limit register (R-LCC-15.7).** The ADR-0008 feature matrix
+   (`docs/zero-budget-feature-matrix.md`) register MUST cite every hard
+   limit (#3143, #8652/#8207, #6948, #6325, PDF/UA-2 planned,
+   cetz/markly rejection, gs-absent) with a free workaround or explicit
+   non-claim, and MUST name a trigger for every deferred item; the
+   control asserts those citations and triggers are present.

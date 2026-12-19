@@ -1,0 +1,31 @@
+E       assert 1 == 0
+E        +  where 1 = CompletedProcess(args=['/tmp/pytest-of-user/pytest-0/test_installed_wheel_renders_w0/clean-venv/bin/python', '-m', 'pi...bove for output.\n\nnote: This is an issue with the package mentioned above, not pip.\nhint: See above for details.\n').returncode
+
+tests/test_wheel_install.py:22: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_fig_canov_critic.py::test_renderer_clean_render_succeeds - ...
+FAILED tests/test_fig_canov_critic.py::test_convergence_carries_defects_and_intent
+FAILED tests/test_fig_canov_critic.py::test_convergence_fails_on_incident_opaque_mask
+FAILED tests/test_font_assurance.py::test_document_font_opt_in_renders_tiro
+FAILED tests/test_font_assurance.py::test_unknown_font_opt_in_fails_closed - ...
+FAILED tests/test_layout_composition.py::test_default_path_byte_identity - ty...
+FAILED tests/test_layout_composition.py::test_optin_absent_layout_state_byte_identical
+FAILED tests/test_layout_composition.py::test_optin_consumes_plan - typst.Typ...
+FAILED tests/test_markdown_figures.py::test_fletcher_fence_is_an_inline_vector_image_with_metadata
+FAILED tests/test_markdown_figures.py::test_vega_lite_fence_renders_bar_chart_from_values
+FAILED tests/test_rendering_harness.py::test_parser_runtime_fallback_preserves_semantic_content_without_raw_source
+FAILED tests/test_rendering_harness.py::test_invalid_or_unknown_fence_can_degrade_without_exposing_source
+FAILED tests/test_rendering_harness.py::test_pdf_audit_checks_each_figure_probe_and_alt
+FAILED tests/test_rendering_harness.py::test_pdf_fallback_preserves_native_semantics_and_external_id
+FAILED tests/test_rendering_harness.py::test_pdf_blank_figure_fails_closed_and_optional_fallback_preserves_previous_output
+FAILED tests/test_rendering_harness.py::test_batch_surfaces_chapter_diagnostics_and_can_fail_closed
+FAILED tests/test_stage4_render.py::test_stage4a_typst_zero_injection_and_probes
+FAILED tests/test_stage4_render.py::test_stage4a_layout_state_overrides_apply_cleanly
+FAILED tests/test_stage5_critics.py::test_closed_loop_convergence_and_line_split_auditor
+FAILED tests/test_stage6_batch.py::test_full_stage1_to_stage6_end_to_end_book_build
+FAILED tests/test_stage6_batch.py::test_parallel_chapter_workers_are_picklable
+FAILED tests/test_stage6_batch.py::test_parallel_chapters_forward_picklable_vlm_critic
+FAILED tests/test_vision_critic_vcc.py::test_default_path_no_vlm_and_audit_trail_captured
+FAILED tests/test_wheel_install.py::test_installed_wheel_renders_with_bundled_template_outside_checkout
+24 failed, 293 passed, 1 skipped in 44.18s
+ELAPSED=45s

@@ -1,0 +1,106 @@
+### schemdraw
+  name=schemdraw version=0.23 requires_python=>=3.9
+  license_field='MIT'
+  license_classifiers=[]
+  project_urls={'Documentation': 'https://schemdraw.readthedocs.io', 'Homepage': 'https://schemdraw.readthedocs.io', 'Source Code': 'https://github.com/cdelker/schemdraw'}
+  summary='Electrical circuit schematic drawing'
+  requires_dist=['matplotlib>=3.4; extra == "matplotlib"', 'ziafont>=0.10; extra == "svgmath"', 'ziamath>=0.12; extra == "svgmath"', 'latex2mathml; extra == "svgmath"']
+  cp311_linux_wheels=['schemdraw-0.23-py3-none-any.whl'] total_files=2
+### figworks
+  name=figworks version=0.13.0 requires_python=>=3.12
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Changelog': 'https://github.com/maiani/figworks/blob/main/CHANGELOG.md', 'Documentation': 'https://figworks.readthedocs.io/', 'Issues': 'https://github.com/maiani/figworks/issues', 'Source': 'https://github.com/maiani/figworks'}
+  summary='A Python framework for building publication-quality scientific SVG figures.'
+  requires_dist=['svg.py>=1.9', 'lxml>=5', 'matplotlib>=3.11', 'CairoSVG>=2.8', 'PyYAML>=6', 'vectex>=0.5', 'plotly>=6.1.1; extra == "plotly"', 'kaleido>=1; extra == "plotly"']
+  cp311_linux_wheels=['figworks-0.13.0-py3-none-any.whl'] total_files=2
+### vecwire
+  name=vecwire version=0.3.0 requires_python=>=3.12
+  license_field=''
+  license_classifiers=['License :: OSI Approved :: MIT License']
+  project_urls={'Issues': 'https://github.com/maiani/vecwire/issues', 'Source': 'https://github.com/maiani/vecwire'}
+  summary='Readable, editable SVG schematics for electrical and circuit-QED circuits'
+  requires_dist=['lxml>=4.9', 'lxml-stubs>=0.5; extra == "dev"', 'pytest>=8; extra == "dev"', 'ruff>=0.12; extra == "dev"', 'ty>=0.0.84; extra == "dev"', 'vectex>=0.1; extra == "tex"']
+  cp311_linux_wheels=['vecwire-0.3.0-py3-none-any.whl'] total_files=2
+### VecWire
+  name=vecwire version=0.3.0 requires_python=>=3.12
+  license_field=''
+  license_classifiers=['License :: OSI Approved :: MIT License']
+  project_urls={'Issues': 'https://github.com/maiani/vecwire/issues', 'Source': 'https://github.com/maiani/vecwire'}
+  summary='Readable, editable SVG schematics for electrical and circuit-QED circuits'
+  requires_dist=['lxml>=4.9', 'lxml-stubs>=0.5; extra == "dev"', 'pytest>=8; extra == "dev"', 'ruff>=0.12; extra == "dev"', 'ty>=0.0.84; extra == "dev"', 'vectex>=0.1; extra == "tex"']
+  cp311_linux_wheels=['vecwire-0.3.0-py3-none-any.whl'] total_files=2
+### pyvista-vector
+  name=pyvista-vector version=0.3.0 requires_python=>=3.11
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Home': 'https://github.com/pyvista/pyvista-vector'}
+  summary='Export 3D PyVista meshes and scalar contours to compact pure-vector SVG and PDF.'
+  requires_dist=['pyvista>=0.48.0', 'matplotlib>=3.8; extra == "benchmarks"', 'pandas; extra == "benchmarks"', 'tqdm>=4.1.0; extra == "benchmarks"', 'matplotlib>=3.8; extra == "docs"', 'numpydoc==1.11.0; extra == "docs"', 'sphinx-book-theme==1.4.0; extra == "docs"', 'sphinx-copybutton==0.5.2; extra == "docs"', 'sphinx-gallery==0.22.1; extra == "docs"', 'sphinx-notfound-page==1.1.0; extra == "docs"', 'sphinx==9.1.0; extra == "docs"', 'matplotlib>=3.8; extra == "matplotlib"', 'matplotlib>=3.8; extra == "tests"', 'pytest-cov==7.1.0; extra == "tests"', 'pytest>=6.2.0; extra == "tests"']
+  cp311_linux_wheels=['pyvista_vector-0.3.0-py3-none-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl', 'pyvista_vector-0.3.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl'] total_files=6
+### pyvista_vector
+  name=pyvista-vector version=0.3.0 requires_python=>=3.11
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Home': 'https://github.com/pyvista/pyvista-vector'}
+  summary='Export 3D PyVista meshes and scalar contours to compact pure-vector SVG and PDF.'
+  requires_dist=['pyvista>=0.48.0', 'matplotlib>=3.8; extra == "benchmarks"', 'pandas; extra == "benchmarks"', 'tqdm>=4.1.0; extra == "benchmarks"', 'matplotlib>=3.8; extra == "docs"', 'numpydoc==1.11.0; extra == "docs"', 'sphinx-book-theme==1.4.0; extra == "docs"', 'sphinx-copybutton==0.5.2; extra == "docs"', 'sphinx-gallery==0.22.1; extra == "docs"', 'sphinx-notfound-page==1.1.0; extra == "docs"', 'sphinx==9.1.0; extra == "docs"', 'matplotlib>=3.8; extra == "matplotlib"', 'matplotlib>=3.8; extra == "tests"', 'pytest-cov==7.1.0; extra == "tests"', 'pytest>=6.2.0; extra == "tests"']
+  cp311_linux_wheels=['pyvista_vector-0.3.0-py3-none-manylinux_2_24_aarch64.manylinux_2_28_aarch64.whl', 'pyvista_vector-0.3.0-py3-none-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl'] total_files=6
+### rdkit
+  name=rdkit version=2026.9.3 requires_python=None
+  license_field='BSD-3-Clause'
+  license_classifiers=[]
+  project_urls={'Homepage': 'https://github.com/kuelumbus/rdkit-pypi', 'RDKit': 'http://rdkit.org/', 'RDKit on Github': 'https://github.com/rdkit/rdkit'}
+  summary='A collection of chemoinformatics and machine-learning software written in C++ and Python'
+  requires_dist=['numpy', 'Pillow']
+  cp311_linux_wheels=['rdkit-2026.9.3-cp311-cp311-manylinux_2_28_aarch64.whl', 'rdkit-2026.9.3-cp311-cp311-manylinux_2_28_x86_64.whl'] total_files=25
+### xenopict
+  name=xenopict version=0.3 requires_python=>=3.9
+  license_field=''
+  license_classifiers=['License :: OSI Approved :: MIT License']
+  project_urls={'Bug Tracker': 'https://github.com/swamidass/xenopict/issues', 'Homepage': 'https://github.com/swamidass/xenopict'}
+  summary='A Python library for drawing chemical structures'
+  requires_dist=['colorcet>=3.1.0', 'lxml>=5.3.1', 'matplotlib>=3.9.4', 'networkx>=3.2.1', 'numpy>=1.26.0', 'pydantic>=2.11.1', 'rdkit>=2023.9.1', 'shapely>=2.0.7', 'simplejson>=3.20.1', 'jinja2>=3.1.0; extra == "pandas"', 'pandas>=2.2.3; extra == "pandas"']
+  cp311_linux_wheels=['xenopict-0.3-py3-none-any.whl'] total_files=2
+### molpic: HTTP 404 — NOT FOUND on PyPI
+### MolPic: HTTP 404 — NOT FOUND on PyPI
+### biopython
+  name=biopython version=1.89 requires_python=>=3.10
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Documentation': 'https://biopython.org/wiki/Documentation', 'Homepage': 'https://biopython.org/', 'Source': 'https://github.com/biopython/biopython/', 'Tracker': 'https://github.com/biopython/biopython/issues'}
+  summary='Freely available tools for computational molecular biology.'
+  requires_dist=['numpy']
+  cp311_linux_wheels=['biopython-1.89-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl', 'biopython-1.89-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl'] total_files=48
+### iplotx
+  name=iplotx version=1.9.0 requires_python=>=3.10
+  license_field='MIT'
+  license_classifiers=['License :: OSI Approved :: MIT License']
+  project_urls={'Bug Tracker': 'https://github.com/fabilab/iplotx/issues', 'Changelog': 'https://github.com/fabilab/iplotx/blob/main/CHANGELOG.md', 'Documentation': 'https://readthedocs.org/iplotx', 'Homepage': 'https://github.com/fabilab/iplotx', 'Repository': 'https://github.com/fabilab/iplotx.git'}
+  summary='Universal network and tree visualisation library.'
+  requires_dist=['matplotlib>=3.10.1', 'numpy>=2.0.0', 'pandas>=2.0.0', 'igraph>=0.11.0; extra == "igraph"', 'networkx>=2.0.0; extra == "networkx"']
+  cp311_linux_wheels=['iplotx-1.9.0-py3-none-any.whl'] total_files=2
+### dna_features_viewer
+  name=dna-features-viewer version=3.1.5 requires_python=None
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Homepage': 'https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer'}
+  summary='Plot features from DNA sequences (e.g. Genbank) with Python'
+  requires_dist=['matplotlib>=3', 'Biopython', 'packaging']
+  cp311_linux_wheels=['dna_features_viewer-3.1.5-py3-none-any.whl'] total_files=2
+### cnsplots
+  name=cnsplots version=0.8.0 requires_python=<4.0,>=3.10
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Documentation': 'https://cnsplots.farid.one', 'Homepage': 'https://github.com/faridrashidi/cnsplots', 'Issues': 'https://github.com/faridrashidi/cnsplots/issues', 'Repository': 'https://github.com/faridrashidi/cnsplots'}
+  summary='A comprehensive plotting library for bioinformatics and data visualization'
+  requires_dist=['adjustText', 'anndata', 'biopython', 'comprisk<0.9,>=0.7', 'gseapy', 'lifelines>=0.30', 'lxml', 'matplotlib>=3.10', 'matplotlib-venn', 'natsort', 'num2tex', 'numpy', 'palettable', 'pandas', 'patsy', 'pycomplexheatmap<1.9,>=1.8.4', 'scanpy', 'scikit-learn', 'scipy', 'seaborn>=0.13.2', 'statannotations<0.8,>=0.7.2', 'statsmodels', 'upsetplot', 'cnsplots[docs,lint,notebook,release,test]; extra == "dev"', 'fastcluster; extra == "test"', 'pytest; extra == "test"', 'pytest-cov; extra == "test"', 'pytest-mpl<0.20,>=0.19; extra == "test"', 'sphinx<9; python_version < "3.11" and extra == "test"', 'sphinx<9.1,>=9; python_version >= "3.11" and extra == "test"', 'sphinx-gallery; extra == "test"', 'fastcluster; extra == "docs"', 'glasbey; extra == "docs"', 'furo; extra == "docs"', 'myst-parser; extra == "docs"', 'sphinx<9; python_version < "3.11" and extra == "docs"', 'sphinx<9.1,>=9; python_version >= "3.11" and extra == "docs"', 'sphinx-autodoc-typehints; extra == "docs"', 'sphinx-copybutton; extra == "docs"', 'sphinx-design; extra == "docs"', 'sphinx-gallery; extra == "docs"', 'sphinx-multiversion; extra == "docs"', 'sphinx-sitemap; extra == "docs"', 'cnsplots[test]; extra == "lint"', 'pre-commit; extra == "lint"', 'ty; extra == "lint"', 'ipykernel; extra == "notebook"', 'bump-my-version; extra == "release"']
+  cp311_linux_wheels=['cnsplots-0.8.0-py3-none-any.whl'] total_files=2
+### paperplot
+  name=paperplot version=0.4.6 requires_python=>=3.6
+  license_field=''
+  license_classifiers=[]
+  project_urls={'Homepage': 'https://gitee.com/geo-tech/paper-plot.git'}
+  summary='A plot lib for SCI paper with fixed style.'
+  requires_dist=None
+  cp311_linux_wheels=['paperplot-0.4.6-py3-none-any.whl'] total_files=2

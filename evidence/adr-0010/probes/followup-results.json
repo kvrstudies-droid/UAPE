@@ -1,0 +1,239 @@
+[
+ {
+  "probe": "a6_asym_default",
+  "ms": 9.4,
+  "bytes": 8587,
+  "sha256": "16d9883fd5d07c5a1f3a53ee718351b766da8ec4d1548f091aad2e7efec075b8"
+ },
+ {
+  "probe": "a6_asym_flush",
+  "ms": 15.9,
+  "bytes": 8745,
+  "sha256": "797693c1b70e8866244b5fe570ecc78c7437eab6d5b86b6c34a577e1981834aa"
+ },
+ {
+  "probe": "A6-asymmetric",
+  "default": {
+   "left": 59.91,
+   "right": 236.49,
+   "margin_line": 440.0
+  },
+  "flush": {
+   "left": 59.91,
+   "right": 236.49,
+   "margin_line": 440.0
+  }
+ },
+ {
+  "probe": "a7_default",
+  "ms": 9.7,
+  "bytes": 9821,
+  "sha256": "37ada523da63ffe5727a3428dcec8509528faf9613c662244f7f29b3741f1ac3"
+ },
+ {
+  "probe": "a7_flush",
+  "ms": 27.5,
+  "bytes": 10313,
+  "sha256": "fc88ba73c35b316e8150a5f294f54de9576decb1366bd83ba5d07d807f72acd6"
+ },
+ {
+  "probe": "A7-gap-metrics",
+  "default": {
+   "n_lines": 30,
+   "max_gap": 6.46,
+   "gaps": [
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51
+   ]
+  },
+  "flush": {
+   "n_lines": 30,
+   "max_gap": 6.46,
+   "gaps": [
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51,
+    6.46,
+    1.51,
+    1.51,
+    1.51,
+    1.51
+   ]
+  }
+ },
+ {
+  "probe": "f_tysty_pdf",
+  "ms": 108.9,
+  "bytes": 19968,
+  "sha256": "a8155df2276de2c6ae7197ae200c4cf295cefa92d847e8d83f53902b5d4549b4"
+ },
+ {
+  "probe": "F-pdf",
+  "checks": {
+   "notebook_title": true,
+   "sub_entry": true,
+   "body": true
+  },
+  "pages": 2
+ },
+ {
+  "probe": "F-html",
+  "result": "accepted",
+  "bytes": 4505
+ },
+ {
+  "probe": "g_latexy",
+  "ms": 126.6,
+  "bytes": 53308,
+  "sha256": "5e3bb2e0661062914a3bb9afdd58fbde7424ae5c7ec03710e0e546d6ef7ce56d"
+ },
+ {
+  "probe": "G-latexy",
+  "checks": {
+   "part": true,
+   "chapter": true,
+   "outline": true,
+   "bib": true,
+   "appendix": true
+  },
+  "pages": 10
+ },
+ {
+  "probe": "H-minbook",
+  "error": "missing argument: body"
+ },
+ {
+  "probe": "E-pagemaker",
+  "gs_present": false,
+  "inject_result": {
+   "ok": false,
+   "reason": "gs missing",
+   "tool": "gs"
+  },
+  "maybe_result": {
+   "ok": false,
+   "reason": "sRGB ICC profile not found"
+  }
+ },
+ {
+  "probe": "TOTAL_RUNTIME_S",
+  "seconds": 0.51
+ },
+ {
+  "probe": "A6b-fullcols",
+  "default": {
+   "left": 436.61,
+   "right": 436.61,
+   "margin_line": 440.0
+  },
+  "flush": {
+   "left": 436.61,
+   "right": 436.61,
+   "margin_line": 440.0
+  },
+  "gaps_default": {
+   "n": 68,
+   "max": 1.51,
+   "sum": -299.01
+  },
+  "gaps_flush": {
+   "n": 68,
+   "max": 1.51,
+   "sum": -299.01
+  },
+  "pages": [
+   2,
+   2
+  ]
+ },
+ {
+  "probe": "A7b-gaps",
+  "default": {
+   "n": 32,
+   "max": 6.46,
+   "sum": 71.56
+  },
+  "flush": {
+   "n": 32,
+   "max": 7.34,
+   "sum": 75.96
+  }
+ },
+ {
+  "probe": "H-minbook-retry",
+  "checks": {
+   "chapter": true,
+   "section": true,
+   "appendix": true,
+   "title": true
+  },
+  "pages": 13
+ },
+ {
+  "probe": "A6c-multipara-twocol",
+  "pages_default": 5,
+  "pages_flush": 5,
+  "page1_default": {
+   "left": 439.69,
+   "right": 439.69,
+   "margin_line": 440.0
+  },
+  "page1_flush": {
+   "left": 442.21,
+   "right": 442.21,
+   "margin_line": 440.0
+  },
+  "ink_outside": {
+   "default": [],
+   "flush": []
+  }
+ }
+]

@@ -1,0 +1,18 @@
+[a6b_default] 10360b 10.9ms
+[a6b_flush] 10439b 10.7ms
+A6b page1 default: {'left': 436.61, 'right': 436.61, 'margin_line': 440.0} flush: {'left': 436.61, 'right': 436.61, 'margin_line': 440.0}
+A6b page1 line-gaps default: {'n': 68, 'max': 1.51, 'sum': -299.01} flush: {'n': 68, 'max': 1.51, 'sum': -299.01}
+[a7b_default] 12724b 11.3ms
+[a7b_flush] 13378b 23.2ms
+A7b gaps default: {'n': 32, 'max': 6.46, 'sum': 71.56} flush: {'n': 32, 'max': 7.34, 'sum': 75.96}
+[h_minbook] 160925b 43.2ms
+H checks: {'chapter': True, 'section': True, 'appendix': True, 'title': True} pages: 13
+saved
+[a6c_default] 21989b 17.6ms
+[a6c_flush] 24476b 71.1ms
+pages default/flush: 5 5
+A6c page1 default: {'left': 439.69, 'right': 439.69, 'margin_line': 440.0}
+A6c page1 flush:   {'left': 442.21, 'right': 442.21, 'margin_line': 440.0}
+A6c page2 default: {'left': 427.92, 'right': 427.92, 'margin_line': 440.0} flush: {'left': 442.21, 'right': 442.21, 'margin_line': 440.0}
+ink outside pages default/flush: [] []
+saved

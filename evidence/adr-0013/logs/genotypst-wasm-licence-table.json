@@ -1,0 +1,988 @@
+{
+ "alignment.wasm": [
+  {
+   "crate": "itoa",
+   "version": "1.0.18",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/itoa ()",
+   "embedded": true
+  },
+  {
+   "crate": "memchr",
+   "version": "2.8.3",
+   "licence": "Unlicense",
+   "source": "BurntSushi/memchr ()",
+   "embedded": true
+  },
+  {
+   "crate": "proc-macro2",
+   "version": "1.0.107",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/proc-macro2 ()",
+   "embedded": true
+  },
+  {
+   "crate": "quote",
+   "version": "1.0.47",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/quote ()",
+   "embedded": true
+  },
+  {
+   "crate": "seq-align",
+   "version": "0.1.0",
+   "licence": "MIT",
+   "source": "apcamargo/genotypst ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_core",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_derive",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_json",
+   "version": "1.0.151",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/json ()",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "3.0.3",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "unicode-ident",
+   "version": "1.0.24",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/unicode-ident ()",
+   "embedded": true
+  },
+  {
+   "crate": "venial",
+   "version": "0.5.0",
+   "licence": "MIT",
+   "source": "PoignardAzur/venial ()",
+   "embedded": true
+  },
+  {
+   "crate": "wasm-minimal-protocol",
+   "version": "0.2.0",
+   "licence": "Unlicense",
+   "source": "typst-community/wasm-minimal-protocol LICENSE text (public-domain dedication)",
+   "embedded": true
+  },
+  {
+   "crate": "zmij",
+   "version": "1.0.23",
+   "licence": "MIT",
+   "source": "dtolnay/zmij ()",
+   "embedded": true
+  }
+ ],
+ "genome_map.wasm": [
+  {
+   "crate": "aho-corasick",
+   "version": "1.1.4",
+   "licence": "Unlicense",
+   "source": "BurntSushi/aho-corasick ()",
+   "embedded": true
+  },
+  {
+   "crate": "anyhow",
+   "version": "1.0.104",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/anyhow ()",
+   "embedded": true
+  },
+  {
+   "crate": "approx",
+   "version": "0.5.1",
+   "licence": "MIT OR Apache-2.0",
+   "source": "japaric-archived/approx.rs LICENSE-MIT+LICENSE-APACHE (name=approx)",
+   "embedded": true
+  },
+  {
+   "crate": "autocfg",
+   "version": "1.5.1",
+   "licence": "Apache-2.0",
+   "source": "cuviper/autocfg ()",
+   "embedded": true
+  },
+  {
+   "crate": "bio",
+   "version": "3.0.0",
+   "licence": "MIT",
+   "source": "rust-bio/rust-bio ()",
+   "embedded": true
+  },
+  {
+   "crate": "bio-types",
+   "version": "1.0.4",
+   "licence": "MIT",
+   "source": "rust-bio/rust-bio-types Cargo.toml (name=bio-types)",
+   "embedded": true
+  },
+  {
+   "crate": "bit-set",
+   "version": "0.8.0",
+   "licence": "Apache-2.0",
+   "source": "adsizsey/bit-set ()",
+   "embedded": true
+  },
+  {
+   "crate": "bit-vec",
+   "version": "0.8.0",
+   "licence": "Apache-2.0",
+   "source": "contain-rs/bit-vec ()",
+   "embedded": true
+  },
+  {
+   "crate": "bv",
+   "version": "0.11.1",
+   "licence": "Apache-2.0",
+   "source": "tov/bv-rs /license endpoint",
+   "embedded": true
+  },
+  {
+   "crate": "bytecount",
+   "version": "0.6.9",
+   "licence": "Apache-2.0",
+   "source": "llogiq/bytecount ()",
+   "embedded": true
+  },
+  {
+   "crate": "bytemuck",
+   "version": "1.25.2",
+   "licence": "Apache-2.0",
+   "source": "Lokathor/bytemuck ()",
+   "embedded": true
+  },
+  {
+   "crate": "byteorder",
+   "version": "1.5.0",
+   "licence": "Unlicense",
+   "source": "BurntSushi/byteorder ()",
+   "embedded": true
+  },
+  {
+   "crate": "cfg-if",
+   "version": "1.0.4",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/cfg-if ()",
+   "embedded": true
+  },
+  {
+   "crate": "csv",
+   "version": "1.4.0",
+   "licence": "Unlicense (permissive)",
+   "source": "BurntSushi/rust-csv /license endpoint 2026-12-18",
+   "embedded": true
+  },
+  {
+   "crate": "csv-core",
+   "version": "0.1.13",
+   "licence": "Unlicense (permissive)",
+   "source": "BurntSushi/rust-csv /license endpoint 2026-12-18",
+   "embedded": true
+  },
+  {
+   "crate": "custom_derive",
+   "version": "0.1.7",
+   "licence": "MIT OR Apache-2.0",
+   "source": "DanielKeep/rust-custom-derive LICENSE dual text",
+   "embedded": true
+  },
+  {
+   "crate": "derefable",
+   "version": "0.1.0",
+   "licence": "UNVERIFIED",
+   "source": "no repository found (search no hit; crates.io blocked)",
+   "embedded": true
+  },
+  {
+   "crate": "derive-new",
+   "version": "0.6.0",
+   "licence": "MIT",
+   "source": "nrc/derive-new ()",
+   "embedded": true
+  },
+  {
+   "crate": "editdistancek",
+   "version": "1.0.2",
+   "licence": "MIT",
+   "source": "nkkarpov/editdistancek ()",
+   "embedded": true
+  },
+  {
+   "crate": "either",
+   "version": "1.17.0",
+   "licence": "Apache-2.0",
+   "source": "bluss/either ()",
+   "embedded": true
+  },
+  {
+   "crate": "enum-map",
+   "version": "2.7.3",
+   "licence": "MIT",
+   "source": "sugar700/enum-map README licence hint (repo migrated to Codeberg; GitHub mirror retained)",
+   "embedded": true
+  },
+  {
+   "crate": "enum-map-derive",
+   "version": "0.17.0",
+   "licence": "MIT",
+   "source": "sugar700/enum-map README licence hint (same workspace)",
+   "embedded": true
+  },
+  {
+   "crate": "equivalent",
+   "version": "1.0.2",
+   "licence": "Apache-2.0",
+   "source": "indexmap-rs/equivalent ()",
+   "embedded": true
+  },
+  {
+   "crate": "feature-probe",
+   "version": "0.1.1",
+   "licence": "Apache-2.0",
+   "source": "tov/feature-probe-rs /license endpoint",
+   "embedded": true
+  },
+  {
+   "crate": "fixedbitset",
+   "version": "0.5.7",
+   "licence": "Apache-2.0",
+   "source": "petgraph/fixedbitset ()",
+   "embedded": true
+  },
+  {
+   "crate": "foldhash",
+   "version": "0.1.5",
+   "licence": "Zlib",
+   "source": "orlp/foldhash ()",
+   "embedded": true
+  },
+  {
+   "crate": "fxhash",
+   "version": "0.2.1",
+   "licence": "Apache-2.0 OR MIT",
+   "source": "cbreeden/fxhash Cargo.toml (name=fxhash, license='Apache-2.0/MIT')",
+   "embedded": true
+  },
+  {
+   "crate": "genome-map",
+   "version": "0.1.0",
+   "licence": "MIT",
+   "source": "apcamargo/genotypst ()",
+   "embedded": true
+  },
+  {
+   "crate": "getrandom",
+   "version": "0.2.17",
+   "licence": "Apache-2.0",
+   "source": "rust-random/getrandom ()",
+   "embedded": true
+  },
+  {
+   "crate": "getset",
+   "version": "0.1.7",
+   "licence": "MIT",
+   "source": "jbaublitz/getset /license endpoint",
+   "embedded": true
+  },
+  {
+   "crate": "hashbrown",
+   "version": "0.15.5",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/hashbrown ()",
+   "embedded": true
+  },
+  {
+   "crate": "hashbrown",
+   "version": "0.17.1",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/hashbrown ()",
+   "embedded": true
+  },
+  {
+   "crate": "heck",
+   "version": "0.5.0",
+   "licence": "Apache-2.0",
+   "source": "withoutboats/heck /license endpoint 2026-12-18",
+   "embedded": true
+  },
+  {
+   "crate": "indexmap",
+   "version": "2.14.0",
+   "licence": "Apache-2.0",
+   "source": "indexmap-rs/indexmap ()",
+   "embedded": true
+  },
+  {
+   "crate": "itertools",
+   "version": "0.14.0",
+   "licence": "UNVERIFIED",
+   "source": "bluss/itertools, itertools-rs/itertools, itertools/itertools all HTTP 404; search no hit; crates.io blocked",
+   "embedded": true
+  },
+  {
+   "crate": "itertools-num",
+   "version": "0.1.3",
+   "licence": "Apache-2.0",
+   "source": "bluss/itertools-num ()",
+   "embedded": true
+  },
+  {
+   "crate": "itoa",
+   "version": "1.0.18",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/itoa ()",
+   "embedded": true
+  },
+  {
+   "crate": "lazy_static",
+   "version": "1.5.0",
+   "licence": "Apache-2.0",
+   "source": "rust-lang-nursery/lazy-static.rs ()",
+   "embedded": true
+  },
+  {
+   "crate": "libc",
+   "version": "0.2.189",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/libc ()",
+   "embedded": true
+  },
+  {
+   "crate": "libm",
+   "version": "0.2.16",
+   "licence": "MIT OR Apache-2.0",
+   "source": "rust-lang/libm LICENSE.txt dual text",
+   "embedded": true
+  },
+  {
+   "crate": "matrixmultiply",
+   "version": "0.3.11",
+   "licence": "Apache-2.0",
+   "source": "bluss/matrixmultiply ()",
+   "embedded": true
+  },
+  {
+   "crate": "memchr",
+   "version": "2.8.3",
+   "licence": "Unlicense",
+   "source": "BurntSushi/memchr ()",
+   "embedded": true
+  },
+  {
+   "crate": "multimap",
+   "version": "0.10.1",
+   "licence": "MIT OR Apache-2.0",
+   "source": "havarnov/multimap LICENSE-MIT+LICENSE-APACHE",
+   "embedded": true
+  },
+  {
+   "crate": "nalgebra",
+   "version": "0.33.3",
+   "licence": "Apache-2.0",
+   "source": "dimforge/nalgebra ()",
+   "embedded": true
+  },
+  {
+   "crate": "ndarray",
+   "version": "0.16.1",
+   "licence": "Apache-2.0",
+   "source": "rust-ndarray/ndarray ()",
+   "embedded": true
+  },
+  {
+   "crate": "newtype_derive",
+   "version": "0.1.6",
+   "licence": "AGPL-3.0",
+   "source": "davidbarsky/newtype-derive ()",
+   "embedded": true
+  },
+  {
+   "crate": "num-bigint",
+   "version": "0.4.8",
+   "licence": "Apache-2.0",
+   "source": "rust-num/num-bigint ()",
+   "embedded": true
+  },
+  {
+   "crate": "num-complex",
+   "version": "0.4.6",
+   "licence": "Apache-2.0",
+   "source": "rust-num/num-complex ()",
+   "embedded": true
+  },
+  {
+   "crate": "num-integer",
+   "version": "0.1.46",
+   "licence": "Apache-2.0",
+   "source": "rust-num/num-integer ()",
+   "embedded": true
+  },
+  {
+   "crate": "num-rational",
+   "version": "0.4.2",
+   "licence": "Apache-2.0",
+   "source": "rust-num/num-rational ()",
+   "embedded": true
+  },
+  {
+   "crate": "num-traits",
+   "version": "0.2.19",
+   "licence": "Apache-2.0",
+   "source": "rust-num/num-traits ()",
+   "embedded": true
+  },
+  {
+   "crate": "ordered-float",
+   "version": "5.3.0",
+   "licence": "MIT",
+   "source": "reem/rust-ordered-float Cargo.toml (name=ordered-float)",
+   "embedded": true
+  },
+  {
+   "crate": "paste",
+   "version": "1.0.15",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/paste ()",
+   "embedded": true
+  },
+  {
+   "crate": "petgraph",
+   "version": "0.8.3",
+   "licence": "Apache-2.0",
+   "source": "petgraph/petgraph ()",
+   "embedded": true
+  },
+  {
+   "crate": "portable-atomic",
+   "version": "1.14.0",
+   "licence": "Apache-2.0",
+   "source": "taiki-e/portable-atomic ()",
+   "embedded": true
+  },
+  {
+   "crate": "portable-atomic-util",
+   "version": "0.2.7",
+   "licence": "Apache-2.0",
+   "source": "taiki-e/portable-atomic ()",
+   "embedded": true
+  },
+  {
+   "crate": "ppv-lite86",
+   "version": "0.2.21",
+   "licence": "MIT OR Apache-2.0",
+   "source": "deepin-community/rust-ppv-lite86 debian/copyright (upstream cryptocorrosion/cryptocorrosion @4b1e1d65) + LICENSE-MIT/LICENSE-APACHE",
+   "embedded": true
+  },
+  {
+   "crate": "proc-macro2",
+   "version": "0.4.30",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/proc-macro2 ()",
+   "embedded": true
+  },
+  {
+   "crate": "proc-macro2",
+   "version": "1.0.107",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/proc-macro2 ()",
+   "embedded": true
+  },
+  {
+   "crate": "quote",
+   "version": "0.6.13",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/quote ()",
+   "embedded": true
+  },
+  {
+   "crate": "quote",
+   "version": "1.0.47",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/quote ()",
+   "embedded": true
+  },
+  {
+   "crate": "rand",
+   "version": "0.8.7",
+   "licence": "Apache-2.0",
+   "source": "rust-random/rand ()",
+   "embedded": true
+  },
+  {
+   "crate": "rand_chacha",
+   "version": "0.3.1",
+   "licence": "Apache-2.0",
+   "source": "rust-random/rand ()",
+   "embedded": true
+  },
+  {
+   "crate": "rand_core",
+   "version": "0.6.4",
+   "licence": "Apache-2.0",
+   "source": "rust-random/rand ()",
+   "embedded": true
+  },
+  {
+   "crate": "rand_distr",
+   "version": "0.4.3",
+   "licence": "Apache-2.0",
+   "source": "rust-random/rand /license endpoint",
+   "embedded": true
+  },
+  {
+   "crate": "rawpointer",
+   "version": "0.2.1",
+   "licence": "Apache-2.0",
+   "source": "bluss/rawpointer ()",
+   "embedded": true
+  },
+  {
+   "crate": "regex",
+   "version": "1.13.1",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/regex ()",
+   "embedded": true
+  },
+  {
+   "crate": "regex-automata",
+   "version": "0.4.16",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/regex ()",
+   "embedded": true
+  },
+  {
+   "crate": "regex-syntax",
+   "version": "0.8.11",
+   "licence": "Apache-2.0",
+   "source": "rust-lang/regex ()",
+   "embedded": true
+  },
+  {
+   "crate": "rustc_version",
+   "version": "0.1.7",
+   "licence": "UNVERIFIED",
+   "source": "sfackler/rustc-version 404; rust-dev-tools/rustc-version name match but no licence field/files; crates.io blocked",
+   "embedded": true
+  },
+  {
+   "crate": "rustversion",
+   "version": "1.0.23",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/rustversion ()",
+   "embedded": true
+  },
+  {
+   "crate": "ryu",
+   "version": "1.0.23",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/ryu ()",
+   "embedded": true
+  },
+  {
+   "crate": "safe_arch",
+   "version": "0.7.4",
+   "licence": "Apache-2.0",
+   "source": "Lokathor/safe_arch ()",
+   "embedded": true
+  },
+  {
+   "crate": "semver",
+   "version": "0.1.20",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/semver ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_core",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_derive",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_json",
+   "version": "1.0.151",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/json ()",
+   "embedded": true
+  },
+  {
+   "crate": "simba",
+   "version": "0.9.1",
+   "licence": "Apache-2.0",
+   "source": "dimforge/simba ()",
+   "embedded": true
+  },
+  {
+   "crate": "statrs",
+   "version": "0.18.0",
+   "licence": "MIT",
+   "source": "statrs-dev/statrs Cargo.toml (name=statrs)",
+   "embedded": true
+  },
+  {
+   "crate": "strum",
+   "version": "0.26.3",
+   "licence": "MIT",
+   "source": "Peternator7/strum ()",
+   "embedded": true
+  },
+  {
+   "crate": "strum_macros",
+   "version": "0.26.4",
+   "licence": "MIT",
+   "source": "Peternator7/strum ()",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "0.15.44",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "2.0.119",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "3.0.3",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror",
+   "version": "1.0.69",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror",
+   "version": "2.0.19",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror-impl",
+   "version": "1.0.69",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror-impl",
+   "version": "2.0.19",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "triple_accel",
+   "version": "0.4.0",
+   "licence": "MIT",
+   "source": "Daniel-Liu-c0deb0t/triple_accel ()",
+   "embedded": true
+  },
+  {
+   "crate": "typenum",
+   "version": "1.20.1",
+   "licence": "MIT OR Apache-2.0",
+   "source": "paholg/typenum LICENSE+LICENSE-APACHE+LICENSE-MIT",
+   "embedded": true
+  },
+  {
+   "crate": "unicode-ident",
+   "version": "1.0.24",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/unicode-ident ()",
+   "embedded": true
+  },
+  {
+   "crate": "unicode-xid",
+   "version": "0.1.0",
+   "licence": "MIT OR Apache-2.0",
+   "source": "unicode-rs/unicode-xid LICENSE-APACHE+LICENSE-MIT",
+   "embedded": true
+  },
+  {
+   "crate": "vec_map",
+   "version": "0.8.2",
+   "licence": "MIT OR Apache-2.0",
+   "source": "contain-rs/vec-map Cargo.toml (name=vec_map)",
+   "embedded": true
+  },
+  {
+   "crate": "venial",
+   "version": "0.5.0",
+   "licence": "MIT",
+   "source": "PoignardAzur/venial ()",
+   "embedded": true
+  },
+  {
+   "crate": "wasi",
+   "version": "0.11.1+wasi-snapshot-preview1",
+   "licence": "MIT or Apache-2.0 (permissive either way)",
+   "source": "rustwasm/wasi /license endpoint MIT; alternative candidate bytecodealliance/wasi Apache-2.0; crates.io repo field blocked",
+   "embedded": true
+  },
+  {
+   "crate": "wasm-minimal-protocol",
+   "version": "0.2.0",
+   "licence": "Unlicense",
+   "source": "typst-community/wasm-minimal-protocol LICENSE text (public-domain dedication)",
+   "embedded": true
+  },
+  {
+   "crate": "wide",
+   "version": "0.7.33",
+   "licence": "Apache-2.0",
+   "source": "Lokathor/wide ()",
+   "embedded": true
+  },
+  {
+   "crate": "zerocopy",
+   "version": "0.8.55",
+   "licence": "Apache-2.0",
+   "source": "google/zerocopy ()",
+   "embedded": true
+  },
+  {
+   "crate": "zerocopy-derive",
+   "version": "0.8.55",
+   "licence": "Apache-2.0",
+   "source": "google/zerocopy ()",
+   "embedded": true
+  },
+  {
+   "crate": "zmij",
+   "version": "1.0.23",
+   "licence": "MIT",
+   "source": "dtolnay/zmij ()",
+   "embedded": true
+  }
+ ],
+ "tree.wasm": [
+  {
+   "crate": "identity-hash",
+   "version": "0.1.0",
+   "licence": "UNVERIFIED",
+   "source": "no matching repository found (search candidates belong to other crates)",
+   "embedded": true
+  },
+  {
+   "crate": "itoa",
+   "version": "1.0.18",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/itoa ()",
+   "embedded": true
+  },
+  {
+   "crate": "memchr",
+   "version": "2.8.3",
+   "licence": "Unlicense",
+   "source": "BurntSushi/memchr ()",
+   "embedded": true
+  },
+  {
+   "crate": "newick",
+   "version": "0.11.0",
+   "licence": "LGPL-3.0-or-later",
+   "source": "delehef/newick tag v0.11.0 Cargo.toml license field (exact embedded version)",
+   "embedded": true
+  },
+  {
+   "crate": "pest",
+   "version": "2.8.8",
+   "licence": "UNVERIFIED",
+   "source": "pest-rs/pest LICENSE files (dual) 2026-12-18",
+   "embedded": true
+  },
+  {
+   "crate": "pest_derive",
+   "version": "2.8.8",
+   "licence": "Apache-2.0",
+   "source": "pest-parser/pest ()",
+   "embedded": true
+  },
+  {
+   "crate": "pest_generator",
+   "version": "2.8.8",
+   "licence": "Apache-2.0",
+   "source": "pest-parser/pest ()",
+   "embedded": true
+  },
+  {
+   "crate": "pest_meta",
+   "version": "2.8.8",
+   "licence": "Apache-2.0",
+   "source": "pest-parser/pest ()",
+   "embedded": true
+  },
+  {
+   "crate": "proc-macro2",
+   "version": "1.0.107",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/proc-macro2 ()",
+   "embedded": true
+  },
+  {
+   "crate": "quote",
+   "version": "1.0.47",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/quote ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_core",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_derive",
+   "version": "1.0.229",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/serde ()",
+   "embedded": true
+  },
+  {
+   "crate": "serde_json",
+   "version": "1.0.151",
+   "licence": "Apache-2.0",
+   "source": "serde-rs/json ()",
+   "embedded": true
+  },
+  {
+   "crate": "sorbus",
+   "version": "0.12.1",
+   "licence": "LGPL-3.0-or-later",
+   "source": "delehef/sorbus tag v0.12.1 Cargo.toml license field (exact embedded version)",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "2.0.119",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "syn",
+   "version": "3.0.3",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/syn ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror",
+   "version": "1.0.69",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "thiserror-impl",
+   "version": "1.0.69",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/thiserror ()",
+   "embedded": true
+  },
+  {
+   "crate": "tree",
+   "version": "0.1.0",
+   "licence": "MIT",
+   "source": "apcamargo/genotypst ()",
+   "embedded": true
+  },
+  {
+   "crate": "ucd-trie",
+   "version": "0.1.7",
+   "licence": "MIT OR Apache-2.0",
+   "source": "HUST-OS/ucd-trie Cargo.toml (name=ucd-trie, repository=BurntSushi/ucd-generate; root LICENSE-MIT+LICENSE-APACHE)",
+   "embedded": true
+  },
+  {
+   "crate": "unicode-ident",
+   "version": "1.0.24",
+   "licence": "Apache-2.0",
+   "source": "dtolnay/unicode-ident ()",
+   "embedded": true
+  },
+  {
+   "crate": "venial",
+   "version": "0.5.0",
+   "licence": "MIT",
+   "source": "PoignardAzur/venial ()",
+   "embedded": true
+  },
+  {
+   "crate": "wasm-minimal-protocol",
+   "version": "0.2.0",
+   "licence": "Unlicense",
+   "source": "typst-community/wasm-minimal-protocol LICENSE text (public-domain dedication)",
+   "embedded": true
+  },
+  {
+   "crate": "zmij",
+   "version": "1.0.23",
+   "licence": "MIT",
+   "source": "dtolnay/zmij ()",
+   "embedded": true
+  }
+ ]
+}

@@ -1,0 +1,79 @@
+{
+ "a2a_ua1": {
+  "accepted": false,
+  "error": "PDF/UA-1 error: missing document title"
+ },
+ "a2b_ua1": {
+  "accepted": false,
+  "error": "PDF/UA-1 error: missing document title"
+ },
+ "a2u_ua1": {
+  "accepted": false,
+  "error": "PDF/UA-1 error: missing document title"
+ },
+ "a4_ua1": {
+  "accepted": false,
+  "error": "PDF standards error: HintedString([\"PDF/A-4 and PDF/UA-1 are mutually incompatible because they do not have any overlapping PDF versions\", \"PDF/A-4 requires version PDF 2.0\", \"PDF/UA-1 requires a version between PDF 1.4 and PDF 1.7\"])"
+ },
+ "a4": {
+  "accepted": true,
+  "sha256": "1020a926e2ff07be4c409094a577d867e8ded8523a29264bfee66d78b3c1dd92",
+  "bytes": 8233
+ },
+ "a2b": {
+  "accepted": true,
+  "sha256": "7d3ce56950b69bcdb1c96e090fe3fd8e96d62ef43e41eab95cc27c7bc8286f9e",
+  "bytes": 10656
+ },
+ "a2u": {
+  "accepted": true,
+  "sha256": "ab58722ef8551b672806b2e0856e226adecc864dc790958bad703ddd47d33f96",
+  "bytes": 10656
+ },
+ "a2a": {
+  "accepted": true,
+  "sha256": "deeac45821c0a9d7d1cda5e1e78170fa833bad3b13a4ae536cde5facec497e12",
+  "bytes": 10663
+ },
+ "plain": {
+  "accepted": true,
+  "sha256": "30866755ac2630facc9c18662df6d9b7bf5de889104912a258b10b3bae578851",
+  "bytes": 6977
+ },
+ "a2a_ua1_t": {
+  "accepted": true,
+  "sha256": "0867e0c929f26bedbdf60edf7fc82fdcdbafd26753ef5b79cb37fc057f1cc66b",
+  "bytes": 11551
+ },
+ "a2b_ua1_t": {
+  "accepted": true,
+  "sha256": "27294a7b98654ed4db2d803d7083e9fad816b5f751fe47c2689f7c7b9690c529",
+  "bytes": 11551
+ },
+ "a2u_ua1_t": {
+  "accepted": true,
+  "sha256": "07be927f518313453c97fdfc1e18c29fdf54c1db9fdea64c440be85562aac96e",
+  "bytes": 11551
+ },
+ "plain_t": {
+  "accepted": true,
+  "sha256": "9ba45be3fb3d505d8f54e802a2792250b45b515c9a547c88fb0da1167456711c",
+  "bytes": 7112
+ },
+ "a2b_t": {
+  "accepted": true,
+  "sha256": "15d13b311bec191c210d12c976aef601e494caad6e355ffee8bcd5988ee515d1",
+  "bytes": 10790
+ },
+ "a2a_t": {
+  "accepted": true,
+  "sha256": "7c4eca00f51cd4c8bbfabfc57a2649d5586f81452555b34378a599170aae0717",
+  "bytes": 10797
+ },
+ "a2b_untagged": {
+  "accepted": true,
+  "sha256": "38aba937a994b7a4fab556a22dfe6bf0660430831a0dfc7e7a0a99d43e0ac55c",
+  "bytes": 10287,
+  "note": "pdf_tags=False"
+ }
+}

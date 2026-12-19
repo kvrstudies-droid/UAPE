@@ -75,13 +75,14 @@ geometry; equality required; disagreement → `LCC-REC-001` with both values
 channel only; figure-ink collisions = `vision_critic` only (§8.5 boundary
 control).
 
-## Failure codes (exactly these 12)
+## Failure codes (exactly these 14)
 
 `LCC-CLS-001` classification · `LCC-MSR-001` measurement ·
 `LCC-CST-001` constraint · `LCC-OVF-001` overflow · `LCC-OVL-001`
 overlap · `LCC-FNT-001` font · `LCC-IMG-001` image · `LCC-DET-001`
 determinism · `LCC-ACC-001` accessibility · `LCC-SCH-001` schema ·
-`LCC-BGT-001` page budget · `LCC-REC-001` cross-channel disagreement.
+`LCC-BGT-001` page budget · `LCC-REC-001` cross-channel disagreement · `LCC-ENG-001` layout-energy evaluation (§14, amendment A2) ·
+`LCC-PRN-001` external PDF/X conversion unavailable/failed (§15.6, amendment A3).
 
 ## Baseline & calibration provenance (R-LCC-11.3 / R-LCC-7.6)
 
