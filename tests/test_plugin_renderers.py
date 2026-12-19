@@ -1,0 +1,277 @@
+"""Phases 5–6 contract: sandboxed-python plugin renderers.
+
+schemdraw / rdkit (optional extras) and the reasoning/verbal dialects
+(venn, syllogism, pattern-matrix) all run through the existing
+ast_guard -> bwrap/prlimit-or-restricted pipeline, audit both outputs, and
+fail-degraded with bounded diagnostics.  Strict mode fails closed when
+bwrap/prlimit are absent (mission rule 4).
+"""
+
+import importlib.util
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from uape_layout.ast_guard import (
+    StemSecurityViolation,
+    validate_plugin_worker_ast,
+    validate_stem_ast,
+)
+from uape_layout.plugin_pipeline import (
+    _rdkit_code,
+    _schemdraw_code,
+    _scrub_env,
+    render_plugin_figure,
+)
+from uape_layout.figure_ir import parse_fence
+from uape_layout.rendering_harness import FigureRenderError, FigureSpecError, audit_svg
+from uape_layout.stem_runner import SandboxPolicy
+
+AUTO = SandboxPolicy(mode="auto")
+
+SCHEMDRAW = """
+title: RC filter
+elements:
+  - {ref: R1, type: resistor, label: 10k, at: [0, 0], rotation: 0}
+  - {ref: C1, type: capacitor, label: 100n, at: [4, 0], rotation: 0}
+nets:
+  - {name: out, members: [R1, C1]}
+"""
+
+RDKIT = """
+title: Aspirin
+smiles: "CC(=O)Oc1ccccc1C(=O)O"
+"""
+
+VENN = """
+sets:
+  - {id: A, label: Physics, size: 30}
+  - {id: B, label: Chemistry, size: 25}
+intersections: {AB: 10}
+"""
+
+MATRIX = """
+rows: [Row 1, Row 2]
+columns: [C1, C2, C3]
+cells: [["●", "○", "✓"], ["×", "◆", "-"]]
+"""
+
+SYLLOGISM = """
+premises:
+  - All A are B.
+  - All B are C.
+terms: [A, B, C]
+"""
+
+HAS_SCHEMDRAW = importlib.util.find_spec("schemdraw") is not None
+HAS_RDKIT = importlib.util.find_spec("rdkit") is not None
+
+
+# ---------------------------------------------------------------- reasoning/verbal
+
+def test_reasoning_dialects_render_and_are_deterministic() -> None:
+    for fence, code in (("venn", VENN), ("pattern-matrix", MATRIX), ("syllogism", SYLLOGISM)):
+        svg1, width_pt, alt = render_plugin_figure(fence, code, policy=AUTO)
+        svg2, _, _ = render_plugin_figure(fence, code, policy=AUTO)
+        assert svg1 == svg2, fence
+        audit_svg(svg1)
+        assert 240.0 <= width_pt <= 420.0
+        assert alt
+
+
+def test_reasoning_labels_render_verbatim() -> None:
+    svg, _, alt = render_plugin_figure("pattern-matrix", MATRIX, policy=AUTO)
+    assert "Row 1" in alt and "C3" in alt
+
+
+# ---------------------------------------------------------------- schemdraw
+
+@pytest.mark.skipif(not HAS_SCHEMDRAW, reason="schemdraw extra not installed")
+def test_schemdraw_renders_deterministic_svg() -> None:
+    svg1, _, alt = render_plugin_figure("schemdraw", SCHEMDRAW, policy=AUTO)
+    svg2, _, _ = render_plugin_figure("schemdraw", SCHEMDRAW, policy=AUTO)
+    assert svg1 == svg2, "ADR-0013 §2.2 determinism control must hold"
+    audit_svg(svg1)
+    assert "R1" in alt and "C1" in alt
+
+
+@pytest.mark.skipif(not HAS_SCHEMDRAW, reason="schemdraw extra not installed")
+def test_schemdraw_netlist_fallback_lists_components() -> None:
+    from uape_layout.plugin_pipeline import plugin_semantic_blocks
+
+    blocks = plugin_semantic_blocks("schemdraw", SCHEMDRAW, "fig1", "en", None)
+    assert [b.type for b in blocks] == ["table"]
+
+
+# ---------------------------------------------------------------- rdkit
+
+@pytest.mark.skipif(not HAS_RDKIT, reason="rdkit extra not installed")
+def test_rdkit_renders_deterministic_svg() -> None:
+    svg1, _, alt = render_plugin_figure("rdkit", RDKIT, policy=AUTO)
+    svg2, _, _ = render_plugin_figure("rdkit", RDKIT, policy=AUTO)
+    assert svg1 == svg2
+    audit_svg(svg1)
+    assert "CC(=O)Oc1ccccc1C(=O)O" in alt
+
+
+@pytest.mark.skipif(not HAS_RDKIT, reason="rdkit extra not installed")
+def test_rdkit_invalid_smiles_fails_closed() -> None:
+    with pytest.raises(FigureRenderError):
+        render_plugin_figure("rdkit", "smiles: 'C(C'", policy=AUTO)
+
+
+def test_rdkit_worker_uses_verified_api_only() -> None:
+    code = _rdkit_code(parse_fence("rdkit", RDKIT))
+    assert "Draw.MolToSVG" in code
+    assert "rdMolDraw2D" not in code
+
+
+def test_schemdraw_worker_never_executes_user_python() -> None:
+    code = _schemdraw_code(parse_fence("schemdraw", SCHEMDRAW))
+    validate_plugin_worker_ast(code)
+    # labels are string-escaped, never interpolated as code
+    assert "label('10k')" in code
+
+
+# ---------------------------------------------------------------- security
+
+def test_strict_mode_fails_closed_without_bwrap() -> None:
+    if os.system("command -v bwrap >/dev/null 2>&1") == 0:
+        pytest.skip("bwrap present: fail-closed path not exercisable")
+    with pytest.raises(FigureRenderError) as excinfo:
+        render_plugin_figure("venn", VENN)  # default policy = strict_bwrap
+    assert "fail-closed" in str(excinfo.value)
+
+
+def test_generated_mpl_body_passes_the_stem_ast_guard() -> None:
+    from uape_layout.plugin_pipeline import _pattern_matrix_code, _syllogism_code, _venn_code
+
+    for body in (
+        _venn_code(parse_fence("venn", VENN)),
+        _syllogism_code(parse_fence("syllogism", SYLLOGISM)),
+        _pattern_matrix_code(parse_fence("pattern-matrix", MATRIX)),
+    ):
+        validate_stem_ast(body)  # user-influenced body, existing guard
+
+
+def test_ast_guard_rejects_escape_attempts() -> None:
+    for bad in (
+        "import socket\n",
+        "__import__('os').system('id')\n",
+        "open('/etc/passwd')\n",
+        "eval('1')\n",
+        "getattr(object, '__class__')\n",
+    ):
+        with pytest.raises(StemSecurityViolation):
+            validate_stem_ast(bad)
+        with pytest.raises(StemSecurityViolation):
+            validate_plugin_worker_ast(bad)
+
+
+def test_worker_env_is_scrubbed() -> None:
+    scrubbed = _scrub_env({"SECRET_TOKEN": "abc", "AWS_SECRET_ACCESS_KEY": "xyz", "MPLCONFIGDIR": "/tmp"})
+    assert "SECRET_TOKEN" not in scrubbed
+    assert "AWS_SECRET_ACCESS_KEY" not in scrubbed
+    assert set(scrubbed) <= {
+        "MPLBACKEND", "MPLCONFIGDIR", "PYTHONHASHSEED", "PYTHONDONTWRITEBYTECODE", "MALLOC_ARENA_MAX",
+        "OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS",
+        "PATH", "LD_LIBRARY_PATH", "UAPE_OUT_SVG", "UAPE_OUT_PNG",
+    }
+
+
+def test_label_injection_is_inert() -> None:
+    evil = """
+elements:
+  - {ref: R1, type: resistor, label: "'; import os; os.system('id'); x='", at: [0, 0]}
+"""
+    svg, _, _ = render_plugin_figure("schemdraw", evil, policy=AUTO)
+    audit_svg(svg)
+
+
+def test_path_traversal_labels_never_touch_the_filesystem() -> None:
+    evil = """
+rows: ["../../etc/passwd"]
+columns: ["~/.ssh/id_rsa"]
+cells: [["●"]]
+"""
+    svg, _, alt = render_plugin_figure("pattern-matrix", evil, policy=AUTO)
+    audit_svg(svg)  # label is inert data: it is drawn, never resolved as a path
+    assert "passwd" in alt
+
+
+# ---------------------------------------------------------------- failure semantics
+
+def test_arena_disabled_by_default_at_document_boundary() -> None:
+    from uape_layout.parsers import parse_markdown_to_manifest
+
+    doc = "```venn\nsets: [{id: A, label: A, size: 1}, {id: B, label: B, size: 1}]\n```\n"
+    manifest = parse_markdown_to_manifest(doc, "en", figure_policy="diagnostic")
+    kinds = [b.type for b in manifest.blocks]
+    assert "diagnostic" in kinds  # no UAPE_ENABLE_ARENA -> arena fence does not render
+    text = json.dumps([getattr(b, "stderr_excerpt", "") for b in manifest.blocks])
+    assert "disabled by default" in text
+
+
+def test_missing_optional_renderer_gives_bounded_diagnostic(monkeypatch) -> None:
+    from uape_layout import plugin_pipeline
+
+    monkeypatch.setattr(plugin_pipeline, "_ADAPTERS", {})
+    with pytest.raises(FigureRenderError) as excinfo:
+        plugin_pipeline.execute_plugin("venn", VENN, policy=AUTO)
+    assert len(str(excinfo.value)) <= 600
+
+
+def test_unknown_fields_degrade_through_parser_policy() -> None:
+    from uape_layout.parsers import parse_markdown_to_manifest
+
+    doc = "```lilaq\nseries: []\nbogus: 1\n```\n"
+    os.environ["UAPE_ENABLE_ARENA"] = "1"
+    try:
+        manifest = parse_markdown_to_manifest(doc, "en", figure_policy="diagnostic")
+    finally:
+        os.environ.pop("UAPE_ENABLE_ARENA", None)
+    kinds = [block.type for block in manifest.blocks]
+    assert "diagnostic" in kinds
+    diagnostic = next(b for b in manifest.blocks if b.type == "diagnostic")
+    assert len(diagnostic.stderr_excerpt) <= 600
+    assert "bogus" in diagnostic.stderr_excerpt or "Unsupported" in diagnostic.stderr_excerpt
+
+
+@pytest.mark.skipif(not HAS_SCHEMDRAW, reason="schemdraw extra not installed")
+def test_parser_renders_plugin_fence_into_image_node() -> None:
+    from uape_layout.parsers import parse_markdown_to_manifest
+
+    os.environ["UAPE_PLUGIN_SANDBOX_MODE"] = "auto"
+    os.environ["UAPE_ENABLE_ARENA"] = "1"
+    try:
+        doc = "```schemdraw\nelements:\n  - {ref: R1, type: resistor, at: [0, 0]}\n```\n"
+        manifest = parse_markdown_to_manifest(doc, "en", figure_policy="auto")
+    finally:
+        os.environ.pop("UAPE_PLUGIN_SANDBOX_MODE", None)
+        os.environ.pop("UAPE_ENABLE_ARENA", None)
+    images = [b for b in manifest.blocks if b.type == "image"]
+    assert len(images) == 1
+    assert images[0].asset_rel_path.startswith("data:image/svg+xml,")
+    assert images[0].expected_labels
+
+
+def test_missing_dependency_degrades_not_crashes(monkeypatch) -> None:
+    # Simulate the optional extra being absent: codegen fails at import time.
+    from uape_layout import plugin_pipeline
+    from uape_layout.parsers import parse_markdown_to_manifest
+
+    def _boom(ir):
+        raise ImportError("No module named 'schemdraw'")
+
+    monkeypatch.setattr(plugin_pipeline, "_schemdraw_code", _boom)
+    os.environ["UAPE_ENABLE_ARENA"] = "1"
+    try:
+        manifest = parse_markdown_to_manifest(
+            f"```schemdraw\n{SCHEMDRAW}```\n", "en", figure_policy="auto"
+        )
+    finally:
+        os.environ.pop("UAPE_ENABLE_ARENA", None)
+    kinds = [block.type for block in manifest.blocks]
+    assert "diagnostic" in kinds  # degrade with bounded diagnostic, never a crash

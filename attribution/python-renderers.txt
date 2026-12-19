@@ -1,0 +1,26 @@
+Attribution register — sandboxed-Python renderer extras
+=======================================================
+
+schemdraw 0.23 — MIT
+  PyPI wheel schemdraw-0.23-py3-none-any.whl sha256
+  b6af33cf175fb7692ed3f71b5d2702c400e009ae26efe76c6fa4f85d34e0fac5
+  (probed 2026-12-19; identical to the ADR-0013 §2.2 recorded hash).
+  Pure Python; rendering rides the existing matplotlib pin (PSF-2.0).
+  Copyright (c) schemdraw authors; MIT licence text ships in the wheel.
+
+rdkit 2026.9.3 — BSD-3-Clause
+  PyPI wheel rdkit-2026.9.3-cp311-cp311-manylinux_2_28_x86_64.whl sha256
+  e6076cffb29373e0438ecb130db7c85104efbaae82952cf4669250066cbd1fef
+  (probed 2026-12-19; identical to the ADR-0013 §2.3 recorded hash).
+  Native C++ components inside the wheel require platform/wheel review at
+  admission (AMD-1 §1.3).  Copyright (c) RDKit contributors; BSD-3-Clause
+  text ships in the wheel.
+
+matplotlib (base dependency) — PSF-2.0; DejaVu fonts under the Bitstream
+Vera + public-domain licence (figure Latin family, FA-1.0.0 R-FA-7.1).
+
+Pre-existing foundation note (AMD-1 §1.5/C-A2): the resolved numpy wheel
+(2.4.6) vendors libquadmath (LGPL-2.1-or-later) inside numpy.libs via its
+OpenBLAS stack — aggregation across package boundaries, redistributed by
+upstream under the LGPL terms; UAPE does not redistribute numpy's wheel and
+admits no new in-process LGPL.  Any future SciPy use is subprocess-only.

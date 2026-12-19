@@ -1,0 +1,21 @@
+Attribution register — lilaq scientific plotting chain
+======================================================
+
+Vendored Typst packages (vendor_typst_packages/, hash-verified by
+vendor_typst_packages/VENDOR-RECORD.json, registry tip fad4d991, 2026-12-19):
+
+  lilaq    0.6.0   MIT                  https://github.com/lilaq-project/lilaq
+  elembic  1.1.1   MIT OR Apache-2.0    https://github.com/Mc-Zen/elembic
+  komet    0.1.0   MIT                  https://github.com/Mc-Zen/komet
+  komet    0.2.0   MIT                  https://github.com/Mc-Zen/komet
+  tiptoe   0.4.0   MIT                  https://github.com/Mc-Zen/tiptoe
+  zero     0.6.1   MIT                  https://github.com/Mc-Zen/zero
+  suiji    0.5.1   MIT                  https://github.com/JamesxX/suiji
+
+Verified same-day (2026-12-19): suiji's references to cetz appear only in its
+README and examples/ (not in runtime code) — the lilaq runtime closure is
+permissive-only.  No GPL/LGPL/MPL in this chain.
+
+Figures produced by the lilaq arena renderer embed no upstream source; the
+package sources are interpreted at compile time and the packages remain
+available in the vendored snapshot with their LICENSE files.

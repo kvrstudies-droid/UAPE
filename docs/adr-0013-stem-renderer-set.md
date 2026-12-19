@@ -1,5 +1,17 @@
 # ADR-0013: STEM Renderer Set (physics, chemistry, biology, plotting, fallback)
 
+> **STATUS AMENDMENT — 2026-12-19 (ADR-0013-AMD-1; visible recorded correction, never a
+> silent edit).** ADR-0013 moves **PROPOSED → ACCEPTED for the eligibility correction
+> only** (ADR-0013-AMENDMENT, `docs/adr-0013-amendment-eligibility-2026-12-19.md`), with
+> the approval recorded in the Cycle-3 acceptance package P7 block at the explicit
+> direction of the repository owner (Field Deployment mission brief, 2026-12-19).
+> Admission decisions remain per-renderer (Phase-7 admission harness); shipment is a
+> separate release decision. Two evidence corrections (C-A1: cetz/cetz-plot declare
+> LGPL-3.0-or-later and energy-dia declares GPL-3.0-or-later — they are NOT "MIT";
+> C-A2: the numpy 2.4.6 wheel still vendors LGPL-2.1-or-later libquadmath) are recorded
+> in the amendment with observed values. The original status text below is preserved
+> unchanged as the point-in-time record.
+
 - **Status: PROPOSED — not accepted.** No designated repository approver is recorded;
   this proposal is not approval and grants no implementation authority. **Phase 4
   implementation is forbidden until this ADR is explicitly accepted** by the designated

@@ -1,0 +1,1737 @@
+{
+  "schema_version": "1.0.0",
+  "ir_version": "1.0.0",
+  "generated": "2026-12-19 (scripts/generate_renderer_registry.py)",
+  "entries": [
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "pdf"
+      ],
+      "license": "MIT (UAPE)",
+      "license_evidence": "in-repo declarative renderer (markdown_figures.py)",
+      "resource_limits": {
+        "max_svg_bytes": 7864320,
+        "wall_seconds": 10,
+        "cpu_seconds": 5
+      },
+      "supported_platforms": [
+        "linux-x86_64",
+        "macos",
+        "windows"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "promotion_status": "promoted",
+      "renderer_id": "fletcher-diagram",
+      "domain": "diagram",
+      "channel": "core",
+      "fence_types": [
+        "fletcher"
+      ],
+      "python_package": null,
+      "execution_mode": "declarative",
+      "native_requirements": [
+        "OFL-1.1 vendored FA-1.0.0 stack (Noto Sans/Serif Telugu, Tiro Telugu; figure Latin = matplotlib DejaVu)"
+      ],
+      "test_fixtures": [
+        "tests/test_markdown_figures.py"
+      ],
+      "known_limitations": [
+        "LR DAGs only; no parallel edges; no cycles"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "pdf"
+      ],
+      "license": "MIT (UAPE)",
+      "license_evidence": "in-repo declarative renderer (markdown_figures.py)",
+      "resource_limits": {
+        "max_svg_bytes": 7864320,
+        "wall_seconds": 10,
+        "cpu_seconds": 5
+      },
+      "supported_platforms": [
+        "linux-x86_64",
+        "macos",
+        "windows"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "promotion_status": "promoted",
+      "renderer_id": "vega-lite-bar",
+      "domain": "plotting",
+      "channel": "core",
+      "fence_types": [
+        "vega-lite"
+      ],
+      "execution_mode": "declarative",
+      "native_requirements": [
+        "OFL-1.1 vendored FA-1.0.0 stack (Noto Sans/Serif Telugu, Tiro Telugu; figure Latin = matplotlib DejaVu)"
+      ],
+      "test_fixtures": [
+        "tests/test_markdown_figures.py"
+      ],
+      "known_limitations": [
+        "bar mark subset only; nominal x + quantitative y"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "pdf"
+      ],
+      "license": "PSF-2.0 (matplotlib) + MIT (UAPE)",
+      "license_evidence": "pyproject pin; harness in-repo",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "supported_platforms": [
+        "linux-x86_64",
+        "macos",
+        "windows"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "promotion_status": "promoted",
+      "renderer_id": "python-stem",
+      "domain": "plotting",
+      "channel": "core",
+      "fence_types": [
+        "python-stem"
+      ],
+      "python_package": "matplotlib>=3.9.0,<4.0.0",
+      "python_extra": "core",
+      "execution_mode": "sandboxed-subprocess",
+      "native_requirements": [
+        "matplotlib Agg (no display)"
+      ],
+      "test_fixtures": [
+        "tests/test_stage2_stem.py"
+      ],
+      "known_limitations": [
+        "matplotlib subset via AST deny-list; bwrap absent -> strict mode fails closed"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "lilaq-plot",
+      "domain": "plotting",
+      "fence_types": [
+        "lilaq"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "lilaq",
+        "version": "0.6.0",
+        "vendor_path": "vendor_typst_packages/preview/lilaq/0.6.0",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": [
+          "elembic@1.1.1 (MIT OR Apache-2.0)",
+          "komet@0.1.0 (MIT)",
+          "komet@0.2.0 (MIT)",
+          "suiji@0.5.1 (MIT)",
+          "tiptoe@0.4.0 (MIT)",
+          "zero@0.6.1 (MIT)"
+        ]
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe)",
+      "attribution_record": "attribution/typst-lilaq.txt (chain incl. MIT-OR-Apache elembic)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "native_requirements": [
+        "OFL-1.1 vendored FA-1.0.0 stack (Noto Sans/Serif Telugu, Tiro Telugu; figure Latin = matplotlib DejaVu)",
+        "Typst compiler 0.15.1 (typst-py 0.15.2 binding)"
+      ],
+      "test_fixtures": [
+        "tests/test_typst_native.py"
+      ],
+      "known_limitations": [
+        "line/scatter series only; Telugu labels shaped via FA stack preflight"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "schemdraw-circuit",
+      "domain": "circuits",
+      "fence_types": [
+        "schemdraw"
+      ],
+      "output_formats": [
+        "svg",
+        "png"
+      ],
+      "python_package": "schemdraw==0.23",
+      "python_extra": "circuits",
+      "license": "MIT",
+      "license_evidence": "PyPI schemdraw 0.23 wheel sha256 b6af33cf\u2026 (2026-12-19 probe; = ADR-0013 record)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "native_requirements": [
+        "python3 + schemdraw (pure Python; optional matplotlib extra not used)"
+      ],
+      "test_fixtures": [
+        "tests/test_plugin_renderers.py"
+      ],
+      "known_limitations": [
+        "declarative element/netlist dialect (no user Python)",
+        "SVG metadata normalized for byte-determinism (ADR-0013 \u00a72.2 condition)"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "rdkit-depict",
+      "domain": "chemistry",
+      "fence_types": [
+        "rdkit"
+      ],
+      "output_formats": [
+        "svg",
+        "png"
+      ],
+      "python_package": "rdkit==2026.9.3",
+      "python_extra": "chem",
+      "license": "BSD-3-Clause",
+      "license_evidence": "PyPI rdkit 2026.9.3; cp311 manylinux wheel sha256 e6076cff\u2026 (2026-12-19 probe; = ADR-0013 record)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "native_requirements": [
+        "native C++ (manylinux_2_28 wheel) \u2014 platform/wheel review at admission"
+      ],
+      "test_fixtures": [
+        "tests/test_plugin_renderers.py"
+      ],
+      "known_limitations": [
+        "verified API only (Draw.MolToSVG class path on the pin)",
+        "invalid SMILES fails closed to semantic fallback"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "venn-sets",
+      "domain": "reasoning",
+      "fence_types": [
+        "venn"
+      ],
+      "output_formats": [
+        "svg",
+        "png"
+      ],
+      "python_package": "matplotlib>=3.9.0,<4.0.0",
+      "python_extra": "arena",
+      "execution_mode": "sandboxed-subprocess",
+      "license": "MIT (UAPE codegen) + PSF-2.0 (matplotlib)",
+      "license_evidence": "in-repo codegen + existing matplotlib pin",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "native_requirements": [
+        "matplotlib Agg"
+      ],
+      "test_fixtures": [
+        "tests/test_plugin_renderers.py"
+      ],
+      "known_limitations": [
+        "2\u20133 set proportional circles",
+        "arena: promote after semantic fixtures pass"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "syllogism-premises",
+      "domain": "reasoning",
+      "fence_types": [
+        "syllogism"
+      ],
+      "output_formats": [
+        "svg",
+        "png"
+      ],
+      "python_package": "matplotlib>=3.9.0,<4.0.0",
+      "python_extra": "arena",
+      "execution_mode": "sandboxed-subprocess",
+      "license": "MIT (UAPE codegen) + PSF-2.0 (matplotlib)",
+      "license_evidence": "in-repo codegen + existing matplotlib pin",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "native_requirements": [
+        "matplotlib Agg"
+      ],
+      "test_fixtures": [
+        "tests/test_plugin_renderers.py"
+      ],
+      "known_limitations": [
+        "premise-only Euler figures (no answer key)",
+        "arena: promote after semantic fixtures pass"
+      ]
+    },
+    {
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "pattern-matrix",
+      "domain": "assessment",
+      "fence_types": [
+        "pattern-matrix"
+      ],
+      "output_formats": [
+        "svg",
+        "png"
+      ],
+      "python_package": "matplotlib>=3.9.0,<4.0.0",
+      "python_extra": "arena",
+      "execution_mode": "sandboxed-subprocess",
+      "license": "MIT (UAPE codegen) + PSF-2.0 (matplotlib)",
+      "license_evidence": "in-repo codegen + existing matplotlib pin",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 5,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)"
+      },
+      "native_requirements": [
+        "matplotlib Agg"
+      ],
+      "test_fixtures": [
+        "tests/test_plugin_renderers.py"
+      ],
+      "known_limitations": [
+        "verbal/non-verbal matrix items",
+        "arena: promote after semantic fixtures pass"
+      ]
+    },
+    {
+      "renderer_id": "genotypst-bio",
+      "domain": "biology",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "genotypst"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "genotypst",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT (own; bundled-WASM chain flagged)",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "alchemist-chem",
+      "domain": "chemistry",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "alchemist"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "alchemist",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "finite-math",
+      "domain": "mathematics",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "finite"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "finite",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "circuiteria-circuits",
+      "domain": "circuits",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "circuiteria"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "circuiteria",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "Apache-2.0",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "zap-circuits",
+      "domain": "circuits",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "zap"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "zap",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "quill-diagrams",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "quill"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "quill",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "chronos-timeline",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "chronos"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "chronos",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "Apache-2.0",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "rivet-diagrams",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "rivet"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "rivet",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "Apache-2.0",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "diagraph-graphs",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "diagraph"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "diagraph",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "simple-plot-plotting",
+      "domain": "plotting",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "simple-plot"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "simple-plot",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "commute-diagrams",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "commute"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "commute",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "truthfy-logic",
+      "domain": "reasoning",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "truthfy"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "truthfy",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "neural-netz-ml",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "neural-netz"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "neural-netz",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT-0",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "inknertia-physics",
+      "domain": "physics",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "inknertia"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "inknertia",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "typed-physics-physics",
+      "domain": "physics",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "typed-physics"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "typed-physics",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "cetz-feynman-lite",
+      "domain": "physics",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "cetz-feynman-lite"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "cetz-feynman-lite",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT (chain: cetz LGPL via RES-1)",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "typed-smiles-chem",
+      "domain": "chemistry",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "typed-smiles"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "typed-smiles",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "molchemist-chem",
+      "domain": "chemistry",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "molchemist"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "molchemist",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT AND BSD-3-Clause AND Apache-2.0 AND (Apache-2.0 WITH LLVM-exception)",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "fletcher-pkg",
+      "domain": "diagram",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "fletcher-pkg"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "fletcher-pkg",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "MIT (chain: cetz 0.5.3 LGPL-3.0-or-later via RES-1)",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ]
+    },
+    {
+      "renderer_id": "cetz-foundation",
+      "domain": "foundational",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "cetz"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "cetz",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "LGPL-3.0-or-later",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1); ELIGIBLE under RES-1 with mandatory attribution register",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "RES-1 interpretation; reversal trigger = legal ruling that compile-time interpretation counts as linking"
+      ],
+      "attribution_record": "attribution/typst-cetz-RES-1.txt (mandatory)"
+    },
+    {
+      "renderer_id": "cetz-plot-plotting",
+      "domain": "plotting",
+      "channel": "arena",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "cetz-plot"
+      ],
+      "output_formats": [
+        "svg",
+        "pdf"
+      ],
+      "typst_package": {
+        "package": "cetz-plot",
+        "version": "*",
+        "vendor_path": "vendor_typst_packages/preview/<name>/<version>",
+        "tree_sha256": null,
+        "license_file": "LICENSE",
+        "transitive": []
+      },
+      "license": "LGPL-3.0-or-later",
+      "license_evidence": "typst/packages registry typst.toml @ fad4d991 (2026-12-19 probe, AMD-1 \u00a71.1); ELIGIBLE under RES-1 with mandatory attribution register",
+      "execution_mode": "typst-native",
+      "resource_limits": {
+        "max_svg_bytes": 4194304,
+        "compile_wall_seconds": 30,
+        "page_pt": [
+          300,
+          220
+        ]
+      },
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "eligible",
+      "known_limitations": [
+        "eligible only (ADR-0013-AMD-1 \u00a73); unprobed; not vendored yet"
+      ],
+      "attribution_record": "attribution/typst-cetz-RES-1.txt (mandatory)"
+    },
+    {
+      "renderer_id": "energy-dia",
+      "domain": "diagram",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "energy-dia"
+      ],
+      "output_formats": [],
+      "license": "GPL-3.0-or-later",
+      "license_evidence": "observed GPL-3.0-or-later (registry probe 2026-12-19) \u2014 rule 3 blocks GPL; brief's 'MIT' claim contradicted (AMD-1 C-A1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "observed GPL-3.0-or-later (registry probe 2026-12-19) \u2014 rule 3 blocks GPL; brief's 'MIT' claim contradicted (AMD-1 C-A1)"
+      ]
+    },
+    {
+      "renderer_id": "bone-diagrams",
+      "domain": "diagram",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "bone"
+      ],
+      "output_formats": [],
+      "license": "MPL-2.0",
+      "license_evidence": "observed MPL-2.0 (registry probe 2026-12-19) \u2014 not on rule-3 accept list; owner ruling required (AMD-1 C-A1)",
+      "execution_mode": "typst-native",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "observed MPL-2.0 (registry probe 2026-12-19) \u2014 not on rule-3 accept list; owner ruling required (AMD-1 C-A1)"
+      ]
+    },
+    {
+      "renderer_id": "typshade",
+      "domain": "biology",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "typshade"
+      ],
+      "output_formats": [],
+      "license": "GPL-2.0-only",
+      "license_evidence": "register REJECT (licence)",
+      "execution_mode": "typst-native",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "register REJECT (licence)"
+      ]
+    },
+    {
+      "renderer_id": "xenopict",
+      "domain": "chemistry",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "xenopict"
+      ],
+      "output_formats": [],
+      "license": "GPL-3.0",
+      "license_evidence": "register REJECT (licence)",
+      "execution_mode": "typst-native",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "register REJECT (licence)"
+      ]
+    },
+    {
+      "renderer_id": "lcapy",
+      "domain": "circuits",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "lcapy"
+      ],
+      "output_formats": [],
+      "license": "LGPL-2.1 + LaTeX chain",
+      "license_evidence": "register REJECT (licence + LaTeX output chain)",
+      "execution_mode": "typst-native",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "register REJECT (licence + LaTeX output chain)"
+      ]
+    },
+    {
+      "renderer_id": "molpic",
+      "domain": "chemistry",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "molpic"
+      ],
+      "output_formats": [],
+      "license": "unverifiable",
+      "license_evidence": "register REJECT (no verifiable artifact)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "register REJECT (no verifiable artifact)"
+      ]
+    },
+    {
+      "renderer_id": "paperplot",
+      "domain": "plotting",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "paperplot"
+      ],
+      "output_formats": [],
+      "license": "unverifiable",
+      "license_evidence": "register REJECT (licence unverifiable)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "blocked",
+      "known_limitations": [
+        "register REJECT (licence unverifiable)"
+      ]
+    },
+    {
+      "renderer_id": "cnsplots",
+      "domain": "plotting",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "cnsplots"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "BSD-3-Clause",
+      "license_evidence": "register DEFER; trigger: licence-clean dependency resolution (D-2)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: licence-clean dependency resolution (D-2)"
+      ]
+    },
+    {
+      "renderer_id": "biopython-phylo",
+      "domain": "biology",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "bio-phylo"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "Biopython License",
+      "license_evidence": "register DEFER; trigger: licence clearance",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: licence clearance"
+      ]
+    },
+    {
+      "renderer_id": "dna-features-viewer",
+      "domain": "biology",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "dna-features-viewer"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT (chain includes Biopython)",
+      "license_evidence": "register DEFER; trigger: Biopython licence clearance",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: Biopython licence clearance"
+      ]
+    },
+    {
+      "renderer_id": "iplotx",
+      "domain": "biology",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "iplotx"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: named user need + dependency approval",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: named user need + dependency approval"
+      ]
+    },
+    {
+      "renderer_id": "pyvista-vector",
+      "domain": "3D",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "pyvista-vector"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: native-mass + pooch remote-helper review",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: native-mass + pooch remote-helper review"
+      ]
+    },
+    {
+      "renderer_id": "figworks",
+      "domain": "circuits",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "figworks"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: pure-SVG circuit path evidenced (RES-3)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: pure-SVG circuit path evidenced (RES-3)"
+      ]
+    },
+    {
+      "renderer_id": "vecwire",
+      "domain": "circuits",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "vecwire"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: Python >=3.12 + maturity",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: Python >=3.12 + maturity"
+      ]
+    },
+    {
+      "renderer_id": "gatefold",
+      "domain": "quantum",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "gatefold"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: first quantum-content intake",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: first quantum-content intake"
+      ]
+    },
+    {
+      "renderer_id": "floe",
+      "domain": "layout",
+      "channel": "blocked",
+      "ir_versions": [
+        "1.0.0"
+      ],
+      "fence_types": [
+        "floe"
+      ],
+      "output_formats": [
+        "svg"
+      ],
+      "license": "MIT",
+      "license_evidence": "register DEFER; trigger: layout-system rebuild scheduled",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {},
+      "supported_platforms": [],
+      "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
+      "test_fixtures": [],
+      "owner": "field-deployment",
+      "promotion_status": "deferred",
+      "known_limitations": [
+        "DEFER trigger: layout-system rebuild scheduled"
+      ]
+    }
+  ]
+}

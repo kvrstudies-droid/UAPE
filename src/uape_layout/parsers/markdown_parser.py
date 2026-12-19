@@ -244,6 +244,24 @@ def _figure_failure(
 
 _UNSUPPORTED_DIAGRAM_LANGUAGES = {"mermaid", "graphviz", "dot", "plantuml", "d2", "tikz", "vega", "diagram"}
 
+_LEGACY_FIGURE_LANGUAGES = {"fletcher", "vega-lite"}
+
+
+def _registry_figure_languages() -> set:
+    """Fence names the renderer registry knows (any channel).
+
+    Renderer availability is never hard-coded: the registry is the single
+    source of truth.  If the registry cannot load (broken install), only the
+    CWC-baseline legacy dialects remain — plugin fences fail closed as plain
+    code blocks rather than guessing availability.
+    """
+    try:
+        from uape_layout.renderer_registry import default_registry
+
+        return set(default_registry().fence_index())
+    except Exception:  # pragma: no cover - broken install path
+        return set()
+
 _CONTAINER_FENCE_RE = re.compile(r"( {0,3}):::")
 
 
@@ -414,7 +432,7 @@ def _parse_markdown_body_to_ir(
                 block_counter += 1
                 idx += 1
                 continue
-            if lang_info in {"fletcher", "vega-lite"} | _UNSUPPORTED_DIAGRAM_LANGUAGES:
+            if lang_info in _LEGACY_FIGURE_LANGUAGES | _UNSUPPORTED_DIAGRAM_LANGUAGES | _registry_figure_languages():
                 metadata, next_idx = _figure_metadata(tokens, idx + 1)
                 external_id = metadata.get("fig-id")
                 figure_id = _deterministic_id("img", block_counter, external_id or code_body)
