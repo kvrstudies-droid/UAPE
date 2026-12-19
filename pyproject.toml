@@ -121,12 +121,19 @@ where = ["src"]
 [tool.setuptools.data-files]
 "share/uape_layout" = ["master.typ", "renderer-registry.json"]
 "share/uape_layout/licensing" = [
-    "licensing/AUDIT-shapely.md",
+    "licensing/B1-coin-or-epl-version.md",
+    "licensing/B2-scip-bundled-resolution.md",
+    "licensing/B3-ortools-third-party-notices.md",
+    "licensing/B4-rdkit-license-reconciliation.md",
+    "licensing/B5-geos-lgpl-conditions.md",    "licensing/AUDIT-shapely.md",
     "licensing/AUDIT-ortools.md",
     "licensing/AUDIT-rdkit.md",
     "licensing/AUDIT-schemdraw.md",
     "licensing/AUDIT-typst-packages.md",
     "licensing/WHEELHOUSE.sha256",
+]
+"share/uape_layout/admission" = [
+    "admission/B6-bwrap-seccomp-live-verification.md",
 ]
 "share/uape_layout/licensing/notices" = [
     "licensing/notices/shapely-LICENSE.txt",

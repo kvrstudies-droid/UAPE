@@ -277,6 +277,8 @@ def _manifest(ir: AnyFigureIR, entry: RendererEntry) -> Dict[str, object]:
     return {
         "renderer_id": entry.renderer_id,
         "channel": entry.channel,
+        "renderer_channel": entry.channel,
+        "experimental": entry.channel in ("arena", "blocked"),
         "promotion_status": entry.promotion_status,
         "ir_version": ir.ir_version,
         "ir_kind": ir.kind,
