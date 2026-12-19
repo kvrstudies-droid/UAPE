@@ -195,6 +195,14 @@ jobs:
           fi
           exit "$status"
 
+      - name: Upload full pytest log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-full-log
+          path: ${{ runner.temp }}/pytest-full.log
+          retention-days: 7
+
       - name: Emit cross-renderer agent-trigger evidence
         if: always()
         run: >-
