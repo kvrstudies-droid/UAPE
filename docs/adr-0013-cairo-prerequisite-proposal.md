@@ -2,7 +2,7 @@
 
 **Status:** PROPOSED for local development only; CI trigger exercised successfully on 2026-12-19. This is not a dependency decision.
 **Observed local blocker (2026-12-19):** no Cairo headers, `pkg-config`, Python development headers, or importable `cairo` module in the restricted sandbox. `sudo -n apt-get update` completed with all Debian bookworm endpoints unreachable. The isolated baseline collection consequently failed on two imports. See `evidence/adr-0013/logs/cycle2-full-baseline-attempt.txt`.
-**Trigger evidence:** GitHub Actions run `50479282037` on implementation commit `d9216bf113ec34990b0c47cf45a5f87f2d5938e0` passed the Linux tools / Python dependencies install and the full six-stage strict verification workflow, demonstrating Cairo/Pycairo prerequisites can be supplied by the approved CI runner. This does not retroactively constitute a pre-change baseline run on base commit `46f5177dee23033a7c205abdb84aac334e178cf4`.
+**Trigger evidence:** GitHub Actions run `50479641791` on implementation commit `dc4006fa64b35447956df1ecaa5e767da1c467e2` passed the Linux tools / Python dependencies install and the full six-stage strict verification workflow, demonstrating Cairo/Pycairo prerequisites can be supplied by the approved CI runner. This does not retroactively constitute a pre-change baseline run on base commit `46f5177dee23033a7c205abdb84aac334e178cf4`.
 
 ## Trigger
 

@@ -131,7 +131,7 @@ rail. On 2026-12-19 the owner explicitly overrode the exact-tip baseline prerequ
 bounded non-Cairo implementation work only. The **pre-change base** baseline remains
 UNVERIFIED because local Pycairo/Cairo prerequisites could not be installed. The approved
 GitHub Actions runner later provisioned them and passed the full six-stage strict workflow
-on implementation commit `d9216bf113ec34990b0c47cf45a5f87f2d5938e0` (run `50479282037`).
+on implementation commit `dc4006fa64b35447956df1ecaa5e767da1c467e2` (run `50479641791`).
 That validates the implementation tree but does not retroactively certify the old base
 commit. P-05 accessibility review remains a release blocker; do not claim complete PDF/UA
 or release readiness. See `docs/adr-0013-cycle2-acceptance-package.md`.
