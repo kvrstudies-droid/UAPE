@@ -362,7 +362,15 @@ def main() -> int:
             "    if isinstance(n, ast.Import): imported.update(a.name for a in n.names)\n"
             "    elif isinstance(n, ast.ImportFrom) and n.module: imported.add(n.module)\n"
             "ok8c = not any(name == f or name.startswith(f + '.') for name in imported for f in le.FORBIDDEN_NETWORK_MODULES)\n"
-            "print('INV7:', 'OK' if ok7 else 'BAD')\n"
+            "# INV-007 consumer-side (PR-D): tabs consume accepted links only\n"
+            "from uape_layout.header_footer_tabs import tabs_from_link_candidates, tab_payload\n"
+            "cfg0 = tabs_from_link_candidates(st, [c.candidate_id for c in st.candidates])\n"
+            "ok7c = cfg0.tabs == []  # candidates alone can never populate tabs\n"
+            "acc = st.candidates[0].model_copy(update={'status': 'accepted'})\n"
+            "st2 = st.model_copy(update={'candidates': [acc] + st.candidates[1:]})\n"
+            "cfg1 = tabs_from_link_candidates(st2, [acc.candidate_id])\n"
+            "ok7d = len(cfg1.tabs) == 1 and cfg1.tabs[0].source == 'link-candidate'\n"
+            "print('INV7:', 'OK' if (ok7 and ok7c and ok7d) else 'BAD')\n"
             "print('INV8:', 'OK' if (ok8a and ok8b and ok8c) else 'BAD')\n",
             encoding="utf-8",
         )
