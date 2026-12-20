@@ -68,6 +68,7 @@ _HTML_A_RE = re.compile(r"<a\s[^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", re.
 _TYPST_LINK_RE = re.compile(r'#link\("([^"]+)"\)(?:\[([^\]]*)\])?')
 _JSON_LINK_RE = re.compile(r'"(?:href|url)"\s*:\s*"([^"]+)"')
 _TAG_RE = re.compile(r"<[^>]+>")
+_FRONT_MATTER_RE = re.compile(r"\A---\r?\n(.*?)\r?\n---(\r?\n|\Z)", re.S)
 
 
 class SourceResult(BaseModel):
@@ -89,9 +90,13 @@ class ImportReport(BaseModel):
     duplicate_report: List[Dict[str, Any]] = Field(default_factory=list)
     sandbox_policy: Dict[str, Any] = Field(default_factory=dict)
     extracted_links: List[Dict[str, Any]] = Field(default_factory=list)
+    checks_run: Dict[str, int] = Field(default_factory=dict)  # category -> executions
     files_processed: int = 0
     links_extracted: int = 0
     figures_detected: int = 0
+
+    def count_check(self, category: str, n: int = 1) -> None:
+        self.checks_run[category] = self.checks_run.get(category, 0) + n
 
     def to_validation(self) -> Dict[str, Any]:
         """The state-shaped report (import.validation)."""
@@ -249,6 +254,49 @@ def check_sandbox_policy() -> Dict[str, Any]:
     }
 
 
+def evaluate_wrapping(name: str, text: str) -> List[ValidationEntry]:
+    """Wrapping syntax/schema evaluation (content-wrapping contract): JSON
+    sources must be bare envelopes; every CW-* finding is recorded."""
+    from ..content_wrapping import validate_text
+
+    result, code = validate_text(text)
+    if code == 0:
+        return []
+    out: List[ValidationEntry] = []
+    for err in (result.get("errors") or [])[:8]:
+        out.append(ValidationEntry(
+            file=name,
+            reason=f"wrapping schema {err.get('code', '?')} ({err.get('kind', 'schema')}): "
+                   f"{err.get('message', err.get('detail', 'rejected'))}"))
+    if not out:
+        out.append(ValidationEntry(file=name,
+                                   reason=f"wrapping schema evaluation rejected payload (exit {code})"))
+    return out
+
+
+def sanitize_front_matter(name: str, text: str) -> List[ValidationEntry]:
+    """Parse-time sanitization (contract R-B3): front-matter keys outside the
+    deny-by-default allowlist are rejected + recorded (hidden-instruction
+    vectors)."""
+    from ..content_wrapping import ALLOWED_FRONT_MATTER_KEYS
+
+    m = _FRONT_MATTER_RE.match(text)
+    if not m:
+        return []
+    out: List[ValidationEntry] = []
+    for line in m.group(1).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or ":" not in line:
+            continue
+        key = line.split(":", 1)[0].strip().strip("\"'")
+        if key and key not in ALLOWED_FRONT_MATTER_KEYS:
+            out.append(ValidationEntry(
+                file=name,
+                reason=f"front-matter key {key!r} not in allowlist {sorted(ALLOWED_FRONT_MATTER_KEYS)} "
+                       f"(R-B3 hidden-instruction vector) — sanitized out"))
+    return out
+
+
 def run_import(sources: Sequence[Dict[str, Any]], *,
                schemes: Sequence[str] = ALLOWED_SCHEMES) -> ImportReport:
     """The full per-source pipeline (steps 1-9).  Pure: no state writes, no
@@ -268,11 +316,27 @@ def run_import(sources: Sequence[Dict[str, Any]], *,
 
         result = SourceResult(file=normalized.name, format=normalized.fmt, status="clean")
         source_id = f"src_{normalized.name}"
+        report.count_check("validation")  # file validation executed for this source
 
-        # step 2 — AST guard on executable fenced blocks
+        # step 2a — wrapping syntax/schema evaluation (content-wrapping contract)
+        if normalized.fmt == "json":
+            report.count_check("schema")
+            for entry in evaluate_wrapping(normalized.name, normalized.text):
+                report.errors.append(entry)
+                result.status = "degraded"
+
+        # step 2b — parse-time sanitization (front-matter deny-by-default, R-B3)
+        report.count_check("sanitization")
+        for entry in sanitize_front_matter(normalized.name, normalized.text):
+            report.rejections.append(entry)
+            result.status = "degraded"
+
+        # step 2c — AST guard on executable fenced blocks (syntax + security)
         fences = extract_fences(normalized.text)
         for f in fences:
             if f["lang"] in GUARDED_FENCE_LANGS:
+                report.count_check("syntax")
+                report.count_check("security")
                 try:
                     validate_stem_ast(f["body"])
                     result.fences_guarded += 1
@@ -311,6 +375,7 @@ def run_import(sources: Sequence[Dict[str, Any]], *,
                 "source": f"{cand.provenance.source_id}:anchor:{cand.provenance.span_index}",
             })
         result.links_found = link_index
+        report.count_check("sanitization", len(extracted.candidates))  # scheme-allowlist sanitization
 
         # steps 5+6 — collision + duplicate detection (PR #16)
         figures = _figures_for(fences, normalized.name)
@@ -334,6 +399,7 @@ def run_import(sources: Sequence[Dict[str, Any]], *,
 
     # step 7 — sandbox policy check (recorded; execution fails closed elsewhere)
     report.sandbox_policy = check_sandbox_policy()
+    report.count_check("security")
     if not report.sandbox_policy["configured"]:
         report.warnings.append(ValidationEntry(
             file="", reason=f"sandbox policy: {report.sandbox_policy['detail']}"))

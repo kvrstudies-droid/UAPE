@@ -215,3 +215,68 @@ def test_typst_emission_mixed_script():
                                 "seo.description": ""})
     line = [l for l in out.splitlines() if l.startswith("#set text")][0]
     assert '#set text(lang: "en", font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt)' == line
+
+
+# ================================================================ fix round: 4 reported defects
+def test_fix_wrapping_schema_evaluation_rejects_non_envelope():
+    rep = run_import([{"name": "x.json", "content": '{"hello": "world"}'}])
+    assert any("wrapping schema" in e.reason for e in rep.errors)
+    assert rep.status == "degraded"
+    assert rep.checks_run.get("schema") == 1
+
+
+def test_fix_wrapping_schema_accepts_valid_envelope(tmp_path):
+    from pathlib import Path
+
+    text = Path("contracts/examples/valid-minimal.json").read_text(encoding="utf-8")
+    rep = run_import([{"name": "env.json", "content": text}])
+    assert not [e for e in rep.errors if "wrapping schema" in e.reason]
+    assert rep.status == "clean"
+
+
+def test_fix_front_matter_sanitization_recorded():
+    rep = run_import([{"name": "x.md", "content": "---\ntitle: ok\nhidden_instruction: evil\n---\n# T\n"}])
+    assert any("front-matter" in r.reason and "hidden_instruction" in r.reason for r in rep.rejections)
+    assert rep.status == "degraded"
+    assert rep.checks_run.get("sanitization", 0) >= 1
+
+
+def test_fix_check_categories_all_executed():
+    rep = run_import([{"name": "x.md", "content": GOOD_MD}])
+    for cat in ("validation", "sanitization", "security"):
+        assert rep.checks_run.get(cat, 0) >= 1, cat
+    assert rep.checks_run.get("syntax", 0) >= 1  # the python fence was AST-checked
+
+
+def test_fix_tab_list_navigation_button_ops():
+    from uape_layout.studio.controls import tab_list_op
+
+    rows = tab_list_op([], 0, "add")
+    assert rows == [{"name": "nav-1", "type": "custom", "value": "", "enabled": True}]
+    rows = tab_list_op(rows, 0, "add")
+    rows[1]["name"] = "nav-2"
+    rows = tab_list_op(rows, 1, "up")
+    assert rows[0]["name"] == "nav-2" and rows[1]["name"] == "nav-1"
+    rows = tab_list_op(rows, 0, "remove")
+    assert len(rows) == 1 and rows[0]["name"] == "nav-1"
+
+
+def test_fix_export_target_prompt_resolution():
+    from uape_layout.studio.render import resolve_export_target
+
+    assert resolve_export_target("studio-exports", "report.pdf").as_posix() == "studio-exports/report.pdf"
+    assert resolve_export_target("/tmp/out", "a.html").as_posix() == "/tmp/out/a.html"
+    for bad_dir, bad_name in [("", "x.pdf"), ("out", ""), ("out", ".."), ("out", "a/b.pdf"), ("out", "../x.pdf")]:
+        with pytest.raises(ValueError):
+            resolve_export_target(bad_dir, bad_name)
+
+
+def test_fix_source_delete_is_audited_list_write():
+    a = OperatorStateAdapter()
+    a.set_control(tab="import", control="import.sources", path="import.sources",
+                  value=[{"name": "one.md", "content": "x"}, {"name": "two.md", "content": "y"}])
+    remaining = [dict(s) for i, s in enumerate(a.state.import_.sources) if i != 0]
+    a.state = apply_change(a.state, tab="import", control="import.sources",
+                           path="import.sources", value=remaining)
+    assert [s["name"] for s in a.state.import_.sources] == ["two.md"]
+    assert a.state.audit.changes[-1]["before"][0]["name"] == "one.md"  # deletion recorded (INV-006/020)

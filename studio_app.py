@@ -212,49 +212,77 @@ class StudioUI:
     def tab_import(self):
         with ui.column().classes("gap-2 p-4"):
             ui.label("Import").classes("text-xl font-bold")
-            self.bind(self, "import.dedupe_policy")
-            self.bind(self, "import.collision_policy")
-            with ui.row():
+            with ui.row().classes("gap-4"):
+                self.bind(self, "import.dedupe_policy")
+                self.bind(self, "import.collision_policy")
                 self.bind(self, "import.link_extraction.enabled")
             self.bind(self, "import.link_extraction.schemes")
-            upload = ui.upload(multiple=True, label="Import files (HTML / Markdown / text)",
+            upload = ui.upload(multiple=True, label="Queue import files (Markdown / Typst / HTML / JSON)",
                                auto_upload=True).classes("w-full max-w-xl")
-            report = ui.column()
+            sources_box = ui.column().classes("w-full")
+            report = ui.column().classes("w-full")
             summary = ui.label("No import run yet.")
 
-            def on_upload(e):
+            def redraw_sources():
+                sources_box.clear()
+                with sources_box:
+                    sources = self.state.import_.sources
+                    ui.label(f"Import sources ({len(sources)})").classes("font-bold")
+                    if not sources:
+                        ui.label("— no sources queued —").classes("text-sm text-gray-500")
+                    last = getattr(self, "_last_import_files", {})
+                    for i, s in enumerate(sources):
+                        name = s.get("name") or s.get("path") or f"source {i + 1}"
+                        if s.get("data_b64") is not None:
+                            size = f"{3 * len(s['data_b64']) // 4} bytes"
+                        elif s.get("content") is not None:
+                            size = f"{len(s['content'].encode('utf-8'))} bytes"
+                        else:
+                            size = "on disk"
+                        status = last.get(name)
+                        with ui.card().classes("w-full p-2"):
+                            with ui.row().classes("items-center gap-3 w-full"):
+                                ui.icon("description")
+                                ui.label(name).classes("font-mono text-sm flex-1")
+                                ui.label(size).classes("text-xs text-gray-500")
+                                if status:
+                                    color = {"clean": "text-green-700", "degraded": "text-amber-700"}.get(status, "text-red-700")
+                                    ui.label(status).classes(f"text-xs font-bold {color}")
+
+                                def delete_source(i=i):
+                                    remaining = [dict(x) for j, x in enumerate(self.state.import_.sources) if j != i]
+                                    self.write("import", "import.sources", "import.sources", remaining)
+                                    redraw_sources()
+
+                                ui.button("Delete", icon="delete", on_click=delete_source,
+                                          color="red").classes("ml-2")
+
+            async def on_upload(e):
                 import base64
 
-                from uape_layout.studio.import_pipeline import MAX_SOURCE_SIZE, ALLOWED_FORMATS
-
                 sources = [dict(s) for s in self.state.import_.sources]
-                rows: List[str] = []
                 for f in e.files:
-                    name = getattr(f, "name", "upload")
-                    raw = f.content.read() if hasattr(f, "content") else b""
-                    sources.append({
-                        "name": name,
-                        "data_b64": base64.b64encode(raw).decode("ascii"),
-                    })
-                    rows.append(f"queued source: {name} ({len(raw)} bytes)")
+                    name = getattr(f, "name", "upload") or "upload"
+                    raw = f.content.read() if hasattr(f, "content") else await f.read()
+                    sources.append({"name": name, "data_b64": base64.b64encode(raw).decode("ascii")})
                 self.write("import", "import.sources", "import.sources", sources)
-                report.clear()
-                with report:
-                    for r in rows:
-                        ui.label(r).classes("text-sm")
-                    ui.label("Sources queued. Press \"Run import\" to run the full pipeline "
-                             f"(format allowlist {ALLOWED_FORMATS}, max {MAX_SOURCE_SIZE // (1024 * 1024)} MB "
-                             "per file; every failure is recorded — nothing is dropped).").classes("text-sm font-bold")
+                redraw_sources()
+
 
             def run_import():
                 result = self.adapter.run_import()
                 self.adapter.save_state()
+                self._last_import_files = {fr["file"]: fr["status"] for fr in result["files"]}
                 self.refresh()
+                redraw_sources()
                 report.clear()
                 with report:
                     status = result["status"]
                     ui.label(f"Validation report — status: {status}").classes(
                         "text-lg font-bold " + ("text-green-700" if status == "clean" else "text-amber-700"))
+                    ui.label("Checks executed: " + " · ".join(
+                        f"{cat}×{n}" for cat, n in sorted(result.get("checks_run", {}).items()))
+                    ).classes("text-sm font-mono")
                     ui.label(f"files processed: {result['files_processed']} · links extracted: "
                              f"{result['links_extracted']} · figures detected: {result['figures_detected']} "
                              f"· candidates now: marketing={len(self.state.marketing.candidates)}, "
@@ -270,9 +298,8 @@ class StudioUI:
                             ui.label("— none recorded —").classes("text-sm text-gray-500")
                         for entry in result[key]:
                             block = f" [{entry['block']}]" if entry.get("block") else ""
-                            ui.label(f"{entry['file']}{block}: {entry['reason']}").classes("text-sm text-red-800"
-                                                                                         if key != "warnings"
-                                                                                         else "text-sm text-amber-800")
+                            ui.label(f"{entry['file']}{block}: {entry['reason']}").classes(
+                                "text-sm text-red-800" if key != "warnings" else "text-sm text-amber-800")
                     ui.label("Collision report (PR #16 — recorded, never silent)").classes("font-bold text-sm")
                     for row in result["collision_report"]:
                         ui.label(f"{row['original']} -> {row['canonical']} ({row['detail']})").classes("text-sm")
@@ -288,15 +315,13 @@ class StudioUI:
                     ui.label("All extracted links are CANDIDATES — accept/reject in Marketing/Community "
                              "(operator decision required before any link ships).").classes("text-sm font-bold")
 
+            upload.on_multi_upload(on_upload)  # NiceGUI 4.2: .files lives on the multi-upload event
             ui.button("Run import (full pipeline)", on_click=run_import).classes("bg-blue-600 text-white")
-            upload = ui.upload(multiple=True, label="Queue import files (Markdown / Typst / HTML / JSON)",
-                               auto_upload=True).classes("w-full max-w-xl")
-            report = ui.column()
-            summary = ui.label("No import run yet.")
-
-            upload.on_upload(on_upload)
+            self.refresh_hooks.append(redraw_sources)
+            redraw_sources()
             self.refresh_hooks.append(lambda: summary.set_text(
                 f"Import state: kind={self.state.import_.kind}, "
+                f"sources={len(self.state.import_.sources)}, "
                 f"marketing={len(self.state.marketing.candidates)}, "
                 f"community={len(self.state.community.candidates)}"))
 
@@ -336,13 +361,54 @@ class StudioUI:
                     ui.label("Duplicate resolutions (recorded, never silent)").classes("font-bold")
                     for i, res in enumerate(self.state.arrange.duplicates.resolutions):
                         ui.label(f"{res.get('original')} -> {res.get('canonical')} ({res.get('status')})").classes("text-sm")
-                    ui.label("Tab fields").classes("font-bold")
-                    for i, t in enumerate(self.state.arrange.tabs):
+                    ui.label("Navigation buttons / Tab fields (document tab bar)").classes("font-bold")
+
+                    def add_from_accepted():
+                        accepted = self.adapter.accepted_links()
+                        if not accepted:
+                            ui.notify("No accepted links yet — accept candidates in Marketing/Community first "
+                                      "(INV-007: only accepted links become navigation buttons)", type="warning")
+                            return
+                        rows = [t.model_dump(mode="json") for t in self.state.arrange.tabs]
+                        existing = {t.get("value") for t in rows}
+                        for a in accepted:
+                            if a["href"] in existing:
+                                continue
+                            href = a["href"]
+                            if "t.me" in href:
+                                ntype = "telegram"
+                            elif "wa.me" in href or "whatsapp" in href:
+                                ntype = "whatsapp"
+                            elif "youtube" in href:
+                                ntype = "youtube"
+                            elif a["kind"] == "marketing":
+                                ntype = "website"
+                            else:
+                                ntype = "custom"
+                            rows.append({"name": a["label"] or href, "type": ntype,
+                                         "value": href, "enabled": True})
+                        self.write("arrange", "arrange.tabs", "arrange.tabs", rows)
+                        ui.notify(f"{len(rows)} navigation button(s) now in the tab bar "
+                                  f"({len(accepted)} accepted link(s) consumed)", type="positive")
+
+                    for i, tf in enumerate(self.state.arrange.tabs):
                         with ui.row().classes("items-center gap-2"):
                             self.bind(self, "arrange.tabs[].name", index=i)
                             self.bind(self, "arrange.tabs[].type", index=i)
                             self.bind(self, "arrange.tabs[].value", index=i)
                             self.bind(self, "arrange.tabs[].enabled", index=i)
+                            self.audited_action("arrange", "arrange.tabs", "arrange.tabs",
+                                                _tab_list(self.state.arrange.tabs, i, "up"), "Up")
+                            self.audited_action("arrange", "arrange.tabs", "arrange.tabs",
+                                                _tab_list(self.state.arrange.tabs, i, "down"), "Down")
+                            self.audited_action("arrange", "arrange.tabs", "arrange.tabs",
+                                                _tab_list(self.state.arrange.tabs, i, "remove"), "Delete")
+                    with ui.row().classes("gap-2"):
+                        self.audited_action("arrange", "arrange.tabs", "arrange.tabs",
+                                            _tab_list(self.state.arrange.tabs, 0, "add"),
+                                            "Add navigation button")
+                        ui.button("Add from accepted links", on_click=add_from_accepted,
+                                  icon="add_link")
 
             self.refresh_hooks.append(redraw_tables)
             redraw_tables()
@@ -641,6 +707,13 @@ class StudioUI:
                                      label="view mode (preview-only)").classes("w-48")
                     zoom = ui.number(label="zoom (preview-only)", value=1.0, min=0.5, max=2.0, step=0.1).classes("w-40")
                     self.bind(self, "preview.page")
+
+                    def page_delta(d: int):
+                        self.write("preview", "preview.page", "preview.page",
+                                   max(1, int(self.state.preview.page) + d))
+
+                    ui.button("◀ Prev page", on_click=lambda: page_delta(-1))
+                    ui.button("Next page ▶", on_click=lambda: page_delta(1))
                 pdf_card = ui.card().classes("w-full")
                 with pdf_card:
                     ui.label("Live compiled PDF (from resolved state)").classes("font-bold")
@@ -693,42 +766,71 @@ class StudioUI:
             evidence = ui.code("").classes("text-xs bg-gray-100 w-full")
 
             def do_export():
-                EXPORT_DIR.mkdir(exist_ok=True)
                 out = self.adapter.derive(
                     document_title=self.state.doc_meta.title or "Untitled Document",
                     current_url=self.state.seo.canonical_url or "https://example.invalid/doc")
                 fmt = self.state.publish.export_format
-                try:
-                    if fmt == "html":
-                        html_doc = build_html_export(out)
-                        (EXPORT_DIR / "export.html").write_text(html_doc, encoding="utf-8")
-                        artifact = EXPORT_DIR / "export.html"
-                        verified = True
-                    else:
-                        import typst
+                default_name = "export.html" if fmt == "html" else "export.pdf"
 
-                        source = build_typst_source(self.state, out["resolved"])
-                        (EXPORT_DIR / "export.typ").write_text(source, encoding="utf-8")
-                        pdf_bytes = typst.compile(str(EXPORT_DIR / "export.typ"))
-                        artifact = EXPORT_DIR / "export.pdf"
-                        artifact.write_bytes(pdf_bytes)
-                        verified = True  # live compile is the runtime check
-                    payload = {
-                        "export_format": fmt,
-                        "artifact": str(artifact),
-                        "artifact_sha256": sha256_file(artifact),
-                        "idempotency_key": out_idempotency_key(self.state),
-                        "resolved_metadata": out["resolved"],
-                        "fallback_records": out["fallback_records"],
-                        "state": "draft",  # backend-owned; never advanced by the UI
-                    }
-                    (EXPORT_DIR / "evidence.json").write_text(json_dumps(payload), encoding="utf-8")
-                    evidence.set_content(json_dumps(payload))
-                    ui.notify(f"Export complete: {artifact} (state remains backend-owned)", type="positive")
-                except Exception as exc:  # noqa: BLE001
-                    evidence.set_content(json_dumps({"export_format": fmt, "status": "REJECTED",
-                                                  "detail": str(exc)}))
-                    ui.notify(f"Export rejected: {exc}", type="negative")
+                with ui.dialog() as dialog, ui.card().classes("w-96"):
+                    ui.label("Export destination").classes("text-lg font-bold")
+                    ui.label("Choose the file location and file name before exporting "
+                             "(publication state stays backend-owned).").classes("text-sm text-gray-600")
+                    name_in = ui.input(label="file name", value=default_name).classes("w-full")
+                    dir_in = ui.input(label="directory", value=str(EXPORT_DIR)).classes("w-full")
+                    dest_hint = ui.label("").classes("text-xs text-gray-500")
+
+                    def update_hint():
+                        try:
+                            dest_hint.set_text(f"-> {resolve_export_target(dir_in.value, name_in.value)}")
+                        except ValueError as exc:
+                            dest_hint.set_text(str(exc))
+
+                    name_in.on_value_change(update_hint)
+                    dir_in.on_value_change(update_hint)
+                    update_hint()
+
+                    def run_to():
+                        try:
+                            target = resolve_export_target(dir_in.value, name_in.value)
+                        except ValueError as exc:
+                            ui.notify(str(exc), type="negative")
+                            return
+                        dialog.close()
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        try:
+                            if fmt == "html":
+                                html_doc = build_html_export(out)
+                                target.write_text(html_doc, encoding="utf-8")
+                            else:
+                                import typst
+
+                                source = build_typst_source(self.state, out["resolved"])
+                                typ_path = target.with_suffix(".typ")
+                                typ_path.write_text(source, encoding="utf-8")
+                                pdf_bytes = typst.compile(str(typ_path))
+                                target.write_bytes(pdf_bytes)
+                            payload = {
+                                "export_format": fmt,
+                                "artifact": str(target),
+                                "artifact_sha256": sha256_file(target),
+                                "idempotency_key": out_idempotency_key(self.state),
+                                "resolved_metadata": out["resolved"],
+                                "fallback_records": out["fallback_records"],
+                                "state": "draft",  # backend-owned; never advanced by the UI
+                            }
+                            (target.parent / "evidence.json").write_text(json_dumps(payload), encoding="utf-8")
+                            evidence.set_content(json_dumps(payload))
+                            ui.notify(f"Export complete: {target} (state remains backend-owned)", type="positive")
+                        except Exception as exc:  # noqa: BLE001
+                            evidence.set_content(json_dumps({"export_format": fmt, "status": "REJECTED",
+                                                             "detail": str(exc)}))
+                            ui.notify(f"Export rejected: {exc}", type="negative")
+
+                    with ui.row():
+                        ui.button("Cancel", on_click=dialog.close)
+                        ui.button("Export here", on_click=run_to).classes("bg-green-600 text-white")
+                dialog.open()
 
             ui.button("Export", on_click=do_export).classes("bg-green-600 text-white")
 
@@ -754,6 +856,20 @@ def _seg_list(segments, index: int, op: str) -> List[Dict[str, Any]]:
     elif op == "down" and index < len(data) - 1:
         data[index + 1], data[index] = data[index], data[index + 1]
     return data
+
+
+def _tab_list(tabs, index: int, op: str) -> List[Dict[str, Any]]:
+    """Navigation-button (document tab) rows: add / delete / reorder — audited."""
+    from uape_layout.studio.controls import tab_list_op
+
+    return tab_list_op(tabs, index, op)
+
+
+def resolve_export_target(directory: str, filename: str) -> Path:
+    """Operator-chosen export destination (pure helper lives in studio.render)."""
+    from uape_layout.studio.render import resolve_export_target as _resolve
+
+    return _resolve(directory, filename)
 
 
 def json_dumps(obj: Any) -> str:
@@ -826,27 +942,53 @@ def register_pages() -> StudioUI:
             t8 = ui.tab("8 SEO & Metadata")
             t9 = ui.tab("9 Preview")
             t10 = ui.tab("10 Publish")
+        tab_names = ["1 Page Setup", "2 Import", "3 Arrange", "4 Header", "5 Footer",
+                     "6 Marketing", "7 Community", "8 SEO & Metadata", "9 Preview", "10 Publish"]
+
+        def nav_row(idx: int):
+            with ui.row().classes("w-full justify-between p-2 border-t"):
+                if idx > 0:
+                    prev_name = tab_names[idx - 1]
+                    ui.button(f"← {prev_name}",
+                              on_click=lambda n=prev_name: tabs.set_value(n)).classes("bg-gray-200")
+                else:
+                    ui.label("")
+                if idx < len(tab_names) - 1:
+                    next_name = tab_names[idx + 1]
+                    ui.button(f"{next_name} →",
+                              on_click=lambda n=next_name: tabs.set_value(n)).classes("bg-gray-200")
+
         with ui.tab_panels(tabs, value=t1).classes("w-full"):
             with ui.tab_panel(t1):
                 studio.tab_page_setup()
+                nav_row(0)
             with ui.tab_panel(t2):
                 studio.tab_import()
+                nav_row(1)
             with ui.tab_panel(t3):
                 studio.tab_arrange()
+                nav_row(2)
             with ui.tab_panel(t4):
                 studio.tab_header_footer("header")
+                nav_row(3)
             with ui.tab_panel(t5):
                 studio.tab_header_footer("footer")
+                nav_row(4)
             with ui.tab_panel(t6):
                 studio.tab_link_candidates("marketing")
+                nav_row(5)
             with ui.tab_panel(t7):
                 studio.tab_link_candidates("community")
+                nav_row(6)
             with ui.tab_panel(t8):
                 studio.tab_seo()
+                nav_row(7)
             with ui.tab_panel(t9):
                 studio.tab_preview()
+                nav_row(8)
             with ui.tab_panel(t10):
                 studio.tab_publish()
+                nav_row(9)
 
     EXPORT_DIR.mkdir(exist_ok=True)
     app.add_static_files("/studio-files", str(EXPORT_DIR))

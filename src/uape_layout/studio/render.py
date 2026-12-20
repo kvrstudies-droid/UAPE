@@ -6,6 +6,7 @@ recorded fallback.  No template-injected content bypasses state.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, Dict, List
 from xml.sax.saxutils import escape
 
@@ -148,6 +149,20 @@ def preview_strip_svg(state: StudioState, part: str, width: int = 600, height: i
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
         f'<rect width="{width}" height="{height}" fill="{bg}"/>{border}{"".join(cells)}</svg>'
     )
+
+
+def resolve_export_target(directory: str, filename: str) -> Path:
+    """Operator-chosen export destination (prompted before export).  The
+    filename must be a plain name (no separators, no traversal); the directory
+    may be any writable path the operator chooses."""
+    name = (filename or "").strip()
+    if not name:
+        raise ValueError("file name must not be empty")
+    if "/" in name or "\\" in name or name in (".", "..") or ".." in name:
+        raise ValueError("file name must be a plain name (no path separators)")
+    if not (directory or "").strip():
+        raise ValueError("directory must not be empty")
+    return Path(directory.strip()) / name
 
 
 def _q(s: Any) -> str:
