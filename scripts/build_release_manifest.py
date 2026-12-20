@@ -327,6 +327,40 @@ def main() -> int:
         checks["INV-006-no-silent-deletion"] = ("INV6: OK" in inv69.stdout, inv69.stdout.strip()[-60:])
         checks["INV-009-canonical-ids-deterministic"] = ("INV9: OK" in inv69.stdout, inv69.stdout.strip()[-60:])
 
+        # INV-007 + INV-008 (PR-B link extraction): every extracted link is a
+        # candidate (never auto-accepted) and extraction is parse-time
+        # sanitization with zero network access (scheme allowlist + AST scan +
+        # socket-broken runtime proof).
+        inv78_script = tmp_path / "inv78.py"
+        inv78_script.write_text(
+            "import ast, inspect, socket\n"
+            "import uape_layout.link_extraction as le\n"
+            "from uape_layout.schema import DocumentManifest, ParagraphNode, TextSpan\n"
+            "def boom(*a, **k):\n"
+            "    raise AssertionError('INV-008: network access attempted')\n"
+            "socket.socket = boom; socket.create_connection = boom; socket.getaddrinfo = boom\n"
+            "spans = [TextSpan(text='ok', link='https://example.com/a'),\n"
+            "         TextSpan(text='dup', link='https://example.com/a/'),\n"
+            "         TextSpan(text='bad', link='javascript:alert(1)')]\n"
+            "m = DocumentManifest(blocks=[ParagraphNode(id='p0', spans=spans)])\n"
+            "st = le.extract_links_from_manifest(m, 'src_gate')\n"
+            "ok7 = all(c.status == 'candidate' for c in st.candidates) and not le.published_links(st, [])\n"
+            "ok8a = all(c.scheme in le.ALLOWED_SCHEMES for c in st.candidates)\n"
+            "ok8b = any(r.kind == 'removal' for r in st.records)\n"
+            "tree = ast.parse(inspect.getsource(le))\n"
+            "imported = set()\n"
+            "for n in ast.walk(tree):\n"
+            "    if isinstance(n, ast.Import): imported.update(a.name for a in n.names)\n"
+            "    elif isinstance(n, ast.ImportFrom) and n.module: imported.add(n.module)\n"
+            "ok8c = not any(name == f or name.startswith(f + '.') for name in imported for f in le.FORBIDDEN_NETWORK_MODULES)\n"
+            "print('INV7:', 'OK' if ok7 else 'BAD')\n"
+            "print('INV8:', 'OK' if (ok8a and ok8b and ok8c) else 'BAD')\n",
+            encoding="utf-8",
+        )
+        inv78 = _run([str(python), str(inv78_script)], cwd=tmp_path)
+        checks["INV-007-candidate-state-mandatory"] = ("INV7: OK" in inv78.stdout, inv78.stdout.strip()[-60:])
+        checks["INV-008-extraction-sanitized-no-fetch"] = ("INV8: OK" in inv78.stdout, inv78.stdout.strip()[-60:])
+
     summary = {
         "checks": {name: {"pass": ok, "detail": detail} for name, (ok, detail) in checks.items()},
         "manifest_file": str((outdir / "dist-manifest.json").relative_to(REPO)),
