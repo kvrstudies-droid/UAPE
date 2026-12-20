@@ -291,6 +291,23 @@ CONTROLS: List[Control] = [
             options=registry_options("publish.missed_run_policy")),
 ]
 
+# ------------------------------------------------------------------
+# Navigation-button (document tab) row ops — audited list mutations
+# ------------------------------------------------------------------
+def tab_list_op(tabs: Any, index: int, op: str) -> List[Dict[str, Any]]:
+    """add / remove / up / down for arrange.tabs rows (navigation buttons)."""
+    data = [t.model_dump(mode="json") if hasattr(t, "model_dump") else dict(t) for t in tabs]
+    if op == "add":
+        data.append({"name": f"nav-{len(data) + 1}", "type": "custom", "value": "", "enabled": True})
+    elif op == "remove":
+        data.pop(index)
+    elif op == "up" and index > 0:
+        data[index - 1], data[index] = data[index], data[index - 1]
+    elif op == "down" and index < len(data) - 1:
+        data[index + 1], data[index] = data[index], data[index + 1]
+    return data
+
+
 # State leaves with NO control — explicit annotations (INV-018 exemption list).
 NO_UI: Dict[str, str] = {
     "schema_version": "system-owned version tag",
