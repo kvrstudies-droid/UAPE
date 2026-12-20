@@ -32,3 +32,7 @@ import/processed/
 # hypothesis test-cache (fuzz suite)
 .hypothesis/
 dist-release/
+
+# MVP 01 Operator Studio runtime artifacts
+studio-state.json
+studio-exports/
