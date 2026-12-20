@@ -107,3 +107,39 @@ exactly **one** workflow (`.github/workflows/ci.yml`, "Six-Stage Verification
 Gate"), so "several red workflows" in the Actions list = several red runs of
 one workflow — one root cause wearing several badges (plus the two
 workflow-file parse failures above, which ran no jobs at all).
+
+## Correction C-CI1b (2026-12-19) — root cause read; prior attribution was WRONG
+
+The `-e` abort fix (commit `1e14874`) made the failure-path report block run for
+the first time. Its diagnostic check-run (`pytest-failure-diagnostic` on
+`1e14874`, readable via the checks API) contains the full failure set —
+**exactly one failing test**:
+
+    E    File "/work/render_job.py", line 17, in <module>
+    E      import schemdraw
+    E   ModuleNotFoundError: No module named 'schemdraw'
+    FAILED tests/test_plugin_renderers.py::test_label_injection_is_inert
+
+**Root cause: CI's "Install Python dependencies" step installed only `.[dev]`**
+— no renderer extras. All schemdraw tests skip-guard
+(`skipif not HAS_SCHEMDRAW`) except the label-injection *security* test
+(tests/test_plugin_renderers.py:184), which is rightly unguarded now that
+schemdraw is a promoted stable-plugin.
+
+**The prior attribution (strict-external QA on the figure-bearing book /
+veraPDF PDF/A-2u) was wrong.** The strict book test PASSES in CI — the strict
+block runs there with real veraPDF 1.30.3 + pdffonts and does not appear in
+the failure set. The local `UAPE_REQUIRE_STRICT_TOOLS=1` failure (tools absent
+from the sandbox) is a different, environmental failure mode and misled the
+attribution; the base-commit reproduction reproduced that local mode, not the
+CI failure. OBSERVED facts that survive the correction: onset at the PR #12
+merge (50528702111) — exactly when `tests/test_plugin_renderers.py` was added
+— green at `1bb5316` (before the file existed), one workflow, one failing
+step, B6/sandbox gate green.
+
+**Fix:** the install step now installs
+`.[dev,circuits,chem,arena-geometry,arena-optimization]` and hard-asserts
+`schemdraw, rdkit, shapely, ortools` are importable (promoted renderers are
+tested in CI, not skipped). Root cause read from the run log-equivalent
+(check-run payload), decision-tree branch: "workflow config issue — install
+what the step needs".
