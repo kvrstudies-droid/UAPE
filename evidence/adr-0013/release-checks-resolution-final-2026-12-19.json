@@ -1,0 +1,54 @@
+{
+  "checks": {
+    "build": {
+      "pass": true,
+      "detail": "exit=0, wheel=uape_layout_engine-0.1.0-py3-none-any.whl, sdist=uape_layout_engine-0.1.0.tar.gz"
+    },
+    "required-files-in-wheel": {
+      "pass": true,
+      "detail": "{}"
+    },
+    "entry-points": {
+      "pass": true,
+      "detail": "[console_scripts]; uape-figure-harness = uape_layout.rendering_harness:main; "
+    },
+    "INV-002-notices-in-wheel": {
+      "pass": true,
+      "detail": "32 notice/audit/blocker files checked"
+    },
+    "INV-003-glpk-absent-3-level": {
+      "pass": true,
+      "detail": "L1 no libglpk file=True; L2 no glpk_ C-API dynsym=True; L3 glpk refs are protobuf schema only=True (['ortools/math_opt/solvers/glpk_pb2.py', 'ortools/math_opt/solvers/glpk_pb2.pyi'])"
+    },
+    "clean-install": {
+      "pass": true,
+      "detail": "pip exit=0"
+    },
+    "core-fixtures": {
+      "pass": true,
+      "detail": "ython-stem', 'vega-lite-bar']\nBLOCKED_SELECTABLE: []\nFIXTURES: {'fletcher': True, 'vega-lite': True, 'python-stem': True}\nARENA_DEFAULT: ['table', 'diagnostic']\nMISSING_PLUGIN: ['table', 'diagnostic']"
+    },
+    "arena-not-default-core": {
+      "pass": true,
+      "detail": "shippable=core only; blocked fences unselectable"
+    },
+    "missing-plugin-degrades": {
+      "pass": true,
+      "detail": "MISSING_PLUGIN: ['table', 'diagnostic']\n"
+    },
+    "INV-004-degraded-not-clean": {
+      "pass": true,
+      "detail": "missing-plugin blocks are diagnostic only"
+    },
+    "INV-001-compiler-no-shapely-ortools": {
+      "pass": true,
+      "detail": "INV1: CLEAN"
+    },
+    "INV-005-arena-experimental-default-off": {
+      "pass": true,
+      "detail": "INV5: OK"
+    }
+  },
+  "manifest_file": "dist-release/dist-manifest.json",
+  "overall": true
+}

@@ -86,7 +86,8 @@ jobs:
       - name: Install Python dependencies for all six stages
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,circuits,chem,arena-geometry,arena-optimization]"
+          python -c "import schemdraw, rdkit, shapely, ortools; print('renderer extras importable: schemdraw/rdkit/shapely/ortools')"
 
       - name: Content wrapping contract gate (CWC v1.0.0)
         run: |
@@ -193,8 +194,8 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
-          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log"
-          status=$?
+          status=0
+          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log" || status=$?
           if [ "$status" -ne 0 ]; then
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -60 | awk 'BEGIN{print "### pytest failure diagnostic"} {print}' > "$RUNNER_TEMP/diag.md" || true

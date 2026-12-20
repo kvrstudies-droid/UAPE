@@ -176,6 +176,16 @@ def main() -> None:
             domain="chemistry",
             fence_types=["rdkit"],
             output_formats=["svg", "png"],
+            # PROMOTED 2026-12-19 (F-B4a resolved, Path A): Amadeus.ttf +
+            # amadeus_font_license.txt (FontSquirrel non-license disclaimer) and
+            # unlicensed Chem/Draw/FreeSans.ttf stripped from the shipped wheel
+            # (scripts/strip_unlicensed_fonts.py; record: licensing/wheelhouse-mutations.json);
+            # default depiction never used either font and renders byte-identical
+            # output (admission/F-B4a-amadeus-resolution.md). 14-row scorecard
+            # 14/14 on the INSTALLED artifact incl. row 14
+            # (evidence/adr-0013/rdkit-scorecard-2026-12-19-RESOLUTION.json).
+            channel="stable-plugin",
+            promotion_status="admitted",
             python_package="rdkit==2026.9.3",
             python_extra="chem",
             license="BSD-3-Clause",
@@ -186,10 +196,10 @@ def main() -> None:
             known_limitations=[
                 "verified API only (Draw.MolToSVG class path on the pin)",
                 "invalid SMILES fails closed to semantic fallback",
-                "promotion_status arena-until-platform-audit: multi-arch wheel review required before stable-plugin",
-                "dist-info LICENSE.md is the packager MIT text; core BSD-3 notice shipped from upstream (AUDIT-rdkit.md)",
+                "multi-arch: only linux-x86_64 (glibc, manylinux_2_28 cp311 wheel) is verified; macOS, Windows, linux-aarch64, musl are declared explicit-unsupported (scorecard row 4)",
+                "dist-info LICENSE.md is the packager MIT text; core BSD-3 notice shipped from upstream (AUDIT-rdkit.md); unlicensed fonts stripped from the shipped wheel (attribution/rdkit.md)",
             ],
-            license_evidence="PyPI rdkit 2026.9.3; cp311 manylinux wheel sha256 e6076cff… (2026-12-19 probe; = ADR-0013 record)",
+            license_evidence="PyPI rdkit 2026.9.3 upstream wheel sha256 e6076cff…; UAPE-shipped repack sha256 188df10e… (unlicensed fonts stripped, licensing/wheelhouse-mutations.json; attribution/rdkit.md)",
             execution_mode="sandboxed-subprocess",
             resource_limits=SANDBOX_LIMITS,
             native_requirements=["native C++ (manylinux_2_28 wheel) — platform/wheel review at admission"],
@@ -223,8 +233,7 @@ def main() -> None:
             ],
         )
     )
-    entries.append(
-        arena_entry(
+    _e = arena_entry(
             renderer_id="ortools",
             domain="layout/optimization",
             ir_versions=["layout.v1", "optimization.v1"],
@@ -250,11 +259,20 @@ def main() -> None:
                 "solver determinism requires pinned seed/time/workers",
                 "platform wheel matrix must be verified offline",
                 "GLPK/GLP is GPLv3 and must never be enabled",
-                "COIN-OR EPL version UNVERIFIED (legal-review flag; blocks stable-plugin)",
+                "COIN-OR Cbc: EPL-2.0 — B1 RESOLVED 2026-12-19 (provenance-verified notice: Mizux/Cbc cmake/2.10.12 = the exact wheel pin, cross-checked coin-or/Cbc releases/2.10.12; text in licensing/notices/coin-or-Cbc-LICENSE.txt)",
                 "computational backend feeding semantic IR (not a renderer)",
             ],
         )
-    )
+    # PROMOTED 2026-12-19 (Resolution Edition): CI-1 cleared (run 50604764119
+    # green); admission harness OVERALL PASS on the installed artifact
+    # (admission/ortools-REPORT.md refreshed 2026-12-19); INV-001/002/003 hold
+    # (release gate 12/12); B1 resolved (Cbc EPL-2.0, provenance-verified).
+    _e["channel"] = "stable-plugin"
+    _e["promotion_status"] = "admitted"
+    _e.setdefault("known_limitations", []).insert(
+        0, "PROMOTED 2026-12-19: CI-1 cleared (run 50604764119) + 14 rows PASS "
+           "(admission/ortools-REPORT.md) + INV pins hold (release gate 12/12)")
+    entries.append(_e)
     for fence, rid, domain, note in [
         ("venn", "venn-sets", "reasoning", "2–3 set proportional circles"),
         ("syllogism", "syllogism-premises", "reasoning", "premise-only Euler figures (no answer key)"),

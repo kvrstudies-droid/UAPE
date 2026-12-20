@@ -239,8 +239,8 @@
       "ir_versions": [
         "1.0.0"
       ],
-      "channel": "arena",
-      "promotion_status": "arena",
+      "channel": "stable-plugin",
+      "promotion_status": "admitted",
       "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
       "owner": "field-deployment",
       "supported_platforms": [
@@ -265,10 +265,10 @@
       "known_limitations": [
         "verified API only (Draw.MolToSVG class path on the pin)",
         "invalid SMILES fails closed to semantic fallback",
-        "promotion_status arena-until-platform-audit: multi-arch wheel review required before stable-plugin",
-        "dist-info LICENSE.md is the packager MIT text; core BSD-3 notice shipped from upstream (AUDIT-rdkit.md)"
+        "multi-arch: only linux-x86_64 (glibc, manylinux_2_28 cp311 wheel) is verified; macOS, Windows, linux-aarch64, musl are declared explicit-unsupported (scorecard row 4)",
+        "dist-info LICENSE.md is the packager MIT text; core BSD-3 notice shipped from upstream (AUDIT-rdkit.md); unlicensed fonts stripped from the shipped wheel (attribution/rdkit.md)"
       ],
-      "license_evidence": "PyPI rdkit 2026.9.3; cp311 manylinux wheel sha256 e6076cff\u2026 (2026-12-19 probe; = ADR-0013 record)",
+      "license_evidence": "PyPI rdkit 2026.9.3 upstream wheel sha256 e6076cff\u2026; UAPE-shipped repack sha256 188df10e\u2026 (unlicensed fonts stripped, licensing/wheelhouse-mutations.json; attribution/rdkit.md)",
       "execution_mode": "sandboxed-subprocess",
       "resource_limits": {
         "wall_seconds": 10,
@@ -342,8 +342,8 @@
         "layout.v1",
         "optimization.v1"
       ],
-      "channel": "arena",
-      "promotion_status": "arena",
+      "channel": "stable-plugin",
+      "promotion_status": "admitted",
       "fallback_policy": "semantic-table",
       "owner": "field-deployment",
       "supported_platforms": [
@@ -393,10 +393,11 @@
         "scripts/admission_harness.py"
       ],
       "known_limitations": [
+        "PROMOTED 2026-12-19: CI-1 cleared (run 50604764119) + 14 rows PASS (admission/ortools-REPORT.md) + INV pins hold (release gate 12/12)",
         "solver determinism requires pinned seed/time/workers",
         "platform wheel matrix must be verified offline",
         "GLPK/GLP is GPLv3 and must never be enabled",
-        "COIN-OR EPL version UNVERIFIED (legal-review flag; blocks stable-plugin)",
+        "COIN-OR Cbc: EPL-2.0 \u2014 B1 RESOLVED 2026-12-19 (provenance-verified notice: Mizux/Cbc cmake/2.10.12 = the exact wheel pin, cross-checked coin-or/Cbc releases/2.10.12; text in licensing/notices/coin-or-Cbc-LICENSE.txt)",
         "computational backend feeding semantic IR (not a renderer)"
       ]
     },
