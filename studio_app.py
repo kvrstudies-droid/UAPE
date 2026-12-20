@@ -775,30 +775,11 @@ def out_idempotency_key(state: StudioState) -> str:
 
 
 def build_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
-    """Typst source with #set document(...) from RESOLVED metadata (reproducible:
-    date emitted only when explicitly set)."""
-    dm = resolved
-    authors = dm["doc_meta.authors"] or []
-    lines = [
-        "#set document(title: " + repr(dm["doc_meta.title"] or "").replace("'", '"') + ",",
-        "  author: (" + ", ".join('"' + a.replace('"', "") + '"' for a in authors) + "),",
-    ]
-    if dm["doc_meta.date"]:
-        lines.append(f'  date: datetime(year: {int(dm["doc_meta.date"][:4])}, '
-                     f'month: {int(dm["doc_meta.date"][5:7])}, day: {int(dm["doc_meta.date"][8:10])}),')
-    font_stack = list(state.typography.font_stack) or [state.typography.base_family]
-    font_tuple = "(" + ", ".join('"' + f.replace('"', "") + '"' for f in font_stack) + ")"
-    lines += [
-        "  keywords: (" + ", ".join('"' + k.replace('"', "") + '"' for k in dm["doc_meta.keywords"]) + "))",
-        "#set page(paper: \"" + state.page.paper + "\", flipped: " +
-        ("true" if state.page.orientation == "landscape" else "false") + ")",
-        "#set text(lang: \"" + state.typography.lang + "\", font: " + font_tuple +
-        ", size: " + str(state.typography.base_size) + ")",
-        "#align(center)[#text(size: 18pt, weight: \"bold\")[\"" + (dm["doc_meta.title"] or "Untitled") + "\"]]",
-        "",
-        dm["seo.description"] or "",
-    ]
-    return "\n".join(lines)
+    """Thin wrapper: the emitter lives in uape_layout.studio.render (pure,
+    nicegui-free so CI machine-checks can exercise it)."""
+    from uape_layout.studio.render import emit_typst_source
+
+    return emit_typst_source(state, resolved)
 
 
 def build_html_export(out: Dict[str, Any]) -> str:

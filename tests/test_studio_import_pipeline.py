@@ -203,15 +203,15 @@ def test_typography_schema_mixed_script_fields():
 
 
 def test_typst_emission_mixed_script():
-    import studio_app
+    from uape_layout.studio.render import emit_typst_source
 
     s = StudioState()
     s = apply_change(s, tab="page_setup", control="typography.lang_extras",
                      path="typography.lang_extras", value=["te"])
     s = apply_change(s, tab="page_setup", control="typography.font_stack",
                      path="typography.font_stack", value=["Libertinus Serif", "Noto Sans Telugu"])
-    out = studio_app.build_typst_source(s, {"doc_meta.title": "T", "doc_meta.authors": [],
-                                            "doc_meta.keywords": [], "doc_meta.date": None,
-                                            "seo.description": ""})
+    out = emit_typst_source(s, {"doc_meta.title": "T", "doc_meta.authors": [],
+                                "doc_meta.keywords": [], "doc_meta.date": None,
+                                "seo.description": ""})
     line = [l for l in out.splitlines() if l.startswith("#set text")][0]
     assert '#set text(lang: "en", font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt)' == line
