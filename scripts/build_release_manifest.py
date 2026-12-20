@@ -301,6 +301,32 @@ def main() -> int:
         inv5 = _run([str(python), str(inv5_script)], cwd=tmp_path)
         checks["INV-005-arena-experimental-default-off"] = ("INV5: OK" in inv5.stdout, inv5.stdout.strip()[-60:])
 
+        # INV-006 + INV-009 (PR-A import integrity): no silent deletion and
+        # canonical-ID stability (re-import determinism) are machine-checked.
+        inv69_script = tmp_path / "inv69.py"
+        inv69_script.write_text(
+            "from uape_layout.import_integrity import (\n"
+            "    FigureRef, analyze_import, assert_no_silent_deletion, derive_source_id)\n"
+            "src = derive_source_id('markdown', b'gate-fixture')\n"
+            "figs = [\n"
+            "    FigureRef(element_id='img_0000_aaaaaaaa', declared_name='Plot!', lang='fletcher', body='a'),\n"
+            "    FigureRef(element_id='img_0001_bbbbbbbb', declared_name='plot', lang='fletcher', body='b'),\n"
+            "    FigureRef(element_id='img_0002_cccccccc', declared_name='plot', lang='fletcher', body='b'),\n"
+            "    FigureRef(element_id='img_0003_dddddddd', declared_name=None, lang='python-stem', body='z = 1'),\n"
+            "]\n"
+            "m1, s1 = analyze_import(figs, src)\n"
+            "m2, s2 = analyze_import([f.model_copy() for f in figs], src)\n"
+            "assert_no_silent_deletion(figs, s1)\n"
+            "ok_recs = any(r.kind == 'rename' for r in s1.records) and any(r.kind == 'duplicate' for r in s1.records)\n"
+            "ok_det = s1.canonical_json() == s2.canonical_json() and m1 == m2\n"
+            "print('INV6:', 'OK' if ok_recs else 'BAD')\n"
+            "print('INV9:', 'OK' if ok_det else 'BAD')\n",
+            encoding="utf-8",
+        )
+        inv69 = _run([str(python), str(inv69_script)], cwd=tmp_path)
+        checks["INV-006-no-silent-deletion"] = ("INV6: OK" in inv69.stdout, inv69.stdout.strip()[-60:])
+        checks["INV-009-canonical-ids-deterministic"] = ("INV9: OK" in inv69.stdout, inv69.stdout.strip()[-60:])
+
     summary = {
         "checks": {name: {"pass": ok, "detail": detail} for name, (ok, detail) in checks.items()},
         "manifest_file": str((outdir / "dist-manifest.json").relative_to(REPO)),
