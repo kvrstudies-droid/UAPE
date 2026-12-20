@@ -58,6 +58,27 @@ def content_hash(lang: str, body: str) -> str:
     return hashlib.sha256(lang.encode("utf-8") + b"\0" + body.encode("utf-8")).hexdigest()
 
 
+def allocate_canonical(base: str, claimed: Dict[str, int]) -> Tuple[str, bool]:
+    """Deterministic collision-safe canonical name allocation.
+
+    First occurrence keeps ``base``; later occurrences get ``base-2``,
+    ``base-3``…  A literal name that already looks like a suffix is never
+    stolen (it is claimed up front when declared).  Returns
+    ``(canonical, was_collision)``.
+    """
+    used_count = claimed.get(base, 0)
+    claimed[base] = used_count + 1
+    if used_count == 0:
+        return base, False
+    ordinal = used_count + 1
+    candidate = f"{base}-{ordinal}"
+    while candidate in claimed:
+        ordinal += 1
+        candidate = f"{base}-{ordinal}"
+    claimed[candidate] = 1
+    return candidate, True
+
+
 class FigureRef(BaseModel):
     """One imported figure as seen by the import-integrity analyzer."""
 
@@ -140,18 +161,8 @@ def analyze_import(figures: Sequence[FigureRef], source_id: str) -> Tuple[Dict[s
         if fig.declared_name:
             base = slugify_name(fig.declared_name)
             used_count = claimed.get(base, 0)
-            claimed[base] = used_count + 1
-            if used_count == 0:
-                canonical = base
-            else:
-                # find first unused suffix: base-2, base-3, ...
-                ordinal = used_count + 1
-                candidate = f"{base}-{ordinal}"
-                while candidate in claimed:
-                    ordinal += 1
-                    candidate = f"{base}-{ordinal}"
-                claimed[candidate] = 1
-                canonical = candidate
+            canonical, was_collision = allocate_canonical(base, claimed)
+            if was_collision:
                 records.append(
                     ResolutionRecord(
                         record_id=_record_id("rename", source_id, fig.declared_name, canonical, used_count),

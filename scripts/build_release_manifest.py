@@ -319,8 +319,17 @@ def main() -> int:
             "assert_no_silent_deletion(figs, s1)\n"
             "ok_recs = any(r.kind == 'rename' for r in s1.records) and any(r.kind == 'duplicate' for r in s1.records)\n"
             "ok_det = s1.canonical_json() == s2.canonical_json() and m1 == m2\n"
-            "print('INV6:', 'OK' if ok_recs else 'BAD')\n"
-            "print('INV9:', 'OK' if ok_det else 'BAD')\n",
+            "# INV-009 extended to anchors (PR-C): nav re-import determinism\n"
+            "from uape_layout.navigation import build_navigation\n"
+            "from uape_layout.schema import DocumentManifest, HeadingNode, TextSpan\n"
+            "hm = DocumentManifest(blocks=[HeadingNode(id='h0', level=1, spans=[TextSpan(text='dup')]),\n"
+            "                             HeadingNode(id='h1', level=1, spans=[TextSpan(text='dup')])])\n"
+            "n1 = build_navigation(hm, 'src_gate')\n"
+            "n2 = build_navigation(hm, 'src_gate')\n"
+            "ok_anchor_det = n1.canonical_json() == n2.canonical_json()\n"
+            "ok_anchor_recs = any(r.kind == 'rename' for r in n1.records)\n"
+            "print('INV6:', 'OK' if (ok_recs and ok_anchor_recs) else 'BAD')\n"
+            "print('INV9:', 'OK' if (ok_det and ok_anchor_det) else 'BAD')\n",
             encoding="utf-8",
         )
         inv69 = _run([str(python), str(inv69_script)], cwd=tmp_path)
