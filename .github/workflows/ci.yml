@@ -193,8 +193,8 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -uo pipefail
-          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log"
-          status=$?
+          status=0
+          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log" || status=$?
           if [ "$status" -ne 0 ]; then
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -60 | awk 'BEGIN{print "### pytest failure diagnostic"} {print}' > "$RUNNER_TEMP/diag.md" || true
