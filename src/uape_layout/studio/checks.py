@@ -12,10 +12,11 @@ from typing import List, Tuple
 
 from .adapter import OperatorStateAdapter
 from .classify import classify_link
-from .controls import check_control_coverage, control_by_path, schema_leaves
+from .controls import CONTROLS, check_control_coverage, control_by_path, schema_leaves
 from .metadata import (build_og_tags, build_twitter_tags, check_doc_meta_sync,
                        resolve_metadata, serp_preview, social_card_preview, validate,
                        validate_structural)
+from .registry import registry_options, script_warnings
 from .render import check_metadata_trace, check_render_trace, render_header_footer_trace
 from .state import StudioState, apply_change, get_path, reset_section
 
@@ -150,5 +151,71 @@ def run_all() -> List[Row]:
           and card["title"] == out["resolved"]["social.og.title"]
           and card["image"] == (out["resolved"]["social.og.image"] or ""))
     add("INV-032", ok, "previews reflect resolved values, not raw inputs")
+
+    # INV-033 import validation runs on every source; failures recorded, never dropped
+    from .import_pipeline import run_import as _pipeline_run
+
+    rep = _pipeline_run([
+        {"name": "good.md", "content": "# T\n\n[Buy](https://shop.example/offer)\n"},
+        {"name": "bad.md", "content": "[x](javascript:alert(1))\n"},
+        {"name": "evil.bin", "data": b"\x00\x01"},
+    ])
+    ok = (rep.status == "degraded"
+          and rep.files_processed == 2
+          and len(rep.files) == 3                                # every source has a recorded row
+          and any(r.file == "evil.bin" for r in rep.rejections)      # rejected file recorded
+          and any(r.file == "bad.md" for r in rep.rejections)        # bad-scheme link recorded
+          and len(rep.extracted_links) == 1                          # good source still processed
+          and {f.file: f.status for f in rep.files}["good.md"] == "clean"
+          and {f.file: f.status for f in rep.files}["evil.bin"] == "rejected")
+    add("INV-033", ok,
+        "every source validated per pipeline; failures recorded in rejections/errors, never dropped")
+
+    # INV-034 link spine exercised end-to-end from Import
+    a = OperatorStateAdapter()
+    a.set_control(tab="import", control="import.sources", path="import.sources",
+                  value=[{"name": "fixture.md",
+                          "content": "[Subscribe](https://newsletter.example/join) "
+                                     "[Chat](https://discord.gg/abc)"}])
+    rep = a.run_import()
+    m, c = a.state.marketing.candidates, a.state.community.candidates
+    gated = all(x.state == "candidate" for x in m + c)
+    sp1 = a.accepted_links()
+    a.state = apply_change(a.state, tab="marketing", control="marketing.candidates[].state",
+                           path="marketing.candidates.0.state", value="accepted")
+    sp2 = a.accepted_links()
+    ok = (rep["status"] == "clean" and len(m) == 1 and len(c) == 1 and gated
+          and sp1 == [] and len(sp2) == 1 and sp2[0]["id"] == m[0].id)
+    add("INV-034", ok,
+        "import fixture -> marketing/community candidates -> operator accept -> accepted-only picker")
+
+    # INV-035 mixed-script typography declared; missing font warned (warn-only)
+    warn_missing = script_warnings(["te"], ["Liberation Sans"])
+    warn_covered = script_warnings(["te"], ["Noto Sans Telugu"])
+    warn_none = script_warnings([], ["Liberation Sans"])
+    add("INV-035", bool(warn_missing) and not warn_covered and not warn_none,
+        "declared extra-script without a supporting registry font produces a warning; "
+        "covered stacks warn nothing (never blocks)")
+
+    # INV-036 all registries queried, never hardcoded
+    mismatches = []
+    selects = [c for c in CONTROLS if c.kind in ("select", "multiselect")]
+    for c in selects:
+        try:
+            reg = registry_options(c.control_id)
+        except KeyError:
+            mismatches.append(f"{c.control_id} (no registry)")
+            continue
+        if tuple(c.options) != tuple(reg):
+            mismatches.append(c.control_id)
+    font_rows = tuple(row["family"] for row in a.list_fonts())
+    tpl_rows = tuple(row["id"] for row in a.list_templates())
+    live_ok = (font_rows == registry_options("typography.base_family")
+               and font_rows == registry_options("header.segments[].font.family")
+               and tpl_rows == registry_options("template.id"))
+    add("INV-036", not mismatches and live_ok,
+        f"{len(selects)} select controls; every options list == its registry call "
+        f"(fonts/templates live-queried)" if not mismatches
+        else f"hardcoded/drifting options: {mismatches[:4]}")
 
     return rows

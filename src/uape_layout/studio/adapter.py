@@ -77,6 +77,46 @@ class OperatorStateAdapter:
             "footer_strip_svg": preview_strip_svg(self.state, "footer"),
         }
 
+    # ---- registries (INV-036: queried, never hardcoded) ----
+    def list_fonts(self) -> List[Dict[str, Any]]:
+        """Font registry rows: [{family, scripts[], path, license, source}]."""
+        from .registry import list_fonts
+
+        return [row.model_dump() for row in list_fonts()]
+
+    def list_templates(self) -> List[Dict[str, Any]]:
+        """Template registry rows: [{id, version, label, path}]."""
+        from .registry import list_templates
+
+        return [row.model_dump() for row in list_templates()]
+
+    def typography_warnings(self) -> List[str]:
+        """INV-035 warn-only surface: declared scripts vs the font stack."""
+        from .registry import script_warnings
+
+        t = self.state.typography
+        return script_warnings(t.lang_extras, t.font_stack)
+
+    # ---- import pipeline (MVP 02 gap 1) ----
+    def run_import(self, *, tab: str = "import", control: str = "import.run") -> Dict[str, Any]:
+        """Run the FULL per-source pipeline over ``import.sources[]`` and
+        persist the validation report through the audited write path.
+        Returns the report dict (steps 1-9 — see import_pipeline)."""
+        from .import_pipeline import run_import as _run
+        from .state import apply_change
+
+        cfg = self.state.import_
+        report = _run(cfg.sources, schemes=cfg.link_extraction.schemes)
+        # step 8 — candidate registration (candidates only; operator decision
+        # required before anything ships — INV-024).  Re-import is a fresh,
+        # deterministic registration (same sources -> same candidate rows).
+        if cfg.link_extraction.enabled and report.extracted_links:
+            self.ingest_extraction(report.extracted_links)
+        # step 9 — validation report into state (audited action effect)
+        self.state = apply_change(self.state, tab=tab, control=control,
+                                  path="import.validation", value=report.to_validation())
+        return report.model_dump()
+
     # ---- candidate surfaces (link spine) ----
     def list_candidates(self) -> Dict[str, List[Dict[str, Any]]]:
         return {

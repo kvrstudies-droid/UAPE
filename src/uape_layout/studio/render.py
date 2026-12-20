@@ -150,6 +150,41 @@ def preview_strip_svg(state: StudioState, part: str, width: int = 600, height: i
     )
 
 
+def _q(s: Any) -> str:
+    """Typst-safe double-quoted literal."""
+    return '"' + str(s).replace('"', '\\"') + '"'
+
+
+def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
+    """Typst source with #set document(...) from RESOLVED metadata (reproducible:
+    date emitted only when explicitly set).  Mixed-script (INV-035): the text
+    set carries the primary language and the ordered font stack — the
+    master.typ ``#set text(lang: ..., font: (...))`` shape."""
+    dm = resolved
+    authors = dm["doc_meta.authors"] or []
+    lines = [
+        "#set document(title: " + _q(dm["doc_meta.title"] or "") + ",",
+        "  author: (" + ", ".join(_q(a) for a in authors) + "),",
+    ]
+    if dm["doc_meta.date"]:
+        lines.append(f'  date: datetime(year: {int(dm["doc_meta.date"][:4])}, '
+                     f'month: {int(dm["doc_meta.date"][5:7])}, day: {int(dm["doc_meta.date"][8:10])}),')
+    font_stack = list(state.typography.font_stack) or [state.typography.base_family]
+    font_tuple = "(" + ", ".join(_q(f) for f in font_stack) + ")"
+    lines += [
+        "  keywords: (" + ", ".join(_q(k) for k in dm["doc_meta.keywords"]) + "))",
+        "#set page(paper: " + _q(state.page.paper) + ", flipped: "
+        + ("true" if state.page.orientation == "landscape" else "false") + ")",
+        "#set text(lang: " + _q(state.typography.lang) + ", font: " + font_tuple
+        + ", size: " + str(state.typography.base_size) + ")",
+        "#align(center)[#text(size: 18pt, weight: " + _q("bold") + ")["
+        + _q(dm["doc_meta.title"] or "Untitled") + "]]",
+        "",
+        dm["seo.description"] or "",
+    ]
+    return "\n".join(lines)
+
+
 def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) -> str:
     """Live page diagram: paper box + margins + bleed (no compile)."""
     p = state.page

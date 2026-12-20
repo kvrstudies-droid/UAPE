@@ -82,7 +82,10 @@ class StudioUI:
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "select":
-            w = ui.select(options=list(c.options), value=value, label=label or c.control_id).classes("w-56")
+            options = list(c.options)
+            if value is not None and value not in options:
+                options.append(value)  # legacy state value: shown, switchable (never crash)
+            w = ui.select(options=options, value=value, label=label or c.control_id).classes("w-56")
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "number":
@@ -100,7 +103,11 @@ class StudioUI:
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "multiselect":
-            w = ui.select(options=list(c.options), value=value or [], label=label or c.control_id,
+            options = list(c.options)
+            for v in (value or []):
+                if v not in options:
+                    options.append(v)  # legacy state value: shown, switchable (never crash)
+            w = ui.select(options=options, value=value or [], label=label or c.control_id,
                           multiple=True).classes("w-64")
             w.on_value_change(lambda e: commit(e.value))
             return w
@@ -163,12 +170,33 @@ class StudioUI:
                 self.bind(self, "page.columns")
                 self.bind(self, "page.facing")
                 self.bind(self, "page.numbering.start")
-                self.bind(self, "template.id")
+                template_select = self.bind(self, "template.id")
+
+                def sync_template_version(e):
+                    self.write("page_setup", "template.id", "template.id", e.value)
+                    for t in self.adapter.list_templates():
+                        if t["id"] == e.value:
+                            self.write("page_setup", "template.version", "template.version", t["version"])
+
+                template_select.on_value_change(sync_template_version)
             with ui.row().classes("gap-4"):
                 self.bind(self, "typography.base_family")
                 self.bind(self, "typography.base_size")
                 self.bind(self, "typography.line_height")
                 self.bind(self, "typography.lang")
+            with ui.row().classes("gap-4"):
+                self.bind(self, "typography.lang_extras")
+                self.bind(self, "typography.font_stack")
+            script_warn = ui.column()
+
+            def redraw_script_warnings():
+                script_warn.clear()
+                with script_warn:
+                    for w in self.adapter.typography_warnings():
+                        ui.label(f"INV-035 warning: {w}").classes("text-sm text-amber-700")
+
+            self.refresh_hooks.append(redraw_script_warnings)
+            redraw_script_warnings()
             diagram = ui.image("").classes("border")
             def redraw():
                 diagram.set_source(_svg_uri(page_diagram_svg(self.state)))
@@ -195,48 +223,76 @@ class StudioUI:
             summary = ui.label("No import run yet.")
 
             def on_upload(e):
-                from uape_layout.docling_import import DocumentManifest, TextSpan
-                from uape_layout.link_extraction import extract_links_from_manifest
+                import base64
 
-                extracted: List[Dict[str, Any]] = []
+                from uape_layout.studio.import_pipeline import MAX_SOURCE_SIZE, ALLOWED_FORMATS
+
+                sources = [dict(s) for s in self.state.import_.sources]
                 rows: List[str] = []
                 for f in e.files:
                     name = getattr(f, "name", "upload")
                     raw = f.content.read() if hasattr(f, "content") else b""
-                    text = raw.decode("utf-8", "replace")
-                    spans = []
-                    for m in re.finditer(r'<a\s[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>', text, re.I | re.S):
-                        spans.append(TextSpan(text=re.sub(r"<[^>]+>", "", m.group(2)).strip(), link=m.group(1)))
-                    for m in re.finditer(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", text):
-                        spans.append(TextSpan(text=m.group(1), link=m.group(2)))
-                    block_id = f"block_{name}"
-                    manifest = DocumentManifest.model_validate({
-                        "source_path": name,
-                        "content_hash": f"upload-{name}",
-                        "blocks": [{"id": block_id, "block_type": "text",
-                                    "code_content": "", "content_hash": f"upload-{name}",
-                                    "spans": [s.model_dump(mode="json") for s in spans]}],
+                    sources.append({
+                        "name": name,
+                        "data_b64": base64.b64encode(raw).decode("ascii"),
                     })
-                    state = extract_links_from_manifest(manifest, source_id=f"src_{name}")
-                    rows.append(f"{name}: {len(state.candidates)} link candidates, "
-                                f"{len(state.records)} recorded removals")
-                    for cand in state.candidates:
-                        extracted.append({
-                            "href": cand.url, "anchor_text": cand.provenance.anchor_text,
-                            "rel": "", "position": "inline", "source_id": cand.source_id,
-                            "source": f"{cand.source_id}:anchor:{cand.provenance.span_index}",
-                        })
-                if self.state.import_.link_extraction.enabled:
-                    self.adapter.ingest_extraction(extracted)
-                    self.adapter.save_state()
+                    rows.append(f"queued source: {name} ({len(raw)} bytes)")
+                self.write("import", "import.sources", "import.sources", sources)
                 report.clear()
                 with report:
                     for r in rows:
                         ui.label(r).classes("text-sm")
-                    ui.label(f"{len(extracted)} links classified into marketing/community candidate tables "
-                             f"(operator decision required before any link ships).").classes("text-sm font-bold")
-                summary.set_text(f"Import complete: {len(e.files)} file(s).")
+                    ui.label("Sources queued. Press \"Run import\" to run the full pipeline "
+                             f"(format allowlist {ALLOWED_FORMATS}, max {MAX_SOURCE_SIZE // (1024 * 1024)} MB "
+                             "per file; every failure is recorded — nothing is dropped).").classes("text-sm font-bold")
+
+            def run_import():
+                result = self.adapter.run_import()
+                self.adapter.save_state()
                 self.refresh()
+                report.clear()
+                with report:
+                    status = result["status"]
+                    ui.label(f"Validation report — status: {status}").classes(
+                        "text-lg font-bold " + ("text-green-700" if status == "clean" else "text-amber-700"))
+                    ui.label(f"files processed: {result['files_processed']} · links extracted: "
+                             f"{result['links_extracted']} · figures detected: {result['figures_detected']} "
+                             f"· candidates now: marketing={len(self.state.marketing.candidates)}, "
+                             f"community={len(self.state.community.candidates)}").classes("text-sm")
+                    for fr in result["files"]:
+                        ui.label(f"[{fr['status']}] {fr['file']} ({fr['format']}) — "
+                                 f"{fr['links_found']} links, {fr['figures_found']} figures, "
+                                 f"{fr['fences_guarded']} AST-guarded fences").classes("text-sm")
+                    for title, key in (("Errors", "errors"), ("Warnings", "warnings"),
+                                       ("Rejections", "rejections")):
+                        ui.label(f"{title} ({len(result[key])})").classes("font-bold text-sm")
+                        if not result[key]:
+                            ui.label("— none recorded —").classes("text-sm text-gray-500")
+                        for entry in result[key]:
+                            block = f" [{entry['block']}]" if entry.get("block") else ""
+                            ui.label(f"{entry['file']}{block}: {entry['reason']}").classes("text-sm text-red-800"
+                                                                                         if key != "warnings"
+                                                                                         else "text-sm text-amber-800")
+                    ui.label("Collision report (PR #16 — recorded, never silent)").classes("font-bold text-sm")
+                    for row in result["collision_report"]:
+                        ui.label(f"{row['original']} -> {row['canonical']} ({row['detail']})").classes("text-sm")
+                    if not result["collision_report"]:
+                        ui.label("— none —").classes("text-sm text-gray-500")
+                    ui.label("Duplicate report (natural key + content hash)").classes("font-bold text-sm")
+                    for row in result["duplicate_report"]:
+                        ui.label(f"{row['original']} == {row['canonical']} ({row['detail']})").classes("text-sm")
+                    if not result["duplicate_report"]:
+                        ui.label("— none —").classes("text-sm text-gray-500")
+                    sp = result["sandbox_policy"]
+                    ui.label(f"Sandbox policy: {sp['detail']}").classes("text-sm")
+                    ui.label("All extracted links are CANDIDATES — accept/reject in Marketing/Community "
+                             "(operator decision required before any link ships).").classes("text-sm font-bold")
+
+            ui.button("Run import (full pipeline)", on_click=run_import).classes("bg-blue-600 text-white")
+            upload = ui.upload(multiple=True, label="Queue import files (Markdown / Typst / HTML / JSON)",
+                               auto_upload=True).classes("w-full max-w-xl")
+            report = ui.column()
+            summary = ui.label("No import run yet.")
 
             upload.on_upload(on_upload)
             self.refresh_hooks.append(lambda: summary.set_text(
@@ -719,27 +775,11 @@ def out_idempotency_key(state: StudioState) -> str:
 
 
 def build_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
-    """Typst source with #set document(...) from RESOLVED metadata (reproducible:
-    date emitted only when explicitly set)."""
-    dm = resolved
-    authors = dm["doc_meta.authors"] or []
-    lines = [
-        "#set document(title: " + repr(dm["doc_meta.title"] or "").replace("'", '"') + ",",
-        "  author: (" + ", ".join('"' + a.replace('"', "") + '"' for a in authors) + "),",
-    ]
-    if dm["doc_meta.date"]:
-        lines.append(f'  date: datetime(year: {int(dm["doc_meta.date"][:4])}, '
-                     f'month: {int(dm["doc_meta.date"][5:7])}, day: {int(dm["doc_meta.date"][8:10])}),')
-    lines += [
-        "  keywords: (" + ", ".join('"' + k.replace('"', "") + '"' for k in dm["doc_meta.keywords"]) + "))",
-        "#set page(paper: \"" + state.page.paper + "\", flipped: " +
-        ("true" if state.page.orientation == "landscape" else "false") + ")",
-        "#set text(font: \"" + state.typography.base_family + "\", size: " + str(state.typography.base_size) + "pt)",
-        "#align(center)[#text(size: 18pt, weight: \"bold\")[" + (dm["doc_meta.title"] or "Untitled") + "]]",
-        "",
-        dm["seo.description"] or "",
-    ]
-    return "\n".join(lines)
+    """Thin wrapper: the emitter lives in uape_layout.studio.render (pure,
+    nicegui-free so CI machine-checks can exercise it)."""
+    from uape_layout.studio.render import emit_typst_source
+
+    return emit_typst_source(state, resolved)
 
 
 def build_html_export(out: Dict[str, Any]) -> str:
