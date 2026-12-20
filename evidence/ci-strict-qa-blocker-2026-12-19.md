@@ -84,14 +84,26 @@ regression introduced by this mission's baseline work (branch base reproduces it
 ## Correction C-CI1a (2026-12-19) — run 50543089426 was NOT CI-1
 
 Triage of the red check marks (per review request) found that the most recent
-red run, **50543089426 on `0fe77a7`**, failed with *"This run likely failed
-because of a workflow file issue"* — zero jobs ran. Cause: commit `45673c5`
-placed a zero-indent multiline `python3 -c` block inside the workflow's YAML
-literal scalar, breaking the workflow parse. This was a defect introduced by
-the CI-diagnostic work in THIS mission, distinct from CI-1. Fixed on the next
-commit (diagnostic rewritten as single-line shell + `jq`; YAML re-validated
-locally). All earlier red runs (50538967538 … 50542551766 with jobs present)
-fail only in the strict-external QA step = CI-1. Repository triage fact: the
-repo has exactly **one** workflow (`.github/workflows/ci.yml`, "Six-Stage
-Verification Gate"), so "several red workflows" in the Actions list = several
-red runs of one workflow, each failing the same step.
+red runs failed with *"This run likely failed because of a workflow file
+issue"* — zero jobs ran (OBSERVED: `gh api .../actions/runs/<id>/jobs` →
+`total_count: 0` for 50542421129, 50542521322, 50542551766, 50543089426,
+50598632353; jobs=1 for 50541989755). Two parse breakers were introduced by
+the CI-diagnostic work in THIS mission (not CI-1):
+
+1. commit `bc1246d` inserted a **duplicate top-level `permissions:` key** (the
+   workflow already had `permissions: contents: read` after `on:`; GitHub's
+   workflow parser rejects duplicate mapping keys — pyyaml silently accepts
+   them, which is why local validation missed it). First broken run:
+   50542421129 (jobs=0; parent run 50541989755 had jobs=1).
+2. commit `45673c5` additionally placed a zero-indent multiline `python3 -c`
+   block inside the `run: |` literal scalar.
+
+Both are fixed by the current commit: the two `permissions:` blocks are merged
+into one (`contents: read` + `statuses: write` + `checks: write`), the
+diagnostic is single-line shell + `jq`, and a duplicate-key-aware YAML check
+passes. All runs that DID execute jobs (50538967538 … 50541989755) fail only
+in the strict-external QA step = CI-1. Repository triage fact: the repo has
+exactly **one** workflow (`.github/workflows/ci.yml`, "Six-Stage Verification
+Gate"), so "several red workflows" in the Actions list = several red runs of
+one workflow — one root cause wearing several badges (plus the two
+workflow-file parse failures above, which ran no jobs at all).

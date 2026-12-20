@@ -1,10 +1,5 @@
 name: Six-Stage Verification Gate
 
-permissions:
-  contents: read
-  statuses: write
-  checks: write
-
 on:
   push:
     branches: ["**"]
@@ -13,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  statuses: write
+  checks: write
 
 jobs:
   verify-all-stages:
