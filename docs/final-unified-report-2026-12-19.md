@@ -16,6 +16,15 @@ figure-bearing end-to-end book (PR #12 onset, not a baseline regression — see
 blocker CI-1 in §7 and `evidence/ci-strict-qa-blocker-2026-12-19.md`); its CI
 sub-cause is UNVERIFIED from this sandbox and carries a recorded smallest next action.
 
+**Blocker attribution (per review, 2026-12-19):**
+
+- **Release-blocking work from this mission: none.** stable-core passes every
+  artifact-level criterion.
+- **External blockers:** CI-1 (pre-existing, PR #12 onset, diagnostics one run
+  away), B5 (legal), F-B4a (Amadeus font license).
+- **Governance-compliant shipping state:** stable-core + schemdraw ship;
+  rdkit/shapely/ortools stay arena.
+
 Per-candidate status:
 
 | candidate | status | reason |

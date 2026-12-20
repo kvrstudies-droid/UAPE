@@ -200,19 +200,8 @@ jobs:
           status=$?
           if [ "$status" -ne 0 ]; then
             grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
-            grep -E "^(FAILED|E |= )" "$RUNNER_TEMP/pytest-full.log" | tail -60 > /tmp/diag.txt || true
-            awk 'BEGIN{print "### pytest failure diagnostic"} {print}' /tmp/diag.txt > /tmp/diag_md.txt
-            python3 -c "
-import json, os
-body = {
-  'name': 'pytest-failure-diagnostic',
-  'head_sha': os.environ['PR_HEAD_SHA'],
-  'status': 'completed',
-  'conclusion': 'failure',
-  'output': {'title': 'pytest failure diagnostic', 'summary': open('/tmp/diag_md.txt').read()},
-}
-print(json.dumps(body))
-" | gh api "repos/${GITHUB_REPOSITORY}/check-runs" --input - >/dev/null 2>&1 || true
+            grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -60 | awk 'BEGIN{print "### pytest failure diagnostic"} {print}' > "$RUNNER_TEMP/diag.md" || true
+            jq -n --rawfile s "$RUNNER_TEMP/diag.md" --arg sha "$PR_HEAD_SHA" '{name:"pytest-failure-diagnostic",head_sha:$sha,status:"completed",conclusion:"failure",output:{title:"pytest failure diagnostic",summary:$s}}' | gh api "repos/${GITHUB_REPOSITORY}/check-runs" --input - >/dev/null 2>&1 || true
           fi
           exit "$status"
 

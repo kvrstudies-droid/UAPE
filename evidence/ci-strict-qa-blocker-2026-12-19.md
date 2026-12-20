@@ -80,3 +80,18 @@ regression introduced by this mission's baseline work (branch base reproduces it
    branch (failure excerpt in the assertion message, `::error::` annotations,
    `pytest-full-log` artifact upload, diagnostic check-run attempt) will keep the
    failure observable even while the log receiver is down.
+
+## Correction C-CI1a (2026-12-19) — run 50543089426 was NOT CI-1
+
+Triage of the red check marks (per review request) found that the most recent
+red run, **50543089426 on `0fe77a7`**, failed with *"This run likely failed
+because of a workflow file issue"* — zero jobs ran. Cause: commit `45673c5`
+placed a zero-indent multiline `python3 -c` block inside the workflow's YAML
+literal scalar, breaking the workflow parse. This was a defect introduced by
+the CI-diagnostic work in THIS mission, distinct from CI-1. Fixed on the next
+commit (diagnostic rewritten as single-line shell + `jq`; YAML re-validated
+locally). All earlier red runs (50538967538 … 50542551766 with jobs present)
+fail only in the strict-external QA step = CI-1. Repository triage fact: the
+repo has exactly **one** workflow (`.github/workflows/ci.yml`, "Six-Stage
+Verification Gate"), so "several red workflows" in the Actions list = several
+red runs of one workflow, each failing the same step.
