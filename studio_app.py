@@ -817,7 +817,15 @@ STUDIO = register_pages()  # pages register on import (test tooling serves them)
 
 
 def main() -> None:
-    ui.run(host="0.0.0.0", port=8090, title="UAPE Operator Studio", show=False)
+    import argparse
+
+    ap = argparse.ArgumentParser(description="UAPE Operator Studio (MVP 01)")
+    ap.add_argument("--host", default="0.0.0.0", help="bind address (default 0.0.0.0)")
+    ap.add_argument("--port", type=int, default=8080, help="port (default 8080)")
+    ap.add_argument("--show", action=argparse.BooleanOptionalAction, default=False,
+                    help="open the browser (disable in headless environments)")
+    args, _extra = ap.parse_known_args()  # tolerate foreign argv (test harness runs this file as __main__)
+    ui.run(host=args.host, port=args.port, title="UAPE Operator Studio", show=args.show)
 
 
 if __name__ in {"__main__", "__mp_main__"}:
