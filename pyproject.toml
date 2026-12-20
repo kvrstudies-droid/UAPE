@@ -52,6 +52,15 @@ dependencies = [
 dev = [
     "pytest>=8.3.0,<9.0.0",
     "hypothesis>=6.100,<7.0.0",
+    # Async test support for the NiceGUI user-harness tests (studio-smoke CI
+    # job and local runs of tests/test_studio_app.py). Test-only.
+    "pytest-asyncio>=1.0,<2.0",
+]
+studio = [
+    # Operator Studio tooling ONLY (NiceGUI 4.2.0, MIT — License-Expression
+    # verified via PyPI JSON, 2026-12-19). NOT a wheel base dependency:
+    # nothing in the shipped engine imports nicegui.
+    "nicegui==4.2.0",
 ]
 # Renderer profiles (ADR-0013-AMD-1: eligibility != admission != shipment).
 # Nothing in these extras is part of the default runtime; each is opt-in and
