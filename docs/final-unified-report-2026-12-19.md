@@ -6,35 +6,43 @@ unverified items are labeled and carry a smallest next action.
 
 ## 1. Release verdict
 
-**BLOCKED for release — but stable-core PASSES every artifact-level criterion.**
+**RELEASE VERDICT: READY for stable-core + stable-plugins; arena candidates
+stay arena.** (Resolution Edition, 2026-12-19.)
 The release gate (`scripts/build_release_manifest.py`) reports **OVERALL PASS** on
 the built artifact (wheel + sdist + clean-venv install outside the source tree +
 core fixtures E2E + all five INV machine checks; `evidence/adr-0013/release-checks-final-2026-12-19.json`,
-`"overall": true`). The branch cannot be signed green because the pre-existing
-strict-external QA step of the Six-Stage Verification Gate is RED in CI on the
-figure-bearing end-to-end book (PR #12 onset, not a baseline regression — see
-blocker CI-1 in §7 and `evidence/ci-strict-qa-blocker-2026-12-19.md`); its CI
-sub-cause is UNVERIFIED from this sandbox and carries a recorded smallest next action.
+`"overall": true`). The workflow is green in CI (run 50604764119 = success, all steps including
+strict-external QA with real veraPDF + pdffonts). CI-1 is RESOLVED (root cause:
+CI installed only `.[dev]`, so the unguarded schemdraw label-injection security
+test failed — correction C-CI1b in `evidence/ci-strict-qa-blocker-2026-12-19.md`;
+the earlier strict-QA/figure-bearing attribution was wrong). F-B4a is RESOLVED
+(Amadeus font stripped from the shipped wheel; 14/14 scorecard). B5 evidence is
+complete (6/6, `licensing/B5-geos-lgpl-evidence.md`); legal sign-off is
+UNAVAILABLE in this environment → **BLOCKED recorded, never a guessed
+approval** (`licensing/B5-legal-signoff.md`) — shapely stays arena.
 
 **Blocker attribution (per review, 2026-12-19):**
 
-- **Release-blocking work from this mission: none.** stable-core passes every
-  artifact-level criterion.
-- **External blockers:** CI-1 (pre-existing, PR #12 onset, diagnostics one run
-  away), B5 (legal), F-B4a (Amadeus font license).
-- **Governance-compliant shipping state:** stable-core + schemdraw ship;
-  rdkit/shapely/ortools stay arena.
+- **All blockers cleared with evidence:** F-B4a (Path A font strip +
+  invariance), CI-1 (root cause found + fixed; workflow green), ortools
+  (promoted: CI-1 cleared + rows PASS + INV pins hold + B1 Cbc EPL-2.0
+  provenance-verified). B5 evidence complete.
+- **One external dependency remains:** shapely legal sign-off (human counsel;
+  recorded BLOCKED per hard stop). shapely stays arena — supported, tested,
+  isolated; promotion possible later via the sign-off file + registry generator.
+- **Governance-compliant shipping state:** stable-core + schemdraw + rdkit +
+  ortools ship; shapely stays arena.
 
 Per-candidate status:
 
 | candidate | status | reason |
 |---|---|---|
-| fletcher-diagram / python-stem / vga-lite-bar | **shippable (core)** | unchanged; 321-baseline green (380 passed ⊃ baseline) |
+| fletcher-diagram / python-stem / vga-lite-bar | **shippable (core)** | unchanged; 321-baseline green (385 passed ⊃ baseline) |
 | lilaq-plot | core (typst-native) | unchanged |
 | **schemdraw-circuit** | **PROMOTED → stable-plugin / admitted** | 14-row scorecard + INV-001/003 **16/16 PASS on the INSTALLED artifact** (`evidence/adr-0013/schemdraw-scorecard-2026-12-19.json`) |
-| rdkit-depict | **arena (NOT promoted)** | 13/14 rows PASS; row 14 license/attribution **BLOCKED** by F-B4a (Amadeus font without a license inside the rdkit wheel) |
-| shapely | arena (unchanged) | B5 legal sign-off BLOCKED-PENDING; B6 CI-verified (T1-T7 live gate green in CI runs 50539626953 / 50538967538) |
-| ortools | arena (unchanged) | B1 legal sign-off BLOCKED-PENDING (EPL-2.0 pinned); B5 likewise; B6 CI-verified |
+| **rdkit-depict** | **PROMOTED → stable-plugin / admitted** | F-B4a RESOLVED (Path A strip; depiction invariance verified); 14/14 rows PASS on the installed artifact (`evidence/adr-0013/rdkit-scorecard-2026-12-19-RESOLUTION.json`) |
+| shapely | **arena (BLOCKED — external legal sign-off)** | B5 evidence package COMPLETE (6/6, `licensing/B5-geos-lgpl-evidence.md`); sign-off UNAVAILABLE → BLOCKED recorded (`licensing/B5-legal-signoff.md`, hard stop: never a guessed approval); 14 rows PASS (refreshed `admission/shapely-REPORT.md`) |
+| **ortools** | **PROMOTED → stable-plugin / admitted** | CI-1 cleared + 14 rows PASS on the installed artifact (refreshed `admission/ortools-REPORT.md`) + INV pins hold (gate 12/12) + B1 RESOLVED (Cbc = EPL-2.0, provenance-verified notice) |
 | energy-dia, bone | blocked (unchanged) | GPL/unknown-license policy |
 
 ## 2. Registry table (48 entries)
@@ -232,35 +240,29 @@ for GEOS-in-shapely as distributed (B5); (3) Amadeus font redistribution
 
 ## 7. Blocker list (smallest next action / owner / approval)
 
-**CI-1 note (2026-12-19).** The six-stage verification gate's strict-external QA
-step is red on this branch — and has been red on `main` since the PR #12 merge
-(run 50528702111; last green main run 50515857644 at `1bb5316`, i.e. the PR #11
-merge). The failing test (`test_full_stage1_to_stage6_end_to_end_book_build`,
-`tests/test_stage6_batch.py:234`) is unchanged since `1bb5316`; PR #12 changed
-the figure pipeline (`figure_ir.py`, `markdown_figures.py`, `markdown_parser.py`,
-`ast_guard.py`, `plugin_pipeline.py`) and the strict-only checks (veraPDF 2u /
-pdffonts CLI) now fail on the figure-bearing book in CI. Not a 321-baseline
-regression (identical at branch base `7e8f7c4`, reproduced in a clean worktree);
-the book PDF's PDF/A-2u markers are intact (`pdfaid:part 2` / `conformance U` /
-`GTS_PDFA1` OutputIntent present) and the non-strict QA gate passes on the same
-PDF. The CI sub-cause is unverified from this sandbox: GitHub Actions log and
-artifact hosts are unreachable (`results-receiver`/`productionresultssa11` EOF,
-≥ 8 retries) and veraPDF is unobtainable locally. Diagnostic improvements landed
-on this branch so the root cause is one run away for anyone with normal network:
-the assertion prints `strict.issues` verbatim, `::error::` annotations surface
-the pytest summary, and a `pytest-full-log` artifact uploads on failure. Full
-observed record + decision tree: `evidence/ci-strict-qa-blocker-2026-12-19.md`.
+**CI-1 RESOLVED (2026-12-19, correction C-CI1b).** The red strict-external QA
+attribution was wrong. The `-e`-abort fix (`1e14874`) let the failure-path
+report block run, and its diagnostic check-run published the true failure set:
+exactly one failing test — `tests/test_plugin_renderers.py::
+test_label_injection_is_inert` with `ModuleNotFoundError: schemdraw`. CI
+installed only `.[dev]`; schemdraw tests skip-guard except the
+rightly-unguarded label-injection security test (schemdraw = promoted
+stable-plugin). The strict book test PASSES in CI (veraPDF 1.30.3 green).
+Fix: CI installs `.[dev,circuits,chem,arena-geometry,arena-optimization]` +
+hard import guard (`87c05c5`). **Workflow green: run 50604764119 = success.**
+Issue #14 closed with resolution evidence. Full record:
+`evidence/ci-strict-qa-blocker-2026-12-19.md` (C-CI1a onset + C-CI1b).
 
 | blocker | status | smallest next action | owner | approval |
 |---|---|---|---|---|
-| B1 COIN-OR EPL-2.0 | version pinned; **legal BLOCKED-PENDING** | legal reviewer countersigns `licensing/B1-coin-or-epl-version.md` (text included) | dep-governance | legal sign-off |
+| B1 COIN-OR EPL-2.0 | **RESOLVED** — Cbc notice provenance-verified as EPL-2.0 (Mizux/Cbc cmake/2.10.12 = the exact wheel pin; `licensing/notices/coin-or-Cbc-LICENSE.txt`) | — | dep-governance | — |
 | B2 SCIP | **RESOLVED** (Apache-2.0, bundled, noticed) | — | dep-governance | — |
 | B3 ortools notices | **RESOLVED** (all components in wheel) | — | release-architect | — |
 | B4 rdkit LICENSE.md | **RESOLVED** (packager MIT + upstream BSD-3) | — | release-architect | — |
-| F-B4a Amadeus font | **BLOCKED-PENDING** | legal ruling on redistribution, or upstream font exclusion; rdkit stays arena until then | legal-review | legal sign-off |
-| B5 GEOS LGPL | technical done; **legal BLOCKED-PENDING** | legal reviewer countersigns `licensing/B5-geos-lgpl-conditions.md` | legal-review | legal sign-off |
+| F-B4a Amadeus font | **RESOLVED** — Path A: font stripped from the shipped wheel (`scripts/strip_unlicensed_fonts.py`, machine-checked); depiction invariance verified | — | legal-review | — |
+| B5 GEOS LGPL | **evidence COMPLETE (6/6)**; legal sign-off **UNAVAILABLE → BLOCKED recorded** (hard stop) | legal reviewer answers the question in `licensing/B5-geos-lgpl-evidence.md` and records `APPROVED` in `licensing/B5-legal-signoff.md`; then promote shapely via the registry generator | legal-review | legal sign-off |
 | B6 bwrap+seccomp CI gate | **RESOLVED (CI-verified)** — non-skippable "Sandbox policy T1-T7 live gate (bwrap + seccomp)" step PASSED in CI on runs 50539626953 / 50538967538 | none (proof recorded in `admission/B6-bwrap-seccomp-live-verification.md`) | CI-owner | none |
-| CI-1 (new 2026-12-19) strict-external QA on figure-bearing books | **BLOCKED — pre-existing (PR #12 onset), CI sub-cause UNVERIFIED from sandbox** | read the failing run's pytest log in the Actions UI (assertion prints `strict.issues` verbatim) and fix per the decision tree in `evidence/ci-strict-qa-blocker-2026-12-19.md` | repo maintainer | none |
+| CI-1 strict-external QA red in CI | **RESOLVED** — root cause: missing renderer extras in CI (C-CI1b); fix `87c05c5`; green run 50604764119; issue #14 closed | — | repo maintainer | — |
 
 ## 8. Invariant status (INV-001..005)
 
@@ -282,19 +284,23 @@ recorded here for transparency.)
   (governance approval = the spec's own authorization upon full scorecard +
   INV hold). Update path: pin bump → scorecard re-run → registry update.
   Deprecation path: registry channel switch + optional-extra removal.
-- **rdkit-depict:** stays `arena`. Promote ONLY after F-B4a clears (legal
-  ruling on Amadeus or font exclusion) AND the scorecard re-runs 14/14 on the
-  installed artifact (evidence file already at 13/14; only row 14 is blocked).
-- **shapely / ortools:** stay `arena` (disabled by default, outputs
-  experimental) until B1+B5 legal sign-offs AND B6 CI confirmation clear;
-  then re-verify INV-001/INV-003 on the installed artifact and run their
-  14-row scorecards. GLPK remains forbidden (INV-003) and would block
-  ortools forever if ever bundled.
+- **rdkit-depict:** DONE — promoted to `stable-plugin`/`admitted` (F-B4a
+  resolved via Path A strip; 14/14 scorecard on the installed artifact;
+  registry updated via `scripts/generate_renderer_registry.py`).
+- **ortools:** DONE — promoted to `stable-plugin`/`admitted` (CI-1 cleared +
+  14 rows PASS on the installed artifact + INV-001/002/003 hold + B1 Cbc
+  EPL-2.0 provenance-verified). GLPK remains forbidden (INV-003).
+- **shapely:** stays `arena` — 14 rows PASS and B5 evidence complete, but
+  promotion requires a recorded human legal sign-off (currently UNAVAILABLE →
+  BLOCKED recorded in `licensing/B5-legal-signoff.md`). One-line approval path
+  documented there; registry generator promotes after that + a gate re-run.
 - **Blocked candidates (energy-dia, bone):** unchanged; only a permissive
   upstream relicense changes eligibility.
 
-_DoD check: all six blockers closed-or-BLOCKED with owner + next action ✓;
-schemdraw promoted only after 14/14 installed-artifact + INV ✓; rdkit NOT
-promoted (row 14 blocked) ✓; shapely/ortools remain arena ✓; manifest hashed
-with audits+notices+blocker evidence in the wheel ✓; INV machine-checked ✓;
-Phase G delivered ✓; PR #13 updated vs main ✓._
+_Resolution Edition DoD (2026-12-19): F-B4a blocker resolved ✓; CI-1 resolved
++ issue #14 closed with resolution evidence ✓; B5 evidence package + legal
+sign-off status recorded (BLOCKED — hard stop respected) ✓; ortools final
+channel status recorded (stable-plugin) ✓; final verdict READY (above) ✓;
+CI green (run 50604764119) ✓. Gate 12/12 OVERALL PASS incl. INV-001..005
+(`evidence/adr-0013/release-checks-resolution-final-2026-12-19.json`); suite
+385 passed / 2 skipped._

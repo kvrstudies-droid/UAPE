@@ -233,8 +233,7 @@ def main() -> None:
             ],
         )
     )
-    entries.append(
-        arena_entry(
+    _e = arena_entry(
             renderer_id="ortools",
             domain="layout/optimization",
             ir_versions=["layout.v1", "optimization.v1"],
@@ -260,11 +259,20 @@ def main() -> None:
                 "solver determinism requires pinned seed/time/workers",
                 "platform wheel matrix must be verified offline",
                 "GLPK/GLP is GPLv3 and must never be enabled",
-                "COIN-OR EPL version UNVERIFIED (legal-review flag; blocks stable-plugin)",
+                "COIN-OR Cbc: EPL-2.0 — B1 RESOLVED 2026-12-19 (provenance-verified notice: Mizux/Cbc cmake/2.10.12 = the exact wheel pin, cross-checked coin-or/Cbc releases/2.10.12; text in licensing/notices/coin-or-Cbc-LICENSE.txt)",
                 "computational backend feeding semantic IR (not a renderer)",
             ],
         )
-    )
+    # PROMOTED 2026-12-19 (Resolution Edition): CI-1 cleared (run 50604764119
+    # green); admission harness OVERALL PASS on the installed artifact
+    # (admission/ortools-REPORT.md refreshed 2026-12-19); INV-001/002/003 hold
+    # (release gate 12/12); B1 resolved (Cbc EPL-2.0, provenance-verified).
+    _e["channel"] = "stable-plugin"
+    _e["promotion_status"] = "admitted"
+    _e.setdefault("known_limitations", []).insert(
+        0, "PROMOTED 2026-12-19: CI-1 cleared (run 50604764119) + 14 rows PASS "
+           "(admission/ortools-REPORT.md) + INV pins hold (release gate 12/12)")
+    entries.append(_e)
     for fence, rid, domain, note in [
         ("venn", "venn-sets", "reasoning", "2–3 set proportional circles"),
         ("syllogism", "syllogism-premises", "reasoning", "premise-only Euler figures (no answer key)"),

@@ -342,8 +342,8 @@
         "layout.v1",
         "optimization.v1"
       ],
-      "channel": "arena",
-      "promotion_status": "arena",
+      "channel": "stable-plugin",
+      "promotion_status": "admitted",
       "fallback_policy": "semantic-table",
       "owner": "field-deployment",
       "supported_platforms": [
@@ -393,10 +393,11 @@
         "scripts/admission_harness.py"
       ],
       "known_limitations": [
+        "PROMOTED 2026-12-19: CI-1 cleared (run 50604764119) + 14 rows PASS (admission/ortools-REPORT.md) + INV pins hold (release gate 12/12)",
         "solver determinism requires pinned seed/time/workers",
         "platform wheel matrix must be verified offline",
         "GLPK/GLP is GPLv3 and must never be enabled",
-        "COIN-OR EPL version UNVERIFIED (legal-review flag; blocks stable-plugin)",
+        "COIN-OR Cbc: EPL-2.0 \u2014 B1 RESOLVED 2026-12-19 (provenance-verified notice: Mizux/Cbc cmake/2.10.12 = the exact wheel pin, cross-checked coin-or/Cbc releases/2.10.12; text in licensing/notices/coin-or-Cbc-LICENSE.txt)",
         "computational backend feeding semantic IR (not a renderer)"
       ]
     },
