@@ -378,6 +378,36 @@ def main() -> int:
         checks["INV-007-candidate-state-mandatory"] = ("INV7: OK" in inv78.stdout, inv78.stdout.strip()[-60:])
         checks["INV-008-extraction-sanitized-no-fetch"] = ("INV8: OK" in inv78.stdout, inv78.stdout.strip()[-60:])
 
+        # INV-010 (Phase 5): operator finalization state machine — validated
+        # transitions, persistence across re-import, legacy never auto-accepted.
+        inv10_script = tmp_path / "inv10.py"
+        inv10_script.write_text(
+            "from uape_layout.operator_state import (\n"
+            "    OperatorState, ingest_derived, accept, finalize, migrate_legacy,\n"
+            "    transition, IllegalTransition)\n"
+            "from uape_layout.import_integrity import FigureRef, analyze_import\n"
+            "figs = [FigureRef(element_id='img_0000_aaaaaaaa', declared_name='Plot!', lang='fletcher', body='a'),\n"
+            "        FigureRef(element_id='img_0001_bbbbbbbb', declared_name='plot', lang='fletcher', body='b')]\n"
+            "_, d = analyze_import(figs, 'src_gate')\n"
+            "st = ingest_derived(OperatorState(), d.records)\n"
+            "rid = sorted(st.entries)[0]\n"
+            "st2 = finalize(accept(st, rid), rid)\n"
+            "st3 = ingest_derived(st2, d.records)  # re-import\n"
+            "ok10a = st3.entries[rid].status == 'published'  # decision persists\n"
+            "try:\n"
+            "    transition(st3, rid, 'candidate')\n"
+            "    ok10b = False\n"
+            "except IllegalTransition:\n"
+            "    ok10b = True\n"
+            "lg = migrate_legacy({'old name': 'old-name'})\n"
+            "ok10c = all(e.status == 'candidate' and e.legacy for e in lg.entries.values())\n"
+            "ok10d = st3.canonical_json() == ingest_derived(finish := st2, d.records).canonical_json()\n"
+            "print('INV10:', 'OK' if (ok10a and ok10b and ok10c and ok10d) else 'BAD')\n",
+            encoding="utf-8",
+        )
+        inv10 = _run([str(python), str(inv10_script)], cwd=tmp_path)
+        checks["INV-010-operator-finalization-persists"] = ("INV10: OK" in inv10.stdout, inv10.stdout.strip()[-60:])
+
     summary = {
         "checks": {name: {"pass": ok, "detail": detail} for name, (ok, detail) in checks.items()},
         "manifest_file": str((outdir / "dist-manifest.json").relative_to(REPO)),
