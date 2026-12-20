@@ -152,3 +152,22 @@ This license becomes null and void if any of the above conditions are not met.
 
 DISCLAIMER
 THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM OTHER DEALINGS IN THE FONT SOFTWARE.
+===== RESOLUTION 2026-12-19 (F-B4a Path A) — fonts removed from the shipped artifact =====
+The rdkit-2026.9.3 wheel originally shipped two additional fonts with no license
+evidence in the artifact. Both are REMOVED from the wheel UAPE ships (repack by
+scripts/strip_unlicensed_fonts.py; record: licensing/wheelhouse-mutations.json;
+attribution/rdkit.md; admission/F-B4a-amadeus-resolution.md):
+
+1. rdkit/Data/Fonts/Amadeus.ttf (sha256 675400dc5b1dabb48ece9ca50b281a48fbf6caf683de0b99a2232a130065f641)
+   Its only accompanying file, amadeus_font_license.txt, was a FontSquirrel
+   disclaimer, verbatim: "This font was found on the internet and did not come
+   with a license. ... This is no guarantee of such freedom. ... We are not
+   lawyers and don't pretend to be them on TV."
+   (full 847-byte verbatim text: admission/F-B4a-amadeus-resolution.md section 2)
+2. rdkit/Chem/Draw/FreeSans.ttf (family "FreeSans" per font name table)
+   No license file in the same directory; rdkit/license.txt contains no
+   FreeSans/FreeFont mention. Non-load-bearing: default depiction renders
+   byte-identical SVG without it.
+
+Upstream wheel sha256: e6076cffb29373e0438ecb130db7c85104efbaae82952cf4669250066cbd1fef
+Repacked wheel sha256: 188df10ed95bead3c215d4b4e8dc4b833e13e13615b04e01cac86799e2661def

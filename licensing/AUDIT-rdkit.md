@@ -70,3 +70,13 @@ Ship: `licensing/notices/rdkit-LICENSE.txt` (core BSD-3), `licensing/notices/boo
   (`rdkit/Data/Fonts/amadeus_font_license.txt` states it was "found on the
   internet and did not come with a license"). rdkit cannot pass scorecard
   row 14 while Amadeus ships — legal ruling or font exclusion required.
+
+## Addendum 2026-12-19 — F-B4a resolved by documented strip (Path A)
+
+The Amadeus.ttf finding (no license; the accompanying file is a FontSquirrel
+disclaimer of non-license) is resolved: the font, its non-license disclaimer,
+and the unlicensed Chem/Draw/FreeSans.ttf are removed from the shipped wheel by
+scripts/strip_unlicensed_fonts.py (deterministic repack; upstream e6076cff… →
+stripped 188df10e…). See admission/F-B4a-amadeus-resolution.md and
+attribution/rdkit.md. Row 14 of the promotion scorecard flips to PASS on the
+stripped artifact ("Amadeus font not bundled").

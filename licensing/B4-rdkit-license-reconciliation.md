@@ -60,3 +60,19 @@ The pinned wheel bundles **no libcairo** (unlike 2025.9.5, which bundled
 libcairo.so.2 — irrelevant to the pin; recorded for completeness) and no Qt
 libraries (only `rdkit/sping/Qt/*.py` pure-Python wrappers that import
 unbundled Qt). Notices were regenerated from the pinned wheel bytes.
+
+---
+
+## Resolution 2026-12-19 (F-B4a closed — Path A)
+
+Row 14's blocker (Amadeus.ttf carries no license — the wheel's
+`amadeus_font_license.txt` is a FontSquirrel non-license disclaimer, verbatim
+in `admission/F-B4a-amadeus-resolution.md` §2) is resolved by stripping the
+unlicensed font (plus the unlicensed `Chem/Draw/FreeSans.ttf` and the
+disclaimer itself) from the shipped artifact. Default depiction never used
+either font and renders byte-identical output after the strip. Evidence chain:
+`admission/F-B4a-amadeus-resolution.md` (claim table) →
+`attribution/rdkit.md` (mutation record) →
+`licensing/wheelhouse-mutations.json` (hashes) →
+`tests/test_no_unlicensed_fonts_in_wheel.py` (machine check).
+Remaining wheel fonts (ComicNeue, Telex) carry same-directory OFL texts.

@@ -1,0 +1,93 @@
+{
+  "candidate": "rdkit-depict",
+  "scorecard_version": "14-row-promotion-2026-12-19",
+  "artifact": "/home/user/uape-scorecard-venv",
+  "platform": "Linux-6.1.158+-x86_64-with-glibc2.36",
+  "rows": [
+    {
+      "row": 1,
+      "name": "domain correctness (molecule fixtures + atom-table semantics)",
+      "status": "PASS",
+      "evidence": "aspirin: svg 8749B width 260.0 atoms-table True; ethanol: svg 1995B width 260.0 atoms-table True"
+    },
+    {
+      "row": 2,
+      "name": "determinism (repeat renders byte-identical)",
+      "status": "PASS",
+      "evidence": "identical=True; sha256=d16d335a676b39c5"
+    },
+    {
+      "row": 3,
+      "name": "offline (network disabled, empty caches)",
+      "status": "PASS",
+      "evidence": "exit=0; stdout='OFFLINE_OK 8749'"
+    },
+    {
+      "row": 4,
+      "name": "platform + native matrix + explicit unsupported",
+      "status": "PASS",
+      "evidence": "verified linux-x86_64 (glibc) with rdkit-2026.9.3-cp311-cp311-manylinux_2_28_x86_64.whl; unsupported-not-tested: macOS, Windows, linux-aarch64, musl; Qt absent, libcairo absent in pin (C-B4b)"
+    },
+    {
+      "row": 5,
+      "name": "security (parser attacks + sandbox audit)",
+      "status": "PASS",
+      "evidence": "'C(C': FigureRenderError; 'c1ccccc1)(': FigureRenderError; unknown-field FigureSpecError; audit: mounts/namespaces/network/env/fds/symlinks/limits/fail-closed (T1-T7, live-verified)"
+    },
+    {
+      "row": 6,
+      "name": "resource limits + cleanup",
+      "status": "PASS",
+      "evidence": "success under tight limits; leaked dirs: []"
+    },
+    {
+      "row": 7,
+      "name": "Telugu/mixed labels (measure() preflight + cmap)",
+      "status": "PASS",
+      "evidence": "render=True; preflight=True; Telugu text in cmap'd output=True; overflow mechanism=True"
+    },
+    {
+      "row": 8,
+      "name": "layout contract (exact dims + probe metadata)",
+      "status": "PASS",
+      "evidence": "width 260pt exact=True; probe metadata=True; deterministic=True"
+    },
+    {
+      "row": 9,
+      "name": "audit (SVG validator, PNG, PDF/A-2u where PDF)",
+      "status": "PASS",
+      "evidence": "audit_svg clean; bad tags=[]; external refs=[]; PDF/A-2u covered by typst path (schemdraw row 9 evidence)"
+    },
+    {
+      "row": 10,
+      "name": "failure semantics (structured, degraded never silent clean)",
+      "status": "PASS",
+      "evidence": "invalid SMILES -> FigureRenderError; atom-table fallback present=True"
+    },
+    {
+      "row": 11,
+      "name": "cache safety",
+      "status": "PASS",
+      "evidence": "renders cache-free and byte-identical=True"
+    },
+    {
+      "row": 12,
+      "name": "maintenance (pins/owner/update path)",
+      "status": "PASS",
+      "evidence": "pyproject pin rdkit==2026.9.3=True; registry pin=True; owner=field-deployment"
+    },
+    {
+      "row": 13,
+      "name": "user value (SMILES + atom-table fallback semantic)",
+      "status": "PASS",
+      "evidence": "atom-table fallback=True; svg+alt usable=True"
+    },
+    {
+      "row": 14,
+      "name": "license/attribution (direct+transitive+native+fonts+data+registry+obligations)",
+      "status": "PASS",
+      "evidence": "direct: upstream BSD-3 (rdkit/license.txt) + packager MIT (dist-info LICENSE.md) — both verified; native .so in wheel=63; Qt/cairo libs bundled=none; Amadeus font not bundled; OFL (ComicNeue) + Telex OFL + Roboto Apache notes present=True; UAPE-wheel notice files present=True; VERDICT: clean"
+    }
+  ],
+  "overall": "PASS"
+}

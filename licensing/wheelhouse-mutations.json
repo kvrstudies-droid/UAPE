@@ -1,0 +1,52 @@
+{
+  "tool": "scripts/strip_unlicensed_fonts.py",
+  "policy": "F-B4a Path A \u2014 unlicensed fonts removed from shipped artifacts; modification recorded, never silent (evidence: admission/F-B4a-amadeus-resolution.md)",
+  "mutations": [
+    {
+      "artifact": "rdkit-2026.9.3-cp311-cp311-manylinux_2_28_x86_64.whl",
+      "upstream_sha256": "e6076cffb29373e0438ecb130db7c85104efbaae82952cf4669250066cbd1fef",
+      "stripped_sha256": "188df10ed95bead3c215d4b4e8dc4b833e13e13615b04e01cac86799e2661def",
+      "removed": [
+        {
+          "path": "rdkit/Data/Fonts/Amadeus.ttf",
+          "sha256": "675400dc5b1dabb48ece9ca50b281a48fbf6caf683de0b99a2232a130065f641",
+          "reason": "font carries no license; the accompanying amadeus_font_license.txt is a FontSquirrel disclaimer ('did not come with a license'); not used by the default depiction path (probe: admission/F-B4a-amadeus-resolution.md)"
+        },
+        {
+          "path": "rdkit/Data/Fonts/amadeus_font_license.txt",
+          "sha256": "4397aa70b2c7ba71c8fcdb81b89e42d9e4e1b97734834cb6516f837e2422f52b",
+          "reason": "non-license disclaimer for the removed Amadeus.ttf (verbatim text preserved in attribution/rdkit.md)"
+        },
+        {
+          "path": "rdkit/Chem/Draw/FreeSans.ttf",
+          "sha256": "0ad4b073950e0e1b1303fb1c7eac88644cd43628e7d1b8866fd097ed1287c1c9",
+          "reason": "no license evidence anywhere in the artifact (family 'FreeSans' per font name table; rdkit/license.txt contains no FreeSans/FreeFont mention); non-load-bearing: default depiction renders byte-identical SVG without it"
+        }
+      ],
+      "noop": false,
+      "date": "2026-12-20"
+    },
+    {
+      "artifact": "site-packages:/home/user/UAPE/.venv/lib/python3.11/site-packages/rdkit/..",
+      "removed": [
+        {
+          "path": "rdkit/Data/Fonts/Amadeus.ttf",
+          "sha256": "675400dc5b1dabb48ece9ca50b281a48fbf6caf683de0b99a2232a130065f641",
+          "reason": "font carries no license; the accompanying amadeus_font_license.txt is a FontSquirrel disclaimer ('did not come with a license'); not used by the default depiction path (probe: admission/F-B4a-amadeus-resolution.md)"
+        },
+        {
+          "path": "rdkit/Data/Fonts/amadeus_font_license.txt",
+          "sha256": "4397aa70b2c7ba71c8fcdb81b89e42d9e4e1b97734834cb6516f837e2422f52b",
+          "reason": "non-license disclaimer for the removed Amadeus.ttf (verbatim text preserved in attribution/rdkit.md)"
+        },
+        {
+          "path": "rdkit/Chem/Draw/FreeSans.ttf",
+          "sha256": "0ad4b073950e0e1b1303fb1c7eac88644cd43628e7d1b8866fd097ed1287c1c9",
+          "reason": "no license evidence anywhere in the artifact (family 'FreeSans' per font name table; rdkit/license.txt contains no FreeSans/FreeFont mention); non-load-bearing: default depiction renders byte-identical SVG without it"
+        }
+      ],
+      "noop": false,
+      "date": "2026-12-20"
+    }
+  ]
+}
