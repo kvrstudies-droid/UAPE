@@ -59,10 +59,12 @@ class Page(BaseModel):
 
 
 class Typography(BaseModel):
-    base_family: str = "Liberation Sans"
+    base_family: str = "Libertinus Serif"
     base_size: str = "11pt"
     line_height: str = "1.4"
     lang: str = "en"
+    lang_extras: List[str] = Field(default_factory=list)  # additional ISO 639-1 codes (te, hi, ta, ...)
+    font_stack: List[str] = Field(default_factory=lambda: ["Libertinus Serif", "Noto Sans Telugu"])  # ordered fallback chain
 
 
 class Template(BaseModel):
@@ -82,6 +84,24 @@ class ClassificationCfg(BaseModel):
     rules_version: str = "1.0.0"
 
 
+class ValidationEntry(BaseModel):
+    """One recorded validation finding (INV-006/INV-033: never silent)."""
+    file: str = ""
+    reason: str = ""
+    block: Optional[str] = None
+
+
+class ImportValidation(BaseModel):
+    """Validation report of the last import run (visible in the Import tab)."""
+    status: str = "clean"  # clean | degraded  (INV-004: any error -> degraded, never clean)
+    errors: List[ValidationEntry] = Field(default_factory=list)
+    warnings: List[ValidationEntry] = Field(default_factory=list)
+    rejections: List[ValidationEntry] = Field(default_factory=list)
+    files_processed: int = 0
+    links_extracted: int = 0
+    figures_detected: int = 0
+
+
 class ImportCfg(BaseModel):
     sources: List[Dict[str, Any]] = Field(default_factory=list)
     kind: str = "current-affairs"
@@ -89,6 +109,7 @@ class ImportCfg(BaseModel):
     collision_policy: str = "namespace"  # namespace | hash-suffix | literal-suffix
     link_extraction: LinkExtractionCfg = Field(default_factory=LinkExtractionCfg)
     classification: ClassificationCfg = Field(default_factory=ClassificationCfg)
+    validation: ImportValidation = Field(default_factory=ImportValidation)
 
 
 # --------------------------------------------------------------------------
@@ -144,7 +165,7 @@ class SegmentImage(BaseModel):
 
 
 class SegmentFont(BaseModel):
-    family: str = "Liberation Sans"
+    family: str = "Libertinus Serif"
     size: str = "9pt"
     weight: str = "normal"
     style: str = "normal"
@@ -186,7 +207,7 @@ class Header(BaseModel):
     border: Border = Field(default_factory=Border)
     visibility: Visibility = Field(default_factory=Visibility)
     segments: List[Segment] = Field(default_factory=lambda: [Segment(id="h1", text="Brand",
-                                                                    font=SegmentFont(family="Liberation Sans", size="9pt", weight="bold"))])
+                                                                    font=SegmentFont(family="Libertinus Serif", size="9pt", weight="bold"))])
 
 
 class Footer(BaseModel):
@@ -198,7 +219,7 @@ class Footer(BaseModel):
     visibility: Visibility = Field(default_factory=Visibility)
     segments: List[Segment] = Field(default_factory=lambda: [Segment(id="f1", text="Page", tokens=["page"],
                                                                     align="center",
-                                                                    font=SegmentFont(family="Liberation Sans", size="8pt", weight="normal"),
+                                                                    font=SegmentFont(family="Libertinus Serif", size="8pt", weight="normal"),
                                                                     color="#666666")])
 
 
