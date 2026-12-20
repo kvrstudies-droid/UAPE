@@ -7,26 +7,26 @@
   },
   "policy_note": "runs under SandboxPolicy(mode='auto')/restricted fallback where bwrap is absent; strict mode fails closed",
   "candidates": {
-    "shapely": {
+    "venn-sets": {
       "checks": {
         "domain": {
           "pass": true,
-          "detail": "21512 bytes, width 360.0pt"
+          "detail": "16094 bytes, width 320.0pt"
         },
         "determinism": {
           "pass": true,
-          "detail": "10 runs, unique payloads=1"
+          "detail": "sha256 e668e259d9ab9c7e"
         },
         "offline": {
           "pass": true,
-          "detail": "pinned wheel (sha256 in licensing/WHEELHOUSE.sha256) from local mirror; no network at render time"
+          "detail": "pinned wheel from local mirror; no network at render time"
         },
         "fonts": {
           "pass": true,
-          "detail": "probe 'బిందువు' shaped; cmap+measure preflight passed"
+          "detail": "probe 'సమితి' shaped; cmap+measure preflight passed"
         },
         "asset-quality": {
-          "pass": "4ee0f0bb8a55bfe96d6c2e0bdec70d56c850fe28c6767f0a2451cb540243e8e2",
+          "pass": "59a5f751846208bd0ded53f482ce5579bb9c86d3ed645d535f7499dd7db39c21",
           "detail": "audit_svg pass; manifest hashed"
         },
         "security": {
@@ -47,60 +47,19 @@
         },
         "semantic-fallback": {
           "pass": true,
-          "detail": "degrade blocks=['list', 'table']"
+          "detail": "degrade blocks=['list']"
         },
         "licensing": {
           "pass": true,
-          "detail": "license='BSD-3-Clause'; attribution shipped=True"
-        }
-      },
-      "overall": true
-    },
-    "ortools": {
-      "checks": {
-        "domain": {
-          "pass": true,
-          "detail": "23302 bytes, width 380.0pt"
+          "detail": "license='MIT (UAPE codegen) + PSF-2.0 (matplotlib)'; attribution shipped=True"
         },
-        "determinism": {
+        "operator-finalization": {
           "pass": true,
-          "detail": "10 runs, unique payloads=1"
+          "detail": "persists=True; legacy-candidate=True"
         },
-        "offline": {
+        "re-import-determinism": {
           "pass": true,
-          "detail": "pinned wheel (sha256 in licensing/WHEELHOUSE.sha256) from local mirror; no network at render time"
-        },
-        "fonts": {
-          "pass": true,
-          "detail": "probe 'అంశం' shaped; cmap+measure preflight passed"
-        },
-        "asset-quality": {
-          "pass": "98b604fa7458eeadf7ed8d45f8faead9e17a151d8db42ef27417dc0373539a2a",
-          "detail": "audit_svg pass; manifest hashed"
-        },
-        "security": {
-          "pass": true,
-          "detail": "ast_guard rejects escapes; worker env scrubbed"
-        },
-        "failure-semantics": {
-          "pass": true,
-          "detail": "bounded FigureSpecError"
-        },
-        "platform-matrix": {
-          "pass": true,
-          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
-        },
-        "resource-exhaustion": {
-          "pass": true,
-          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
-        },
-        "semantic-fallback": {
-          "pass": true,
-          "detail": "degrade blocks=['paragraph', 'table']"
-        },
-        "licensing": {
-          "pass": true,
-          "detail": "license='Apache-2.0'; attribution shipped=True"
+          "detail": "operator state + derived layer byte-identical across re-import"
         }
       },
       "overall": true

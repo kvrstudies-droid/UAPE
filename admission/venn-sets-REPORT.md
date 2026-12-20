@@ -30,6 +30,10 @@
 - domain: **PASS** — 16094 bytes, width 320.0pt
 - asset-quality: **PASS** — audit_svg pass; manifest hashed
 
+## 9. Import integrity — PASS
+- operator-finalization: **PASS** — persists=True; legacy-candidate=True
+- re-import-determinism: **PASS** — operator state + derived layer byte-identical across re-import
+
 ## Sandbox T1–T7 evidence
 
 See `tests/test_sandbox_policy.py` (layer A–D). In this workspace: layer A/B/C

@@ -292,6 +292,47 @@ def admit(renderer_id: str, fence: str, body: str, needs_deps: bool) -> Dict:
     attribution_ok = attribution_dir.is_dir() and any(attribution_dir.iterdir())
     checks["licensing"] = (bool(license_ok and attribution_ok), f"license='{entry.license}'; attribution shipped={attribution_ok}")
 
+    # import integrity (Front-End Operator Controls mission): operator
+    # finalization state machine + re-import determinism — every admission
+    # exercises them (deliverable 4).
+    try:
+        from uape_layout.import_integrity import FigureRef, analyze_import
+        from uape_layout.operator_state import (
+            OperatorState, accept, finalize, ingest_derived, migrate_legacy,
+        )
+
+        figs = [
+            FigureRef(element_id="img_0000_aaaaaaaa", declared_name="Plot!", lang="fletcher", body="a"),
+            FigureRef(element_id="img_0001_bbbbbbbb", declared_name="plot", lang="fletcher", body="b"),
+        ]
+        _, derived = analyze_import(figs, "src_admission")
+        st = ingest_derived(OperatorState(), derived.records)
+        rid = sorted(st.entries)[0]
+        st = finalize(accept(st, rid), rid)
+        st2 = ingest_derived(st, derived.records)  # re-import
+        persists = st2.entries[rid].status == "published"
+        legacy_ok = all(
+            e.status == "candidate" and e.legacy
+            for e in migrate_legacy({"old": "old"}).entries.values()
+        )
+        det = st2.canonical_json() == ingest_derived(
+            finalize(accept(ingest_derived(OperatorState(), derived.records), rid), rid),
+            derived.records,
+        ).canonical_json()
+        checks["operator-finalization"] = (
+            bool(persists and legacy_ok),
+            f"persists={persists}; legacy-candidate={legacy_ok}",
+        )
+        _, d1 = analyze_import(figs, "src_admission")
+        _, d2 = analyze_import([f.model_copy() for f in figs], "src_admission")
+        checks["re-import-determinism"] = (
+            bool(det and d1.canonical_json() == d2.canonical_json()),
+            "operator state + derived layer byte-identical across re-import",
+        )
+    except Exception as exc:  # noqa: BLE001
+        checks["operator-finalization"] = (False, f"{type(exc).__name__}: {exc}"[:200])
+        checks["re-import-determinism"] = (False, f"{type(exc).__name__}: {exc}"[:200])
+
     return _result(checks)
 
 
@@ -304,6 +345,7 @@ SECTION_MAP = [
     ("6. Semantic fallback", ["semantic-fallback", "failure-semantics"]),
     ("7. Resource exhaustion", ["resource-exhaustion"]),
     ("8. Font/layout", ["fonts", "domain", "asset-quality"]),
+    ("9. Import integrity", ["operator-finalization", "re-import-determinism"]),
 ]
 
 
