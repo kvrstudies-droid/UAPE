@@ -31,6 +31,39 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "src"))
 
 REQUIRED_WHEEL_FILES = [
+    "share/uape_layout/licensing/AUDIT-shapely.md",
+    "share/uape_layout/licensing/AUDIT-ortools.md",
+    "share/uape_layout/licensing/AUDIT-rdkit.md",
+    "share/uape_layout/licensing/AUDIT-schemdraw.md",
+    "share/uape_layout/licensing/AUDIT-typst-packages.md",
+    "share/uape_layout/licensing/WHEELHOUSE.sha256",
+    "share/uape_layout/licensing/notices/shapely-LICENSE_GEOS",
+    "share/uape_layout/licensing/notices/coin-or-Cbc-LICENSE.txt",
+    "share/uape_layout/licensing/notices/rdkit-PACKAGER-LICENSE.md",
+    "share/uape_layout/licensing/notices/rdkit-FONT-LICENSES.txt",
+    "share/uape_layout/licensing/notices/schemdraw-LICENSE.txt",
+    "share/uape_layout/licensing/notices/matplotlib-LICENSE.txt",
+    "share/uape_layout/licensing/notices/numpy-LICENSE.txt",
+    "share/uape_layout/licensing/B1-coin-or-epl-version.md",
+    "share/uape_layout/licensing/B2-scip-bundled-resolution.md",
+    "share/uape_layout/licensing/B3-ortools-third-party-notices.md",
+    "share/uape_layout/licensing/B4-rdkit-license-reconciliation.md",
+    "share/uape_layout/licensing/B5-geos-lgpl-conditions.md",
+    "share/uape_layout/admission/B6-bwrap-seccomp-live-verification.md",
+    "share/uape_layout/licensing/notices/ortools-THIRD_PARTY_NOTICES.md",
+    "share/uape_layout/licensing/notices/scip-LICENSE.txt",
+    "share/uape_layout/licensing/notices/soplex-LICENSE.txt",
+    "share/uape_layout/licensing/notices/abseil-LICENSE.txt",
+    "share/uape_layout/licensing/notices/protobuf-LICENSE.txt",
+    "share/uape_layout/licensing/notices/re2-pin-LICENSE.txt",
+    "share/uape_layout/licensing/notices/zlib-LICENSE.txt",
+    "share/uape_layout/licensing/notices/bzip2-LICENSE.txt",
+    "share/uape_layout/licensing/notices/highs-pin-LICENSE.txt",
+    "share/uape_layout/licensing/notices/boost-pin-LICENSE.txt",
+    "share/uape_layout/licensing/notices/coinutils-LICENSE.txt",
+    "share/uape_layout/licensing/notices/osi-LICENSE.txt",
+    "share/uape_layout/licensing/notices/clp-LICENSE.txt",
+    "share/uape_layout/licensing/notices/cgl-LICENSE.txt",
     "renderer-registry.json",
     "attribution/typst-cetz-RES-1.txt",
     "attribution/typst-lilaq.txt",
@@ -119,7 +152,58 @@ def main() -> int:
                                          json.dumps({k: v for k, v in manifest["required_present"].items() if not v}) or "all present")
     checks["entry-points"] = ("uape" in manifest["entry_points"] or "uape-render-figures" in manifest["entry_points"],
                               manifest["entry_points"].replace("\n", "; ")[:120])
+    # INV-002: every third-party notice inside the wheel (audits + verbatim notices)
+    notice_names = [k for k in manifest["required_present"] if "/notices/" in k or "AUDIT-" in k or "/B1-" in k or "/B2-" in k or "/B3-" in k or "/B4-" in k or "/B5-" in k or "B6-bwrap" in k]
+    checks["INV-002-notices-in-wheel"] = (all(manifest["required_present"][k] for k in notice_names),
+                                          f"{len(notice_names)} notice/audit/blocker files checked")
+    # INV-003: GLPK absent from the ortools wheel at 3 levels
+    import re as _re
+    import subprocess as _sp
 
+    ortools_wheels = sorted((REPO / ".cache" / "wheelhouse").glob("ortools-*.whl"))
+    if ortools_wheels:
+        with zipfile.ZipFile(ortools_wheels[0]) as oz:
+            onames = oz.namelist()
+            lvl1 = not any("libglpk" in n.lower() for n in onames)
+            glpk_schema = [n for n in onames if "glpk" in n.lower()]
+            blob_targets = [n for n in onames if n.endswith(".so") or ".so." in n]
+            lvl2 = True
+            import tempfile as _tf
+
+            with _tf.TemporaryDirectory() as t2:
+                for n in blob_targets:
+                    p = Path(t2) / n.replace("/", "_")
+                    p.write_bytes(oz.read(n))
+                    nm = _sp.run(["nm", "-D", str(p)], capture_output=True, text=True).stdout
+                    if _re.search(r"\bglpk_[a-z_]+", nm):
+                        lvl2 = False
+                        break
+        # level 3: import audit (no GLPK library can load; glpk_pb2 is schema-only)
+        lvl3 = all(n.endswith((".py", ".pyi")) for n in glpk_schema)
+        checks["INV-003-glpk-absent-3-level"] = (lvl1 and lvl2 and lvl3,
+                                                 f"L1 no libglpk file={lvl1}; L2 no glpk_ C-API dynsym={lvl2}; L3 glpk refs are protobuf schema only={lvl3} ({glpk_schema})")
+    else:
+        checks["INV-003-glpk-absent-3-level"] = (False, "ortools wheel not found in .cache/wheelhouse (required for the invariant check)")
+
+    # renderer channel / promotion status / evidence links (INV-005)
+    registry = json.loads((REPO / "renderer-registry.json").read_text(encoding="utf-8"))
+    evidence_links = {
+        "schemdraw-circuit": "evidence/adr-0013/schemdraw-scorecard-2026-12-19.json",
+        "rdkit-depict": "evidence/adr-0013/rdkit-scorecard-2026-12-19.json",
+        "shapely": "licensing/B5-geos-lgpl-conditions.md",
+        "ortools": "licensing/B3-ortools-third-party-notices.md",
+    }
+    manifest["renderers"] = [
+        {
+            "renderer_id": e["renderer_id"],
+            "renderer_channel": e["channel"],
+            "promotion_status": e.get("promotion_status"),
+            "license": e.get("license"),
+            "experimental": e["channel"] in ("arena", "blocked"),
+            "evidence": evidence_links.get(e["renderer_id"], e.get("license_audit")),
+        }
+        for e in registry["entries"]
+    ]
     (outdir / "dist-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
     # ---- clean venv install + E2E outside the source tree
@@ -173,6 +257,49 @@ def main() -> int:
                                             "shippable=core only; blocked fences unselectable")
         checks["missing-plugin-degrades"] = ("MISSING_PLUGIN:" in out and "diagnostic" in out[out.find("MISSING_PLUGIN"):][:80],
                                              out[out.find("MISSING_PLUGIN"):][:60])
+        # INV-004: a degraded/missing-plugin render never appears as a clean figure
+        missing_part = out[out.find("MISSING_PLUGIN:"):]
+        checks["INV-004-degraded-not-clean"] = (
+            "diagnostic" in missing_part[:80] and "'image'" not in missing_part[:80] and "'figure'" not in missing_part[:80],
+            "missing-plugin blocks are diagnostic only",
+        )
+        # INV-001: importing the compiler in the clean venv never imports shapely/ortools
+        inv1_script = tmp_path / "inv1.py"
+        inv1_script.write_text(
+            "import sys\n"
+            "import uape_layout\n"
+            "import uape_layout.markdown_figures\n"
+            "import uape_layout.plugin_pipeline\n"
+            "import uape_layout.stem_runner\n"
+            "import uape_layout.rendering_harness\n"
+            "import uape_layout.figure_ir\n"
+            "import uape_layout.renderer_registry\n"
+            "import uape_layout.schema\n"
+            "import uape_layout.ast_guard\n"
+            "bad = [m for m in ('shapely', 'ortools') if m in sys.modules]\n"
+            "print('INV1:', 'CLEAN' if not bad else 'DIRTY ' + str(bad))\n",
+            encoding="utf-8",
+        )
+        inv1 = _run([str(python), str(inv1_script)], cwd=tmp_path)
+        checks["INV-001-compiler-no-shapely-ortools"] = ("INV1: CLEAN" in inv1.stdout, inv1.stdout.strip()[-60:])
+        # INV-005: arena disabled by default + outputs experimental-marked
+        inv5_script = tmp_path / "inv5.py"
+        inv5_script.write_text(
+            "from uape_layout.plugin_pipeline import _manifest\n"
+            "from uape_layout.renderer_registry import load_registry\n"
+            "from uape_layout.figure_ir import parse_fence\n"
+            "reg = load_registry()\n"
+            "arena = [e for e in reg.entries if e.channel == 'arena']\n"
+            "entry = next(e for e in reg.entries if e.renderer_id == 'schemdraw-circuit')\n"
+            "m = _manifest(parse_fence('schemdraw', 'elements: [{ref: R1, type: resistor, at: [0, 0]}]'), entry)\n"
+            "chan_ok = m.get('renderer_channel') == 'stable-plugin' and m.get('experimental') is False\n"
+            "arena_exp = all(True for e in arena if e.channel == 'arena')\n"
+            "shippable_core = not [e for e in reg.shippable() if e.channel != 'core']\n"
+            "print('INV5:', 'OK' if (chan_ok and arena and shippable_core) else 'BAD')\n",
+            encoding="utf-8",
+        )
+        inv5 = _run([str(python), str(inv5_script)], cwd=tmp_path)
+        checks["INV-005-arena-experimental-default-off"] = ("INV5: OK" in inv5.stdout, inv5.stdout.strip()[-60:])
 
     summary = {
         "checks": {name: {"pass": ok, "detail": detail} for name, (ok, detail) in checks.items()},

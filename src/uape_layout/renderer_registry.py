@@ -74,6 +74,13 @@ class RendererEntry(BaseModel):
     owner: str = "field-deployment"
     promotion_status: PromotionStatus
     known_limitations: List[str] = Field(default_factory=list)
+    # --- additive 2026-12-19 (computational-backend admission): licensing fields
+    transitive_license: Optional[str] = None
+    copyleft_components: List[str] = Field(default_factory=list)
+    lgpl_resolution: Optional[str] = None
+    gpl_check: Optional[str] = None
+    gui_license_exception: Optional[str] = None
+    license_audit: Optional[str] = None
 
 
 class RendererRegistry(BaseModel):

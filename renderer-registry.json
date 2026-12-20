@@ -194,8 +194,8 @@
       "ir_versions": [
         "1.0.0"
       ],
-      "channel": "arena",
-      "promotion_status": "arena",
+      "channel": "stable-plugin",
+      "promotion_status": "admitted",
       "fallback_policy": "IR-1.0.0 fallback order: (a) another admitted renderer for the same IR (b) semantic text/table representation (c) bounded DiagnosticCallout (d) strict-mode document rejection",
       "owner": "field-deployment",
       "supported_platforms": [
@@ -213,6 +213,8 @@
       "python_package": "schemdraw==0.23",
       "python_extra": "circuits",
       "license": "MIT",
+      "license_audit": "licensing/AUDIT-schemdraw.md",
+      "transitive_license": "matplotlib PSF-2.0 (rendering layer, in core already)",
       "license_evidence": "PyPI schemdraw 0.23 wheel sha256 b6af33cf\u2026 (2026-12-19 probe; = ADR-0013 record)",
       "execution_mode": "sandboxed-subprocess",
       "resource_limits": {
@@ -256,6 +258,16 @@
       "python_package": "rdkit==2026.9.3",
       "python_extra": "chem",
       "license": "BSD-3-Clause",
+      "license_audit": "licensing/AUDIT-rdkit.md",
+      "transitive_license": "Boost 1.85 BSL-1.0 (bundled in rdkit.libs); Cairo NOT linked in this wheel (AUDIT-rdkit.md)",
+      "copyleft_components": [],
+      "gui_license_exception": "Qt-based GUI components are GPL and must never be imported; headless drawing only (verified absent: no Qt libs, no DT_NEEDED)",
+      "known_limitations": [
+        "verified API only (Draw.MolToSVG class path on the pin)",
+        "invalid SMILES fails closed to semantic fallback",
+        "promotion_status arena-until-platform-audit: multi-arch wheel review required before stable-plugin",
+        "dist-info LICENSE.md is the packager MIT text; core BSD-3 notice shipped from upstream (AUDIT-rdkit.md)"
+      ],
       "license_evidence": "PyPI rdkit 2026.9.3; cp311 manylinux wheel sha256 e6076cff\u2026 (2026-12-19 probe; = ADR-0013 record)",
       "execution_mode": "sandboxed-subprocess",
       "resource_limits": {
@@ -270,10 +282,122 @@
       ],
       "test_fixtures": [
         "tests/test_plugin_renderers.py"
+      ]
+    },
+    {
+      "ir_versions": [
+        "geometry.v1"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "semantic-wkt-geojson",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "shapely",
+      "domain": "geometry",
+      "fence_types": [
+        "geometry"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "json"
+      ],
+      "python_package": "shapely==2.2.0",
+      "python_extra": "arena-geometry",
+      "license": "BSD-3-Clause",
+      "license_audit": "licensing/AUDIT-shapely.md",
+      "transitive_license": "LGPL-2.1 (GEOS 3.14.1, bundled in wheel)",
+      "copyleft_components": [
+        "GEOS: LGPL-2.1, bundled, subprocess-only"
+      ],
+      "lgpl_resolution": "subprocess isolation via bwrap; GEOS .so (shapely.libs/libgeos-*.so.*) remains replaceable inside sandbox; LICENSE_GEOS preserved in artifact",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 15,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)",
+        "wall_timeout_seconds": 30
+      },
+      "native_requirements": [
+        "GEOS (bundled in wheel: libgeos-d1e818bb.so.3.14.1, libgeos_c-ac38a227.so.1.20.5)"
+      ],
+      "test_fixtures": [
+        "tests/test_sandbox_policy.py",
+        "scripts/admission_harness.py"
       ],
       "known_limitations": [
-        "verified API only (Draw.MolToSVG class path on the pin)",
-        "invalid SMILES fails closed to semantic fallback"
+        "never import in document-compiler process",
+        "GEOS license notice required",
+        "determinism fixture must compare normalized WKT not bytes",
+        "computational backend feeding semantic IR (not a renderer)"
+      ]
+    },
+    {
+      "ir_versions": [
+        "layout.v1",
+        "optimization.v1"
+      ],
+      "channel": "arena",
+      "promotion_status": "arena",
+      "fallback_policy": "semantic-table",
+      "owner": "field-deployment",
+      "supported_platforms": [
+        "linux-x86_64"
+      ],
+      "renderer_id": "ortools",
+      "domain": "layout/optimization",
+      "fence_types": [
+        "layout",
+        "optimization"
+      ],
+      "output_formats": [
+        "svg",
+        "png",
+        "json"
+      ],
+      "python_package": "ortools==9.15.6755",
+      "python_extra": "arena-optimization",
+      "license": "Apache-2.0",
+      "license_audit": "licensing/AUDIT-ortools.md",
+      "transitive_license": "EPL (COIN-OR CBC/CLP/Cgl/CoinUtils/Osi, version UNVERIFIED 1.0/2.0); BSD-3 (protobuf, re2); Apache-2.0 (abseil, SCIP claim); MIT (HiGHS)",
+      "copyleft_components": [
+        "CBC/CLP/Cgl/CoinUtils/Osi: EPL, bundled, subprocess-only",
+        "GMP/MPFR: LGPL-3.0+, NOT present in wheel (verified absent)"
+      ],
+      "lgpl_resolution": "subprocess isolation via bwrap; bundled .so files remain replaceable; COIN-OR EPL notices shipped in licensing/notices/ (wheel itself ships none)",
+      "gpl_check": "GLPK must be ABSENT or disabled; verified ABSENT 2026-12-19 (no lib file, zero glpk_/glp_ dynsym, 'GLPK is not available' compiled-out string)",
+      "execution_mode": "sandboxed-subprocess",
+      "resource_limits": {
+        "wall_seconds": 10,
+        "cpu_seconds": 15,
+        "memory_bytes": 1073741824,
+        "max_file_bytes": 26214400,
+        "policy": "strict_bwrap (fail-closed when bwrap/prlimit absent)",
+        "wall_timeout_seconds": 30
+      },
+      "native_requirements": [
+        "abseil",
+        "protobuf",
+        "re2",
+        "COIN-OR CBC/CLP/CoinUtils/Cgl/Osi",
+        "SCIP",
+        "HiGHS"
+      ],
+      "test_fixtures": [
+        "tests/test_sandbox_policy.py",
+        "scripts/admission_harness.py"
+      ],
+      "known_limitations": [
+        "solver determinism requires pinned seed/time/workers",
+        "platform wheel matrix must be verified offline",
+        "GLPK/GLP is GPLv3 and must never be enabled",
+        "COIN-OR EPL version UNVERIFIED (legal-review flag; blocks stable-plugin)",
+        "computational backend feeding semantic IR (not a renderer)"
       ]
     },
     {

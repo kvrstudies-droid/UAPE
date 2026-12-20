@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  statuses: write
+  checks: write
 
 jobs:
   verify-all-stages:
@@ -175,8 +177,38 @@ jobs:
           set -euo pipefail
           python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q
 
+      - name: Sandbox policy T1-T7 live gate (bwrap + seccomp; non-skippable)
+        # B6: live bwrap-positive + seccomp verification.  UAPE_REQUIRE_BWRAP=1
+        # turns any skip of the live checks into a hard failure: this gate must
+        # show live verification with no skip.
+        run: |
+          set -euo pipefail
+          command -v bwrap
+          bwrap --version
+          UAPE_REQUIRE_BWRAP=1 UAPE_SECCOMP=1 python -m pytest tests/test_sandbox_policy.py -v
+
       - name: Run all six stages and wheel test (strict external tools required)
-        run: python -m pytest -v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -uo pipefail
+          python -m pytest -v --tb=long 2>&1 | tee "$RUNNER_TEMP/pytest-full.log"
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -8 | sed 's/^/::error::/' || true
+            grep -E "^(FAILED|E )" "$RUNNER_TEMP/pytest-full.log" | tail -60 | awk 'BEGIN{print "### pytest failure diagnostic"} {print}' > "$RUNNER_TEMP/diag.md" || true
+            jq -n --rawfile s "$RUNNER_TEMP/diag.md" --arg sha "$PR_HEAD_SHA" '{name:"pytest-failure-diagnostic",head_sha:$sha,status:"completed",conclusion:"failure",output:{title:"pytest failure diagnostic",summary:$s}}' | gh api "repos/${GITHUB_REPOSITORY}/check-runs" --input - >/dev/null 2>&1 || true
+          fi
+          exit "$status"
+
+      - name: Upload full pytest log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-full-log
+          path: ${{ runner.temp }}/pytest-full.log
+          retention-days: 7
 
       - name: Emit cross-renderer agent-trigger evidence
         if: always()

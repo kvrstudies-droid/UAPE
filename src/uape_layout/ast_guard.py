@@ -42,6 +42,43 @@ FORBIDDEN_CALL_NAMES: FrozenSet[str] = frozenset(
     }
 )
 
+# 2026-12-19 hardening (T1–T7 sandbox policy): attribute-call denylist for
+# process spawning, exec, and filesystem-escape primitives.  Tightening only;
+# no existing engine code or fixture calls these.  Subprocess creation is also
+# denied at the seccomp layer (clone/fork/vfork) under bwrap.
+FORBIDDEN_ATTR_NAMES: FrozenSet[str] = frozenset(
+    {
+        "system",
+        "popen",
+        "fork",
+        "forkpty",
+        "execv",
+        "execve",
+        "execvp",
+        "execvpe",
+        "spawnl",
+        "spawnlpe",
+        "spawnv",
+        "spawnve",
+        "spawnvp",
+        "spawnvpe",
+        "posix_spawn",
+        "posix_spawnp",
+        "ptrace",
+        "kill",
+        "killpg",
+        "chmod",
+        "chown",
+        "symlink",
+        "unlink",
+        "rmdir",
+        "setuid",
+        "setgid",
+        "setns",
+        "unshare",
+    }
+)
+
 
 class StemSecurityViolation(ValueError):
     """Raised when a STEM code block violates static AST safety rules."""
@@ -56,6 +93,7 @@ PLUGIN_WORKER_MODULES: FrozenSet[str] = frozenset(
         "collections",
         "functools",
         "itertools",
+        "json",
         "math",
         "matplotlib",
         "mpl_toolkits",
@@ -66,6 +104,8 @@ PLUGIN_WORKER_MODULES: FrozenSet[str] = frozenset(
         "random",
         "rdkit",
         "schemdraw",
+        "shapely",
+        "ortools",
         "statistics",
         "sys",
     }
@@ -103,6 +143,10 @@ def _validate_ast_common(tree: ast.AST, allowed_modules: FrozenSet[str], label: 
             if node.attr.startswith("__") and node.attr.endswith("__"):
                 raise StemSecurityViolation(
                     f"Disallowed dunder attribute access '{node.attr}' in {label}."
+                )
+            if node.attr in FORBIDDEN_ATTR_NAMES:
+                raise StemSecurityViolation(
+                    f"Disallowed attribute call/access '{node.attr}' in {label}."
                 )
 
 

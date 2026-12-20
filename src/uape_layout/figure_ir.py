@@ -345,7 +345,321 @@ class PatternMatrixIR(FigureIR):
         return self
 
 
-AnyFigureIR = PlotIR | DiagramIR | CircuitIR | ChemistryIR | VennIR | SyllogismIR | PatternMatrixIR
+# ---------------------------------------------------------------------------
+# Computational-backend IR (arena admission 2026-12-19): geometry.v1 (Shapely)
+# and layout.v1 / optimization.v1 (OR-Tools).  Backends consume ONLY validated
+# IR; raw fences are never interpreted by a backend.
+# ---------------------------------------------------------------------------
+
+_WKT_TYPE_RE = re.compile(
+    r"^(POINT|LINESTRING|POLYGON|MULTIPOINT|MULTILINESTRING|MULTIPOLYGON|GEOMETRYCOLLECTION)\s*(Z|M|ZM)?\s*\(",
+    re.IGNORECASE,
+)
+_NUMBER_RE = re.compile(r"[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")
+
+
+def _mapping(item: Any, label: str) -> Dict[str, Any]:
+    if not isinstance(item, dict):
+        raise FigureSpecError(f"{label} must be a mapping.")
+    return item
+
+
+def validate_wkt(wkt: str, label: str) -> str:
+    """Reject unbounded/invalid WKT before any Shapely call (mission rule).
+
+    Structural validation only — deliberately implemented without importing
+    shapely (never in the document-compiler process).
+    """
+    text = (wkt or "").strip()
+    if not text:
+        raise FigureSpecError(f"{label}: WKT must be a non-empty string")
+    if len(text) > 2000:
+        raise FigureSpecError(f"{label}: WKT exceeds 2000 characters")
+    if re.search(r"\b(INFINITY|-INFINITY|NAN|EMPTY)\b", text, re.IGNORECASE):
+        raise FigureSpecError(f"{label}: unbounded/EMPTY WKT geometries are rejected")
+    match = _WKT_TYPE_RE.match(text)
+    if not match:
+        raise FigureSpecError(f"{label}: not a recognized WKT geometry type")
+    if text.count("(") != text.count(")") or text.count("(") == 0:
+        raise FigureSpecError(f"{label}: unbalanced WKT parentheses")
+    inner = text[text.index("("):]
+    if re.search(r"[A-Za-z]", inner):
+        raise FigureSpecError(f"{label}: non-numeric token inside WKT coordinates")
+    for token in _NUMBER_RE.findall(text):
+        try:
+            value = float(token)
+        except ValueError as exc:  # pragma: no cover - regex-governed
+            raise FigureSpecError(f"{label}: non-numeric WKT coordinate {token!r}") from exc
+        if not math.isfinite(value):
+            raise FigureSpecError(f"{label}: non-finite WKT coordinate {token!r}")
+    return text
+
+
+class GeometryPrimitiveIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    id: str
+    kind: Literal["point", "line", "polygon", "collection"]
+    wkt: str
+    label: Optional[str] = None
+
+
+class GeometryOperationIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    op: Literal["buffer", "union", "intersection", "difference", "simplify"]
+    inputs: List[str]
+    as_id: Optional[str] = None
+    distance: Optional[float] = None
+    tolerance: Optional[float] = None
+
+
+class GeometryIR(FigureIR):
+    """geometry.v1 — primitives + operations over a Cartesian coordinate system."""
+
+    ir_version: str = "geometry.v1"
+    kind: Literal["geometry"] = "geometry"
+    coordinate_system: Literal["cartesian"] = "cartesian"
+    units: str
+    primitives: List[GeometryPrimitiveIR]
+    operations: List[GeometryOperationIR] = Field(default_factory=list)
+
+
+class LayoutNodeIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    id: str
+    label: str
+    width: float = 1.0
+    height: float = 1.0
+    fixed: Optional[Tuple[float, float]] = None
+
+
+class LayoutEdgeIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    source: str
+    target: str
+    weight: float = 1.0
+    style: Optional[str] = None
+
+
+class LayoutConstraintIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    type: Literal["rank", "alignment", "non-overlap", "fixed-position"]
+    members: List[str] = Field(default_factory=list)
+    axis: Optional[Literal["x", "y"]] = None
+    rank: Optional[int] = None
+    position: Optional[Tuple[float, float]] = None
+
+
+class LayoutSolverIR(BaseModel):
+    model_config = {"extra": "forbid"}
+
+    name: Literal["cpsat", "lp"] = "cpsat"
+    seed: int = 0
+    time_limit_s: float = Field(default=5.0, gt=0, le=60)
+    workers: int = Field(default=1, ge=1, le=8)
+
+
+class LayoutIR(FigureIR):
+    """layout.v1 / optimization.v1 — nodes, edges, constraints, pinned solver."""
+
+    ir_version: str = "layout.v1"
+    kind: Literal["layout"] = "layout"
+    nodes: List[LayoutNodeIR]
+    edges: List[LayoutEdgeIR] = Field(default_factory=list)
+    constraints: List[LayoutConstraintIR] = Field(default_factory=list)
+    solver: LayoutSolverIR = Field(default_factory=LayoutSolverIR)
+
+
+def parse_layout_fence(code: str) -> LayoutIR:
+    return parse_layout("layout", code)
+
+
+def parse_optimization_fence(code: str) -> LayoutIR:
+    return parse_layout("optimization", code)
+
+
+def parse_geometry(code: str) -> GeometryIR:
+    data = _yaml_mapping(code, "Geometry figure")
+    _allowed(data, {"title", "description", "coordinate_system", "units", "primitives", "operations"}, "Geometry figure")
+    if data.get("coordinate_system", "cartesian") != "cartesian":
+        raise FigureSpecError("Geometry figures support coordinate_system: cartesian only.")
+    units = _text(data.get("units", "unitless"), "Geometry units", max_len=32)
+    raw_primitives = data.get("primitives")
+    if not isinstance(raw_primitives, list) or not raw_primitives:
+        raise FigureSpecError("Geometry figure requires a non-empty primitives list.")
+    if len(raw_primitives) > 64:
+        raise FigureSpecError("Geometry figures support at most 64 primitives.")
+    primitives: List[GeometryPrimitiveIR] = []
+    seen: set = set()
+    for item in raw_primitives:
+        entry = _mapping(item, "Geometry primitive")
+        _allowed(entry, {"id", "kind", "wkt", "label"}, "Geometry primitive")
+        prim_id = _text(entry.get("id"), "Geometry primitive id", max_len=64)
+        if prim_id in seen:
+            raise FigureSpecError(f"Duplicate geometry primitive id {prim_id!r}.")
+        seen.add(prim_id)
+        kind = _text(entry.get("kind"), "Geometry primitive kind", max_len=16)
+        if kind not in ("point", "line", "polygon", "collection"):
+            raise FigureSpecError(f"Unsupported geometry primitive kind {kind!r}.")
+        wkt = validate_wkt(entry.get("wkt"), f"Geometry primitive {prim_id!r}")
+        primitives.append(GeometryPrimitiveIR(id=prim_id, kind=kind, wkt=wkt, label=_opt_text(entry.get("label"), "Geometry label")))
+    operations: List[GeometryOperationIR] = []
+    for item in data.get("operations", []) or []:
+        entry = _mapping(item, "Geometry operation")
+        _allowed(entry, {"op", "inputs", "as", "distance", "tolerance"}, "Geometry operation")
+        op = _text(entry.get("op"), "Geometry operation", max_len=16)
+        if op not in ("buffer", "union", "intersection", "difference", "simplify"):
+            raise FigureSpecError(f"Unsupported geometry operation {op!r}.")
+        inputs = entry.get("inputs")
+        if not isinstance(inputs, list) or not inputs or not all(isinstance(i, str) for i in inputs):
+            raise FigureSpecError(f"Geometry operation {op!r} requires a non-empty inputs list of primitive ids.")
+        for ref in inputs:
+            if ref not in seen:
+                raise FigureSpecError(f"Geometry operation {op!r} references unknown id {ref!r}.")
+        if op == "buffer" and entry.get("distance") is None:
+            raise FigureSpecError("Geometry buffer requires a distance.")
+        if op == "simplify" and entry.get("tolerance") is None:
+            raise FigureSpecError("Geometry simplify requires a tolerance.")
+        for key in ("distance", "tolerance"):
+            if entry.get(key) is not None:
+                value = _finite(entry.get(key), f"Geometry {key}")
+                if value < 0:
+                    raise FigureSpecError(f"Geometry {key} must be >= 0.")
+        if op in ("union", "intersection", "difference") and len(inputs) < 2:
+            raise FigureSpecError(f"Geometry operation {op!r} requires at least two inputs.")
+        as_id = _opt_text(entry.get("as"), "Geometry operation as", max_len=64)
+        operations.append(
+            GeometryOperationIR(
+                op=op,
+                inputs=list(inputs),
+                as_id=as_id,
+                distance=_finite(entry.get("distance"), "Geometry distance") if entry.get("distance") is not None else None,
+                tolerance=_finite(entry.get("tolerance"), "Geometry tolerance") if entry.get("tolerance") is not None else None,
+            )
+        )
+        if as_id is not None:
+            if as_id in seen:
+                raise FigureSpecError(f"Duplicate geometry id {as_id!r} in operation result.")
+            seen.add(as_id)
+    return GeometryIR(
+        title=_opt_text(data.get("title"), "Geometry title"),
+        description=_opt_text(data.get("description"), "Geometry description"),
+        units=units,
+        primitives=primitives,
+        operations=operations,
+    )
+
+
+def parse_layout(language: str, code: str) -> LayoutIR:
+    version = "optimization.v1" if language == "optimization" else "layout.v1"
+    data = _yaml_mapping(code, "Layout figure")
+    _allowed(data, {"title", "description", "nodes", "edges", "constraints", "solver"}, "Layout figure")
+    raw_nodes = data.get("nodes")
+    if not isinstance(raw_nodes, list) or not raw_nodes:
+        raise FigureSpecError("Layout figure requires a non-empty nodes list.")
+    if len(raw_nodes) > 200:
+        raise FigureSpecError("Layout figures support at most 200 nodes.")
+    nodes: List[LayoutNodeIR] = []
+    seen: set = set()
+    for item in raw_nodes:
+        entry = _mapping(item, "Layout node")
+        _allowed(entry, {"id", "label", "width", "height", "fixed"}, "Layout node")
+        node_id = _text(entry.get("id"), "Layout node id", max_len=64)
+        if node_id in seen:
+            raise FigureSpecError(f"Duplicate layout node id {node_id!r}.")
+        seen.add(node_id)
+        fixed = entry.get("fixed")
+        if fixed is not None:
+            if not isinstance(fixed, (list, tuple)) or len(fixed) != 2:
+                raise FigureSpecError(f"Layout node {node_id!r} fixed must be [x, y].")
+            fixed = (_finite(fixed[0], "Layout fixed x"), _finite(fixed[1], "Layout fixed y"))
+        nodes.append(
+            LayoutNodeIR(
+                id=node_id,
+                label=_text(entry.get("label"), f"Layout node {node_id!r} label"),
+                width=_finite(entry.get("width", 1.0), "Layout node width"),
+                height=_finite(entry.get("height", 1.0), "Layout node height"),
+                fixed=fixed,
+            )
+        )
+    for node in nodes:
+        if node.width <= 0 or node.height <= 0:
+            raise FigureSpecError(f"Layout node {node.id!r} width/height must be > 0.")
+    edges: List[LayoutEdgeIR] = []
+    seen_edges: set = set()
+    for item in data.get("edges", []) or []:
+        entry = _mapping(item, "Layout edge")
+        _allowed(entry, {"source", "target", "weight", "style"}, "Layout edge")
+        source = _text(entry.get("source"), "Layout edge source", max_len=64)
+        target = _text(entry.get("target"), "Layout edge target", max_len=64)
+        if source not in seen or target not in seen:
+            raise FigureSpecError(f"Layout edge {source!r} -> {target!r} references an unknown node.")
+        if (source, target) in seen_edges:
+            raise FigureSpecError(f"Duplicate layout edge {source!r} -> {target!r}.")
+        seen_edges.add((source, target))
+        weight = _finite(entry.get("weight", 1.0), "Layout edge weight")
+        if weight <= 0:
+            raise FigureSpecError("Layout edge weight must be > 0.")
+        style = _opt_text(entry.get("style"), "Layout edge style", max_len=32)
+        if style not in (None, "solid", "dashed", "dotted"):
+            raise FigureSpecError(f"Unsupported layout edge style {style!r}.")
+        edges.append(LayoutEdgeIR(source=source, target=target, weight=weight, style=style))
+    constraints: List[LayoutConstraintIR] = []
+    for item in data.get("constraints", []) or []:
+        entry = _mapping(item, "Layout constraint")
+        _allowed(entry, {"type", "members", "axis", "rank", "position"}, "Layout constraint")
+        ctype = _text(entry.get("type"), "Layout constraint type", max_len=32)
+        if ctype not in ("rank", "alignment", "non-overlap", "fixed-position"):
+            raise FigureSpecError(f"Unknown constraint type {ctype!r}; supported: rank, alignment, non-overlap, fixed-position.")
+        members = entry.get("members", [])
+        if not isinstance(members, list) or not all(isinstance(m, str) for m in members):
+            raise FigureSpecError("Layout constraint members must be a list of node ids.")
+        for ref in members:
+            if ref not in seen:
+                raise FigureSpecError(f"Layout constraint references unknown node {ref!r}.")
+        if ctype == "rank" and entry.get("rank") is None:
+            raise FigureSpecError("Layout rank constraint requires rank.")
+        if ctype == "alignment" and entry.get("axis") not in ("x", "y"):
+            raise FigureSpecError("Layout alignment constraint requires axis: x|y.")
+        if ctype == "fixed-position":
+            pos = entry.get("position")
+            if not isinstance(pos, (list, tuple)) or len(pos) != 2:
+                raise FigureSpecError("Layout fixed-position constraint requires position: [x, y].")
+            pos = (_finite(pos[0], "Layout position x"), _finite(pos[1], "Layout position y"))
+        else:
+            pos = None
+        constraints.append(
+            LayoutConstraintIR(
+                type=ctype,
+                members=list(members),
+                axis=entry.get("axis"),
+                rank=entry.get("rank") if entry.get("rank") is None else int(_finite(entry.get("rank"), "Layout rank")),
+                position=pos,
+            )
+        )
+    solver_data = data.get("solver", {}) or {}
+    solver = LayoutSolverIR(
+        name=_text(solver_data.get("name", "cpsat"), "Layout solver name", max_len=16) if isinstance(solver_data, dict) else "cpsat",
+        seed=int(_finite(solver_data.get("seed", 0), "Layout solver seed")) if isinstance(solver_data, dict) else 0,
+        time_limit_s=_finite(solver_data.get("time_limit_s", 5.0), "Layout solver time limit") if isinstance(solver_data, dict) else 5.0,
+        workers=int(_finite(solver_data.get("workers", 1), "Layout solver workers")) if isinstance(solver_data, dict) else 1,
+    )
+    return LayoutIR(
+        ir_version=version,
+        title=_opt_text(data.get("title"), "Layout title"),
+        description=_opt_text(data.get("description"), "Layout description"),
+        nodes=nodes,
+        edges=edges,
+        constraints=constraints,
+        solver=solver,
+    )
+
+
+AnyFigureIR = PlotIR | DiagramIR | CircuitIR | ChemistryIR | VennIR | SyllogismIR | PatternMatrixIR | GeometryIR | LayoutIR
 
 # ---------------------------------------------------------------------------
 # Fence parsers (raw fence -> validated IR).  Every parser is strict: unknown
@@ -360,6 +674,9 @@ _FENCE_IR = {
     "venn": "venn",
     "syllogism": "syllogism",
     "pattern-matrix": "pattern-matrix",
+    "geometry": "geometry",
+    "layout": "layout",
+    "optimization": "layout",
 }
 
 
@@ -373,6 +690,9 @@ def parse_fence(language: str, code: str) -> AnyFigureIR:
         "venn": parse_venn,
         "syllogism": parse_syllogism,
         "pattern-matrix": parse_pattern_matrix,
+        "geometry": parse_geometry,
+        "layout": parse_layout_fence,
+        "optimization": parse_optimization_fence,
     }
     if language not in parsers:
         raise FigureSpecError(f"Unsupported Markdown figure language {language!r}.")
@@ -464,6 +784,11 @@ def parse_diagram(code: str) -> DiagramIR:
         raise FigureSpecError(f"diagram spec: {exc}") from exc
 
 
+def _reject_control_chars(value: str, where: str) -> None:
+    if any(ord(ch) < 32 and ch not in "\t" for ch in value):
+        raise FigureSpecError(f"schemdraw {where} contains control characters.")
+
+
 def parse_circuit(code: str) -> CircuitIR:
     data = _yaml_mapping(code, "schemdraw")
     _allowed(data, {"title", "description", "elements", "nets"}, "schemdraw")
@@ -475,6 +800,10 @@ def parse_circuit(code: str) -> CircuitIR:
         if not isinstance(entry, dict):
             raise FigureSpecError(f"schemdraw element {index} must be a mapping.")
         _allowed(entry, {"ref", "type", "label", "at", "rotation"}, f"schemdraw element {index}")
+        for _field in ("ref", "type", "label"):
+            _value = entry.get(_field)
+            if isinstance(_value, str):
+                _reject_control_chars(_value, f"element {index} {_field}")
         at = entry.get("at", [0, 0])
         if not isinstance(at, (list, tuple)) or len(at) != 2:
             raise FigureSpecError(f"schemdraw element {index} at must be [x, y].")
@@ -494,6 +823,9 @@ def parse_circuit(code: str) -> CircuitIR:
     for index, entry in enumerate(raw_nets):
         if isinstance(entry, dict):
             _allowed(entry, {"name", "members"}, f"schemdraw net {index}")
+            _name = entry.get("name")
+            if isinstance(_name, str):
+                _reject_control_chars(_name, f"net {index} name")
             nets.append(
                 {"name": str(entry.get("name") or f"n{index + 1}")[:24], "members": entry.get("members")}
             )
@@ -661,6 +993,15 @@ def semantic_summary(ir: AnyFigureIR) -> str:
         return "Premises: " + " ".join(ir.premises) + f" Terms: {', '.join(ir.terms)}"
     if isinstance(ir, PatternMatrixIR):
         return f"Pattern matrix: {len(ir.rows)}×{len(ir.columns)}"
+    if isinstance(ir, GeometryIR):
+        base = f"Geometry figure with {len(ir.primitives)} primitives and {len(ir.operations)} operations."
+        return (ir.description + ". " if ir.description else "") + base
+    if isinstance(ir, LayoutIR):
+        base = (
+            f"Layout of {len(ir.nodes)} nodes and {len(ir.edges)} edges "
+            f"({len(ir.constraints)} constraints, solver {ir.solver.name})."
+        )
+        return (ir.description + ". " if ir.description else "") + base
     return ""
 
 
@@ -682,9 +1023,10 @@ def expected_labels(ir: AnyFigureIR) -> List[str]:
         labels.extend(s.label for s in ir.sets)
     elif isinstance(ir, SyllogismIR):
         labels.extend(ir.premises)
-    elif isinstance(ir, PatternMatrixIR):
-        labels.extend(ir.rows)
-        labels.extend(ir.columns)
+    elif isinstance(ir, GeometryIR):
+        labels.extend(p.label or p.id for p in ir.primitives)
+    elif isinstance(ir, LayoutIR):
+        labels.extend(node.label for node in ir.nodes)
     return [label for label in labels if label]
 
 
@@ -719,6 +1061,7 @@ def fallback_blocks(ir: AnyFigureIR, figure_id: str, lang: str, caption: Optiona
         headers = [
             TableCell(spans=[TextSpan(text="Ref")], is_header=True),
             TableCell(spans=[TextSpan(text="Type")], is_header=True),
+            TableCell(spans=[TextSpan(text="Label")], is_header=True),
             TableCell(spans=[TextSpan(text="Net")], is_header=True),
         ]
         net_of: Dict[str, str] = {}
@@ -729,11 +1072,12 @@ def fallback_blocks(ir: AnyFigureIR, figure_id: str, lang: str, caption: Optiona
             [
                 TableCell(spans=[TextSpan(text=element.ref)]),
                 TableCell(spans=[TextSpan(text=element.type)]),
+                TableCell(spans=[TextSpan(text=element.label or "")]),
                 TableCell(spans=[TextSpan(text=net_of.get(element.ref, ""))]),
             ]
             for element in ir.elements
         ]
-        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[1.0, 1.0, 1.0]))
+        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[0.8, 1.0, 1.4, 1.0]))
     elif isinstance(ir, ChemistryIR):
         items = [[TextSpan(text=f"SMILES: {ir.smiles}")]] if ir.smiles else [[TextSpan(text="SDF structure (see source)")]]
         for symbol, count in sorted(_smiles_atom_table(ir.smiles or "").items()):
@@ -747,6 +1091,45 @@ def fallback_blocks(ir: AnyFigureIR, figure_id: str, lang: str, caption: Optiona
     elif isinstance(ir, SyllogismIR):
         items = [[TextSpan(text=premise)] for premise in ir.premises]
         blocks.append(ListNode(id=f"{figure_id}_fallback", lang=lang, items=items))
+    elif isinstance(ir, GeometryIR):
+        items = [[TextSpan(text=f"WKT {p.id} ({p.kind}): {p.wkt}")] for p in ir.primitives]
+        for op in ir.operations:
+            result = op.as_id or f"{op.op} result"
+            items.append([TextSpan(text=f"operation {op.op}({', '.join(op.inputs)}) -> {result}")])
+        blocks.append(ListNode(id=f"{figure_id}_wkt", lang=lang, items=items))
+        headers = [
+            TableCell(spans=[TextSpan(text="id")], is_header=True),
+            TableCell(spans=[TextSpan(text="kind")], is_header=True),
+            TableCell(spans=[TextSpan(text="WKT")], is_header=True),
+        ]
+        rows = [
+            [TableCell(spans=[TextSpan(text=p.id)]), TableCell(spans=[TextSpan(text=p.kind)]), TableCell(spans=[TextSpan(text=p.wkt)])]
+            for p in ir.primitives
+        ]
+        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[0.8, 0.8, 2.2]))
+    elif isinstance(ir, LayoutIR):
+        summary = (
+            f"Problem summary: place {len(ir.nodes)} nodes with {len(ir.edges)} edges "
+            f"under {len(ir.constraints)} constraints (solver {ir.solver.name}, "
+            f"seed {ir.solver.seed}, workers {ir.solver.workers}, time limit {ir.solver.time_limit_s}s)."
+        )
+        blocks.append(ParagraphNode(id=f"{figure_id}_summary", lang=lang, spans=[TextSpan(text=summary)]))
+        headers = [
+            TableCell(spans=[TextSpan(text="node")], is_header=True),
+            TableCell(spans=[TextSpan(text="label")], is_header=True),
+            TableCell(spans=[TextSpan(text="x")], is_header=True),
+            TableCell(spans=[TextSpan(text="y")], is_header=True),
+        ]
+        rows = []
+        for node in ir.nodes:
+            x, y = (node.fixed if node.fixed is not None else ("", ""))
+            rows.append([
+                TableCell(spans=[TextSpan(text=node.id)]),
+                TableCell(spans=[TextSpan(text=node.label)]),
+                TableCell(spans=[TextSpan(text=str(x))]),
+                TableCell(spans=[TextSpan(text=str(y))]),
+            ])
+        blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[0.9, 1.5, 0.8, 0.8]))
     elif isinstance(ir, PatternMatrixIR):
         headers = [TableCell(spans=[TextSpan(text="")], is_header=True)] + [
             TableCell(spans=[TextSpan(text=column)], is_header=True) for column in ir.columns
