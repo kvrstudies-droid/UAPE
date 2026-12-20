@@ -106,6 +106,16 @@ def _run(command, *, cwd: Path, env=None):
     return result
 
 
+def studio_inv_rows():
+    """MVP 01 machine checks INV-017..INV-032 (deterministic, fetch-free)."""
+    from uape_layout.studio.checks import run_all
+
+    rows = {}
+    for inv, status, detail in run_all():
+        rows[f"{inv}-studio"] = (status == "PASS", detail)
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--outdir", default="dist-release")
@@ -408,6 +418,7 @@ def main() -> int:
         inv10 = _run([str(python), str(inv10_script)], cwd=tmp_path)
         checks["INV-010-operator-finalization-persists"] = ("INV10: OK" in inv10.stdout, inv10.stdout.strip()[-60:])
 
+    checks.update(studio_inv_rows())
     summary = {
         "checks": {name: {"pass": ok, "detail": detail} for name, (ok, detail) in checks.items()},
         "manifest_file": str((outdir / "dist-manifest.json").relative_to(REPO)),
