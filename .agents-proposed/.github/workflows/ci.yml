@@ -1,0 +1,124 @@
+name: Governance & Quality Gate
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Quality, Skills, Stacks, Secrets & Licenses
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (verified 2026-12-21)
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5 (verified 2026-12-21)
+        with:
+          python-version: "3.12"
+
+      - name: Fail-closed stack drift check (manifest + Dependabot coverage)
+        run: python3 scripts/sync_stacks.py --check
+
+      - name: Fail-closed agent parity check (single-source roles -> dual harnesses)
+        run: python3 scripts/sync_agents.py --check
+
+      - name: Validate Agent Skills, Dual-Harness Agents, Workflows & Ruleset Parity
+        run: python3 scripts/validate_skills.py
+
+      - name: Scan secrets (MIT gitleaks CLI v8.30.1 - SHA-256 verified, isolated in RUNNER_TEMP)
+        run: |
+          set -euo pipefail
+          GITLEAKS_VER="8.30.1"
+          GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          curl -fsSLo "$RUNNER_TEMP/gitleaks.tar.gz" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum -c --strict -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact -v .
+
+      - name: Multi-ecosystem CVE scan (Apache-2.0 osv-scanner v2.8.0 - SHA-256 verified, isolated in RUNNER_TEMP)
+        run: |
+          set -euo pipefail
+          OSV_VER="2.8.0"
+          OSV_SHA256="8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494"
+          curl -fsSLo "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_VER}/osv-scanner_linux_amd64"
+          echo "${OSV_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c --strict -
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+          # Exit codes verified in google/osv-scanner@v2.8.0 cmd/osv-scanner/internal/cmd/run.go:
+          #   0=clean, 1=vulnerabilities found, 127=generic error,
+          #   128=ErrNoPackagesFound, 129=ErrAPIFailed, 130=invalid config.
+          "$RUNNER_TEMP/osv-scanner" scan source -r . || {
+            code=$?
+            if [ "$code" -eq 128 ]; then
+              echo "INFO: No dependency lockfiles/manifests found for osv-scanner (exit 128)."
+            else
+              exit "$code"
+            fi
+          }
+
+      - name: Stack-aware test & license dispatch (driven by stack-manifest.json; never silently skip)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, subprocess, sys
+          from pathlib import Path
+
+          data = json.loads(Path("stack-manifest.json").read_text(encoding="utf-8"))
+          stacks = data.get("stacks", [])
+          handled = {"github-actions", "pre-commit", "devcontainers", "static-web"}
+          missing = []
+          for s in stacks:
+              name = s["stack"]
+              directory = s["directory"]
+              if name in handled:
+                  continue
+              if name in ("python-pip", "python-uv") and directory == "/":
+                  import os
+                  report_path = Path(os.environ.get("RUNNER_TEMP", ".")) / "licenses-report.md"
+                  subprocess.check_call([sys.executable, "-m", "pip", "install", "--upgrade", "pip", "pip-licenses"])
+                  # Flag copyleft licenses explicitly; customize --partial-match --fail-on="GPL;AGPL" per repo LICENSE policy.
+                  subprocess.check_call(["pip-licenses", "--format=markdown", f"--output-file={report_path}"])
+                  report = report_path.read_text(encoding="utf-8")
+                  for line in report.splitlines():
+                      if any(tok in line.upper() for tok in ("GPL", "AGPL")):
+                          print(f"WARN (license review required): {line}", file=sys.stderr)
+                  continue
+              missing.append(f"{name} ({directory}): add CI step -> {s['ci_hint']} | license: {s['license_tool']}")
+          if missing:
+              print("ERROR: Detected stack(s) lack configured CI test/license steps (fail-closed):", file=sys.stderr)
+              for m in missing:
+                  print(f"  - {m}", file=sys.stderr)
+              sys.exit(1)
+          print(f"OK: All {len(stacks)} detected stack(s) handled.")
+          PY
+
+  dependency-review:
+    name: Dependency Review (public repos free)
+    if: github.event_name == 'pull_request' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 (verified 2026-12-21)
+        with:
+          persist-credentials: false
+      - name: Dependency review
+        uses: actions/dependency-review-action@2031cfc080254a8a887f58cffee85186f0e49e48 # v4 (verified 2026-12-21)
+        with:
+          fail-on-severity: high
+          deny-licenses: GPL-3.0-only, AGPL-3.0-only

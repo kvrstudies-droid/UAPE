@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "generated_by": "scripts/sync_stacks.py",
+  "policy": "detect-fail-closed-propose-pr",
+  "stacks": [
+    {
+      "stack": "github-actions",
+      "directory": "/",
+      "marker": ".github/workflows/*.yml",
+      "dependabot_ecosystem": "github-actions",
+      "ci_hint": "python3 scripts/validate_skills.py && python3 scripts/sync_agents.py --check  # + gitleaks git + osv-scanner",
+      "license_tool": "PROVENANCE.md + SHA pin"
+    }
+  ]
+}
