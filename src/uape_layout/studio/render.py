@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, List
 from xml.sax.saxutils import escape
 
+from .registry import NUMBERING_PATTERNS
 from .state import StudioState
 from .units import Length
 
@@ -167,15 +168,40 @@ def resolve_export_target(directory: str, filename: str) -> Path:
 
 
 def _q(s: Any) -> str:
-    """Typst-safe double-quoted literal."""
-    return '"' + str(s).replace('"', '\\"') + '"'
+    """Typst-safe string literal — FULL escaping (INV-037: strings re-serialize
+    canonically; backslashes escape first so a trailing backslash can never break
+    out of the literal).  Control characters are stripped."""
+    text = str(s)
+    text = text.replace("\\", "\\\\").replace('"', '\\"')
+    text = text.replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")
+    text = "".join(ch for ch in text if ch >= " " or ch in "\\n\\t\\r")
+    return '"' + text + '"'
+
+
+def _pt(length: Length) -> float:
+    """Typed length -> points (float, 4-decimal canonical)."""
+    return round(length.mm() * 72.0 / 25.4, 4)
+
+
+def _emit_length(length: Length) -> str:
+    """Typed length -> Typst length literal (from the numeric value only)."""
+    return length.text()
 
 
 def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     """Typst source with #set document(...) from RESOLVED metadata (reproducible:
-    date emitted only when explicitly set).  Mixed-script (INV-035): the text
-    set carries the primary language and the ordered font stack — the
-    master.typ ``#set text(lang: ..., font: (...))`` shape."""
+    date emitted only when explicitly set).  Page geometry is emitted from TYPED
+    values only (INV-037: no operator text reaches the source):
+
+    * bleed emitted only when > 0 (per side; inside/outside maps to left/right
+      when not facing)
+    * margins top/bottom/left/right OR top/bottom/inside/outside per facing —
+      never both (Typst mutual exclusion); binding gutter adds to the inside side
+    * numbering pattern from the closed enum; none omits numbering
+    * start via ``#counter(page).update(start-1)`` when start != 1
+    * columns as a ``#columns(n)[...]`` block around the body — NOT a page property
+    * leading = size_pt * (line_spacing - 1) via ``#set par(leading:)``
+    """
     dm = resolved
     authors = dm["doc_meta.authors"] or []
     lines = [
@@ -185,19 +211,74 @@ def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     if dm["doc_meta.date"]:
         lines.append(f'  date: datetime(year: {int(dm["doc_meta.date"][:4])}, '
                      f'month: {int(dm["doc_meta.date"][5:7])}, day: {int(dm["doc_meta.date"][8:10])}),')
-    font_stack = list(state.typography.font_stack) or [state.typography.font.family]
+
+    p = state.page
+    t = state.typography
+    font_stack = list(t.font_stack) or [t.font.family]
     font_tuple = "(" + ", ".join(_q(f) for f in font_stack) + ")"
+    lines.append("  keywords: (" + ", ".join(_q(k) for k in dm["doc_meta.keywords"]) + "))")
+
+    # ---- #set page: media/trim, margins (exclusive pair), bleed > 0 ----
+    page_args: List[str] = []
+    if p.media == "custom":
+        page_args.append("width: " + _emit_length(p.trim.width))
+        page_args.append("height: " + _emit_length(p.trim.height))
+    else:
+        page_args.append("paper: " + _q(p.media))
+    page_args.append("flipped: " + ("true" if p.orientation == "landscape" else "false"))
+    if p.facing:
+        inside = Length(value=p.margin.inside.value + p.margin.gutter.value, unit=p.margin.inside.unit) \
+            if p.margin.gutter.unit == p.margin.inside.unit else \
+            Length(value=round(p.margin.inside.mm() + p.margin.gutter.mm(), 6), unit="mm")
+        page_args.append("margin: (top: " + _emit_length(p.margin.top)
+                         + ", bottom: " + _emit_length(p.margin.bottom)
+                         + ", inside: " + _emit_length(inside)
+                         + ", outside: " + _emit_length(p.margin.outside) + ")")
+        page_args.append("binding: left")
+    else:
+        left = Length(value=round(p.margin.inside.mm() + p.margin.gutter.mm(), 6), unit="mm")
+        page_args.append("margin: (top: " + _emit_length(p.margin.top)
+                         + ", bottom: " + _emit_length(p.margin.bottom)
+                         + ", left: " + _emit_length(left)
+                         + ", right: " + _emit_length(p.margin.outside) + ")")
+    bleed_vals = (p.bleed.top.mm(), p.bleed.bottom.mm(), p.bleed.inside.mm(), p.bleed.outside.mm())
+    if any(v > 0 for v in bleed_vals):
+        if p.facing:
+            sides = "inside: " + _emit_length(p.bleed.inside) + ", outside: " + _emit_length(p.bleed.outside)
+        else:
+            sides = "left: " + _emit_length(p.bleed.inside) + ", right: " + _emit_length(p.bleed.outside)
+        page_args.append("bleed: (top: " + _emit_length(p.bleed.top)
+                         + ", bottom: " + _emit_length(p.bleed.bottom) + ", " + sides + ")")
+    fmt = p.numbering.format
+    if fmt in NUMBERING_PATTERNS:
+        page_args.append("numbering: " + _q(NUMBERING_PATTERNS[fmt]))
+    lines.append("#set page(" + ", ".join(page_args) + ")")
+
+    if p.numbering.start != 1:
+        lines.append(f"#counter(page).update({int(p.numbering.start) - 1})")
+
+    # ---- #set text / #set par(leading) ----
+    size_pt = _pt(t.font.size)
+    leading = round(size_pt * (float(t.line_spacing) - 1.0), 4)
     lines += [
-        "  keywords: (" + ", ".join(_q(k) for k in dm["doc_meta.keywords"]) + "))",
-        "#set page(paper: " + _q(state.page.media) + ", flipped: "
-        + ("true" if state.page.orientation == "landscape" else "false") + ")",
-        "#set text(lang: " + _q(state.typography.lang) + ", font: " + font_tuple
-        + ", size: " + state.typography.font.size.text() + ")",
-        "#align(center)[#text(size: 18pt, weight: " + _q("bold") + ")["
-        + _q(dm["doc_meta.title"] or "Untitled") + "]]",
-        "",
-        dm["seo.description"] or "",
+        "#set text(font: " + font_tuple + ", size: " + _emit_length(t.font.size)
+        + ", lang: " + _q(t.lang) + ")",
+        f"#set par(leading: {leading}pt)",
     ]
+
+    body = [
+        "#let doc-title = " + _q(dm["doc_meta.title"] or "Untitled"),
+        "#let doc-desc = " + _q(dm["seo.description"] or ""),
+        "#align(center)[#text(size: 18pt, weight: " + _q("bold") + ")[#doc-title]]",
+        "",
+        "#doc-desc",
+    ]
+    if p.columns > 1:
+        lines.append(f"#columns({int(p.columns)})[")
+        lines.extend("  " + b for b in body)
+        lines.append("]")
+    else:
+        lines.extend(body)
     return "\n".join(lines)
 
 

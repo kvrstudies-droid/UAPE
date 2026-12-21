@@ -214,7 +214,7 @@ def test_typst_emission_mixed_script():
                                 "doc_meta.keywords": [], "doc_meta.date": None,
                                 "seo.description": ""})
     line = [l for l in out.splitlines() if l.startswith("#set text")][0]
-    assert '#set text(lang: "en", font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt)' == line
+    assert '#set text(font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt, lang: "en")' == line
 
 
 # ================================================================ fix round: 4 reported defects

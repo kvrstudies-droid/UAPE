@@ -195,7 +195,7 @@ EN: Dict[str, str] = {
     'studio.page_setup.page.facing.label': 'Facing pages (book mode)',
     'studio.page_setup.page.margin.bottom.label': 'Margin bottom',
     'studio.page_setup.page.margin.gutter.help': 'Extra binding allowance. 0 or more.',
-    'studio.page_setup.page.margin.gutter.label': 'Gutter (column gap)',
+    'studio.page_setup.page.margin.gutter.label': 'Gutter (binding allowance)',
     'studio.page_setup.page.margin.inside.help': 'Binding side margin (left on recto pages when facing).',
     'studio.page_setup.page.margin.inside.label': 'Margin inside',
     'studio.page_setup.page.margin.outside.help': 'Fore-edge margin (right on recto pages when facing).',
