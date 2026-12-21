@@ -93,7 +93,20 @@ class StudioUI:
         tab_name = c.tab
 
         def commit(v):
+            from uape_layout.studio.validation import validate_field
+
+            findings = validate_field(path, v)
+            blocking = [f for f in findings if f.severity == "error"]
+            if blocking:
+                with ui.context.client:
+                    from uape_layout.studio.i18n import t as _t
+                    ui.notify(_t(blocking[0].message_key), type="negative")
+                return  # fail closed: invalid values never enter state
             self.write(tab_name, control_id, path, v)
+            for f in findings:  # warnings inform, never block
+                with ui.context.client:
+                    from uape_layout.studio.i18n import t as _t
+                    ui.notify(_t(f.message_key), type="warning")
 
         if c.kind == "text":
             w = ui.input(label=label or c.control_id, value=value or "").classes("w-64")
