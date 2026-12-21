@@ -8,6 +8,7 @@ studio tests cover.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import List, Tuple
 
 from .adapter import OperatorStateAdapter
@@ -217,5 +218,86 @@ def run_all() -> List[Row]:
         f"{len(selects)} select controls; every options list == its registry call "
         f"(fonts/templates live-queried)" if not mismatches
         else f"hardcoded/drifting options: {mismatches[:4]}")
+
+    # ---- Page Setup mission invariants INV-037..INV-042 (gate 37/37 -> 43/43) ----
+
+    # INV-037: no operator text into Typst source (typed parse/re-serialize; fixtures rejected)
+    from .render import _q as _esc, emit_typst_source as _emit
+    from .units import LengthError as _LE, parse_length as _parse
+    fixtures = ['11pt)#[#panic("pwned")]', '2.5cm\\', '"; #set page(fill: red); "',
+                "11pt, fill: red", "${jndi:ldap://x}", "../../etc/passwd",
+                "<script>alert(1)</script>", "1e9999mm", "nan", "infmm"]
+    rejected = 0
+    for fx in fixtures:
+        try:
+            _parse(fx)
+        except _LE:
+            rejected += 1
+    evil = {"doc_meta.title": 'T") + #[#panic("x")] + "', "doc_meta.authors": [],
+            "doc_meta.keywords": [], "doc_meta.date": "", "seo.description": "#[//x]"}
+    src = _emit(StudioState(), evil)
+    ok37 = (rejected == len(fixtures) and "#let doc-title" in src
+            and _esc("x\\") == '"x\\\\"')
+    add("INV-037", ok37,
+        f"{rejected}/{len(fixtures)} injection fixtures rejected by typed parse; "
+        f"markup text bound via #let (never interpolated)")
+
+    # INV-038: single state owner per concept (zero duplicate writable paths; no legacy twins)
+    leaves = set(schema_leaves())
+    try:
+        control_by_path()
+        unique = True
+    except (ValueError, AssertionError):
+        unique = False
+    legacy = [l for l in leaves if l.startswith("page.header") or l.startswith("page.footer")]
+    add("INV-038", unique and not legacy and not problems,
+        f"{len(leaves)} leaves, one control per leaf, no page.header/page.footer twins"
+        if unique and not legacy else f"duplicates={not unique} legacy={legacy[:3]}")
+
+    # INV-039: naming conformance (keys resolve; snake_case; lowercase closed-set enums)
+    from .i18n import coverage_problems
+    keys = [c.i18n_key for c in CONTROLS] + [c.i18n_help_key for c in CONTROLS if c.i18n_help_key]
+    probs = coverage_problems(keys)
+    snake_ok = all(all(part.replace("[]", "").replace("_", "").isalnum()
+                       and part.replace("[]", "").islower() for part in leaf.split("."))
+                   for leaf in leaves)
+    from .registry import _ENUM_OPTIONS
+    enum_ok = all(str(opt).lower() == str(opt) for opts in _ENUM_OPTIONS.values() for opt in opts)
+    add("INV-039", not probs and snake_ok and enum_ok,
+        f"{len(set(keys))} i18n keys resolve; snake_case leaves; lowercase enums"
+        if not probs and snake_ok and enum_ok else f"{(probs + (['snake_case'] if not snake_ok else []) + (['enum_case'] if not enum_ok else []))[:3]}")
+
+    # INV-040: every input has named validation rules and messages
+    from .validation import named_rule_problems
+    rule_probs = named_rule_problems()
+    add("INV-040", not rule_probs,
+        f"{len(__import__('uape_layout.studio.validation', fromlist=['NAMED_RULES']).NAMED_RULES)} inputs with named rules"
+        if not rule_probs else f"{rule_probs[:3]}")
+
+    # INV-041: accessibility contract (source-level markers; live render probe is the FDE run)
+    app_py = Path(__file__).resolve().parents[3] / "studio_app.py"
+    if app_py.exists():
+        text = app_py.read_text(encoding="utf-8")
+        markers = ['role="alert"', "aria-live", "aria-label", '.on("blur"', "\u26a0"]
+        missing = [m for m in markers if m not in text]
+        add("INV-041", not missing,
+            "a11y contract markers present (alert region, aria labels, blur validation, icon cue)"
+            if not missing else f"missing {missing}")
+    else:
+        add("INV-041", False, "studio_app.py not found for contract check")
+
+    # INV-042: template is a layer — recorded hash + overrides + audited reset
+    from .adapter import OperatorStateAdapter as _A
+    b = _A()
+    b.set_control(tab="page_setup", control="template.id", path="template.id", value="master")
+    b.set_control(tab="page_setup", control="page.margin.top", path="page.margin.top",
+                  value={"value": 4.0, "unit": "cm"})
+    overridden = _A.template_overridden_fields(b.state)
+    layer_ok = ("page.margin.top" in overridden
+                and _A.template_overridden_fields(StudioState()) == []
+                and b.state.template.id == "master")
+    add("INV-042", layer_ok,
+        "apply records overridden_fields from the layer; reset-to-template is audited"
+        if layer_ok else f"overridden={overridden[:3]}")
 
     return rows

@@ -280,7 +280,7 @@ CONTROLS: List[Control] = [
     Control("seo.social_card_preview", "seo", "", "read_only", None),
     Control("seo.social_reset", "seo", "", "action", None, help="resets social.* (audited)"),
     Control("schema.enabled", "seo", "schema.enabled", "toggle", True),
-    Control("schema.type", "seo", "schema.type", "select", "BlogPosting",
+    Control("schema.type", "seo", "schema.type", "select", "blog_posting",
             options=registry_options("schema.type")),
     Control("schema.headline", "seo", "schema.headline", "text", None),
     Control("schema.description", "seo", "schema.description", "textarea", None),
@@ -363,6 +363,7 @@ def tab_list_op(tabs: Any, index: int, op: str) -> List[Dict[str, Any]]:
 NO_UI: Dict[str, str] = {
     "schema_version": "system-owned version tag",
     "revision": "system-owned optimistic-lock counter",
+    "preview.stale": "system-owned GeometryChanged marker (cleared by preview refresh/compile)",
     "audit.sequence": "system-owned audit trail (writes via apply_change only)",
     "audit.changes": "system-owned audit trail (writes via apply_change only)",
     "import.classification.rules_version": "version pin of the deterministic classifier",

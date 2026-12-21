@@ -21,7 +21,7 @@ from .state import StudioState
 
 CANONICAL_FORBIDDEN = ("?", "#", "&", "%", "=")
 
-SCHEMA_TYPES = ("Article", "BlogPosting", "NewsArticle", "WebPage")
+from .registry import SCHEMA_TYPES, SCHEMA_TYPE_NAMES  # lowercase set; casing at emission
 
 
 class FallbackRecord(BaseModel):
@@ -222,7 +222,7 @@ def build_jsonld(resolved: Dict[str, Any]) -> Dict[str, Any]:
     """Structural JSON-LD for the chosen schema type (INV-029)."""
     doc: Dict[str, Any] = {
         "@context": "https://schema.org",
-        "@type": resolved["schema.type"],
+        "@type": SCHEMA_TYPE_NAMES.get(resolved["schema.type"], resolved["schema.type"]),
         "headline": resolved["schema.headline"] or "",
         "description": resolved["schema.description"] or "",
     }

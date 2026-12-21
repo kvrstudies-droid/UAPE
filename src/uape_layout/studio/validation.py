@@ -194,3 +194,77 @@ def validate_page_setup(state: Any) -> List[Finding]:
 def export_blockers(findings: List[Finding]) -> List[Finding]:
     """Errors block export; warnings never do (candidate-state discipline)."""
     return [f for f in findings if f.severity == ERROR]
+
+
+# --------------------------------------------------------------------
+# INV-040: every input has NAMED rules with resolvable message keys.
+# --------------------------------------------------------------------
+NAMED_RULES: Dict[str, List[str]] = {
+    "page.media": ["media_enum"],
+    "page.trim.width": ["length_parse", "trim_le_media"],
+    "page.trim.height": ["length_parse", "trim_le_media"],
+    "page.orientation": ["orientation_enum"],
+    "page.bleed_preset": ["bleed_preset_enum"],
+    "page.bleed.top": ["length_parse", "bleed_range"],
+    "page.bleed.bottom": ["length_parse", "bleed_range"],
+    "page.bleed.inside": ["length_parse", "bleed_range"],
+    "page.bleed.outside": ["length_parse", "bleed_range"],
+    "page.margin.top": ["length_parse", "margin_range"],
+    "page.margin.bottom": ["length_parse", "margin_range"],
+    "page.margin.inside": ["length_parse", "margin_range"],
+    "page.margin.outside": ["length_parse", "margin_range"],
+    "page.margin.gutter": ["length_parse", "gutter_range", "gutter_gt_margin"],
+    "page.margin.sides_locked": ["boolean"],
+    "page.columns": ["columns_range"],
+    "page.facing": ["boolean"],
+    "page.numbering.format": ["numbering_format_enum"],
+    "page.numbering.start": ["numbering_start_range"],
+    "page.unit_display": ["unit_display_enum"],
+    "typography.font.family": ["font_registry"],
+    "typography.font.size": ["length_parse", "font_size_range"],
+    "typography.line_spacing": ["multiplier_parse", "line_spacing_range"],
+    "typography.lang": ["lang_iso"],
+    "typography.lang_extras": ["lang_iso", "lang_script_coverage"],
+    "typography.font_stack": ["font_registry", "lang_script_coverage"],
+    "template.id": ["template_missing"],
+}
+
+RULE_MESSAGES: Dict[str, str] = {
+    "media_enum": "studio.page_setup.errors.required.error",
+    "length_parse": "studio.page_setup.errors.length_format.error",
+    "trim_le_media": "studio.page_setup.errors.trim_le_media.error",
+    "orientation_enum": "studio.page_setup.errors.required.error",
+    "bleed_preset_enum": "studio.page_setup.errors.required.error",
+    "bleed_range": "studio.page_setup.errors.bleed_range.error",
+    "margin_range": "studio.page_setup.errors.margin_range.error",
+    "gutter_range": "studio.page_setup.errors.gutter_range.error",
+    "gutter_gt_margin": "studio.page_setup.errors.gutter_gt_margin.error",
+    "boolean": "studio.page_setup.errors.required.error",
+    "columns_range": "studio.page_setup.errors.columns_range.error",
+    "numbering_format_enum": "studio.page_setup.errors.required.error",
+    "numbering_start_range": "studio.page_setup.errors.numbering_start_range.error",
+    "unit_display_enum": "studio.page_setup.errors.required.error",
+    "font_registry": "studio.page_setup.errors.template_missing.error",
+    "font_size_range": "studio.page_setup.errors.font_size_range.error",
+    "multiplier_parse": "studio.page_setup.errors.multiplier_format.error",
+    "line_spacing_range": "studio.page_setup.errors.line_spacing_range.error",
+    "lang_iso": "studio.page_setup.errors.lang_iso.error",
+    "lang_script_coverage": "studio.page_setup.errors.lang_script_coverage.error",
+    "template_missing": "studio.page_setup.errors.template_missing.error",
+}
+
+
+def named_rule_problems() -> List[str]:
+    """INV-040 machine check (empty = PASS): every page_setup input carries named
+    rules and every rule's message resolves in the locale dictionary."""
+    from .i18n import EN
+
+    problems: List[str] = []
+    for path, rules in NAMED_RULES.items():
+        if not rules:
+            problems.append(f"{path}: no named rules")
+        for rule in rules:
+            key = RULE_MESSAGES.get(rule)
+            if not key or key not in EN:
+                problems.append(f"{path}: rule {rule!r} has no resolvable message")
+    return problems

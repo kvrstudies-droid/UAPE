@@ -188,6 +188,61 @@ def _emit_length(length: Length) -> str:
     return length.text()
 
 
+def pdf_boxes(state: StudioState) -> Dict[str, Any]:
+    """PDF production boxes in mm from typed state: MediaBox = media sheet,
+    TrimBox = trim, BleedBox = trim + per-side bleed (print production bar)."""
+    from .registry import TRIM_DEFAULTS_MM
+
+    p = state.page
+    mw, mh = TRIM_DEFAULTS_MM.get(p.media, TRIM_DEFAULTS_MM["custom"])
+    if p.media == "custom":
+        mw, mh = p.trim.width.mm(), p.trim.height.mm()
+    if p.orientation == "landscape":
+        mw, mh = mh, mw
+    tw, th = p.trim.width.mm(), p.trim.height.mm()
+    bx0 = p.bleed.inside.mm()
+    bx1 = p.bleed.outside.mm()
+    by0 = p.bleed.top.mm()
+    by1 = p.bleed.bottom.mm()
+    return {
+        "mediabox_mm": [round(mw, 4), round(mh, 4)],
+        "trimbox_mm": [round(tw, 4), round(th, 4)],
+        "bleedbox_mm": [round(tw + bx0 + bx1, 4), round(th + by0 + by1, 4)],
+    }
+
+
+_LINE_CONTROLS = (
+    ("#set page", "page.* (media/margin/bleed/numbering)"),
+    ("#set text", "typography.* (font/lang)"),
+    ("#set par", "typography.line_spacing"),
+    ("#set document", "doc_meta.*/seo.*"),
+    ("#counter", "page.numbering.start"),
+    ("#columns", "page.columns"),
+    ("#let doc-title", "doc_meta.title"),
+    ("#let doc-desc", "seo.description"),
+)
+
+
+def map_compile_error(exc_text: str, source: str) -> Dict[str, str]:
+    """Map a Typst compile error to the originating control area; bounded text
+    (no raw tracebacks to the operator)."""
+    import re as _re
+
+    first = str(exc_text).strip().splitlines()[0][:200] if str(exc_text).strip() else "compile error"
+    hint = "document"
+    m = _re.search(r"(\d+):(\d+)", str(exc_text))
+    lines = source.splitlines()
+    if m:
+        idx = int(m.group(1)) - 1
+        if 0 <= idx < len(lines):
+            line = lines[idx]
+            for prefix, control in _LINE_CONTROLS:
+                if line.startswith(prefix):
+                    hint = control
+                    break
+    return {"control": hint, "message": first}
+
+
 def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     """Typst source with #set document(...) from RESOLVED metadata (reproducible:
     date emitted only when explicitly set).  Page geometry is emitted from TYPED

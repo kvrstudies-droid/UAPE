@@ -79,7 +79,10 @@ FUNNEL_STAGES: Tuple[str, ...] = ("capture", "lead", "intent", "carry")
 PLATFORM_HINTS: Tuple[str, ...] = ("x", "linkedin", "facebook", "instagram", "tiktok", "youtube", "pinterest", "other")
 COMMUNITY_PLATFORMS: Tuple[str, ...] = ("discord", "telegram", "whatsapp", "youtube", "newsletter", "forum", "events", "other")
 ICON_MODES: Tuple[str, ...] = ("platform", "custom")
-SCHEMA_TYPES: Tuple[str, ...] = ("Article", "BlogPosting", "NewsArticle", "WebPage")
+SCHEMA_TYPES: Tuple[str, ...] = ("article", "blog_posting", "news_article", "web_page")
+# state vocabulary is lowercase (INV-039); schema.org casing applied at emission
+SCHEMA_TYPE_NAMES: Dict[str, str] = {"article": "Article", "blog_posting": "BlogPosting",
+                                     "news_article": "NewsArticle", "web_page": "WebPage"}
 VIEW_MODES: Tuple[str, ...] = ("thumbnails", "single", "continuous")
 TARGET_PLATFORMS: Tuple[str, ...] = ("file", "web", "email")
 

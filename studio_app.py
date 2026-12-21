@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html as html_mod
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,7 +22,7 @@ from nicegui import app, ui
 from uape_layout.studio.adapter import OperatorStateAdapter
 from uape_layout.studio.controls import CONTROLS, control_by_path
 from uape_layout.studio.metadata import validate
-from uape_layout.studio.render import page_diagram_svg, preview_strip_svg
+from uape_layout.studio.render import page_diagram_svg, pdf_boxes, preview_strip_svg
 
 
 class _RefreshHooks(list):
@@ -57,14 +58,30 @@ class StudioUI:
 
     # ---- the single write gate (every widget funnels through here) ----
     def write(self, tab: str, control_id: str, path: str, value: Any) -> None:
-        if value == {"_reset": True}:
-            from uape_layout.studio.state import reset_section
+        old = self.adapter.state  # draft/commit: rollback on ANY failure (never a half-write)
+        try:
+            if value == {"_reset": True}:
+                from uape_layout.studio.state import reset_section
 
-            self.adapter.state = reset_section(self.adapter.state, tab=tab, section=path,
-                                               reason="operator reset via UI")
-        else:
-            self.adapter.set_control(tab=tab, control=control_id, path=path, value=value)
-        self.adapter.save_state()
+                self.adapter.state = reset_section(self.adapter.state, tab=tab, section=path,
+                                                   reason="operator reset via UI")
+            else:
+                self.adapter.set_control(tab=tab, control=control_id, path=path, value=value)
+            geom = path == "page" or path == "typography" \
+                or path.startswith("page.") or path.startswith("typography.")
+            if geom and not self.state.preview.stale:
+                self.adapter.set_control(tab="preview", control="system.geometry_changed",
+                                         path="preview.stale", value=True)
+            self.adapter.save_state()
+        except Exception as exc:  # noqa: BLE001 — bounded message, no traceback to the operator
+            self.adapter.state = old
+            print(f"studio.write rolled back: {control_id}: {str(exc)[:160]}", file=sys.stderr)
+            try:
+                with ui.context.client:
+                    ui.notify(f"{control_id}: {str(exc)[:160]}", type="negative")
+            except RuntimeError:
+                pass  # non-UI context (tests): rollback already logged
+            return
         self.refresh()
 
     def refresh(self) -> None:
@@ -420,7 +437,8 @@ class StudioUI:
                               on_click=lambda: self.tab_switch("5 Footer"))
 
     def _sync_template_version(self, template_id: str) -> None:
-        """Template is a LAYER (INV-042): apply records version + applied_hash."""
+        """Template is a LAYER (INV-042): apply records version + applied_hash;
+        overridden_fields = typed leaves differing from the template layer."""
         import hashlib
         from pathlib import Path as _Path
         for tpl in self.adapter.list_templates():
@@ -432,6 +450,8 @@ class StudioUI:
                 except OSError:
                     digest = ""
                 self.write("page_setup", "template.applied_hash", "template.applied_hash", digest)
+                self.write("page_setup", "template.overridden_fields", "template.overridden_fields",
+                           self.adapter.template_overridden_fields(self.state))
                 return
 
     # ==================================================================
@@ -914,6 +934,10 @@ class StudioUI:
                 ui.label(f"Audit status: {self.state.audit.sequence} recorded actions · "
                          f"Diagnostics: {len(rep.errors)} errors / {len(rep.warnings)} warnings · "
                          f"Status: {banner}").classes("text-sm")
+                if self.state.preview.stale:
+                    ui.label("⚠ Geometry changed since the last preview — output may be stale. "
+                             "Compile or refresh to mark fresh.").classes(
+                        "bg-amber-100 text-amber-800 p-2 text-sm")
                 if rep.errors:
                     ui.label("DEGRADED: validation errors block publish.").classes("bg-orange-100 text-orange-800 p-2")
                 with ui.row().classes("w-full"):
@@ -950,6 +974,7 @@ class StudioUI:
                     pdf_frame = ui.html("").classes("w-full")
 
                 def compile_pdf():
+                    source = ""
                     try:
                         EXPORT_DIR.mkdir(exist_ok=True)
                         import typst
@@ -960,9 +985,14 @@ class StudioUI:
                         (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
                         pdf_frame.set_content(
                             f'<iframe src="/studio-files/preview.pdf" width="100%" height="480px"></iframe>')
+                        if self.state.preview.stale:
+                            self.write("preview", "preview.refresh", "preview.stale", False)  # fresh now
                     except Exception as exc:  # noqa: BLE001
-                        pdf_frame.set_content(f'<div class="text-orange-600">DEGRADED (no live PDF): '
-                                              f'{html_mod.escape(str(exc))[:200]}</div>')
+                        from uape_layout.studio.render import map_compile_error
+                        mapped = map_compile_error(str(exc), source)
+                        pdf_frame.set_content(f'<div class="text-orange-600">DEGRADED (no live PDF) near '
+                                              f'{html_mod.escape(mapped["control"])}: '
+                                              f'{html_mod.escape(mapped["message"])}</div>')
 
                 compile_pdf()
         self.refresh_hooks.append(redraw)
@@ -1021,6 +1051,7 @@ class StudioUI:
                     update_hint()
 
                     def run_to():
+                        source = ""
                         try:
                             target = resolve_export_target(dir_in.value, name_in.value)
                         except ValueError as exc:
@@ -1046,16 +1077,21 @@ class StudioUI:
                                 "artifact_sha256": sha256_file(target),
                                 "idempotency_key": out_idempotency_key(self.state),
                                 "resolved_metadata": out["resolved"],
+                                "boxes": pdf_boxes(self.state),  # MediaBox/TrimBox/BleedBox from typed geometry
                                 "fallback_records": out["fallback_records"],
                                 "state": "draft",  # backend-owned; never advanced by the UI
                             }
                             (target.parent / "evidence.json").write_text(json_dumps(payload), encoding="utf-8")
                             evidence.set_content(json_dumps(payload))
                             ui.notify(f"Export complete: {target} (state remains backend-owned)", type="positive")
-                        except Exception as exc:  # noqa: BLE001
+                        except Exception as exc:  # noqa: BLE001 — bounded + mapped, no raw traceback
+                            from uape_layout.studio.render import map_compile_error
+                            mapped = map_compile_error(str(exc), source)
                             evidence.set_content(json_dumps({"export_format": fmt, "status": "REJECTED",
-                                                             "detail": str(exc)}))
-                            ui.notify(f"Export rejected: {exc}", type="negative")
+                                                             "control": mapped["control"],
+                                                             "detail": mapped["message"]}))
+                            ui.notify(f"Export rejected near {mapped['control']}: {mapped['message']}",
+                                      type="negative")
 
                     with ui.row():
                         ui.button("Cancel", on_click=dialog.close)

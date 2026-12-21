@@ -53,6 +53,8 @@ MIGRATION_TABLE: List[Dict[str, str]] = [
     {"from": "(default)", "to": "template.overridden_fields", "rule": "default", "note": "INV-042"},
     {"from": "page.header.*", "to": "(removed)", "rule": "drop-with-record", "note": "single owner = Header tab (INV-038)"},
     {"from": "page.footer.*", "to": "(removed)", "rule": "drop-with-record", "note": "single owner = Footer tab (INV-038)"},
+    {"from": "schema.type (PascalCase)", "to": "schema.type (lowercase)", "rule": "enum-map",
+     "note": "INV-039 lowercase vocabulary; schema.org casing at emission"},
     {"from": "(default)", "to": "revision", "rule": "default", "note": "optimistic-lock counter"},
 ]
 
@@ -186,6 +188,19 @@ def migrate_v1_to_v2(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[Dict[st
     out["template"] = template
 
     out["page"] = page
+
+    # schema.type vocabulary: v1 PascalCase -> v2 lowercase (INV-039), casing at emission
+    schema_in = dict(out.get("schema") or {})
+    if "type" in schema_in:
+        _TYPE_MAP = {"Article": "article", "BlogPosting": "blog_posting",
+                     "NewsArticle": "news_article", "WebPage": "web_page"}
+        raw_type = schema_in["type"]
+        new_type = _TYPE_MAP.get(raw_type, str(raw_type).lower())
+        if new_type != raw_type:
+            rec("schema.type", raw_type, new_type, "enum-map (lowercase vocabulary)")
+            schema_in["type"] = new_type
+            out["schema"] = schema_in
+
     out["revision"] = 0
     out["schema_version"] = CURRENT_SCHEMA_VERSION
     rec("schema_version", "1.0.0", CURRENT_SCHEMA_VERSION, "bump")

@@ -337,7 +337,7 @@ class SchemaPublisher(BaseModel):
 
 class Schema(BaseModel):
     enabled: bool = True
-    type: str = "BlogPosting"
+    type: str = "blog_posting"
     headline: Optional[str] = None
     description: Optional[str] = None
     image: Optional[str] = None
@@ -371,6 +371,7 @@ class Preview(BaseModel):
     view_mode: str = "thumbnails"
     zoom: float = 1.0
     page: int = 1
+    stale: bool = False  # GeometryChanged marker: page/typography changed since last preview
 
 
 class PublishTarget(BaseModel):
