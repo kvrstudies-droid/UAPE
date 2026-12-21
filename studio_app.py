@@ -22,6 +22,16 @@ from uape_layout.studio.adapter import OperatorStateAdapter
 from uape_layout.studio.controls import CONTROLS, control_by_path
 from uape_layout.studio.metadata import validate
 from uape_layout.studio.render import page_diagram_svg, preview_strip_svg
+
+
+class _RefreshHooks(list):
+    """Hook list that pairs each hook with the NiceGUI client that registered it
+    (registration always happens during a page build).  ``refresh`` then skips and
+    prunes hooks of deleted clients so one dead session can never break ``write``
+    for a live operator (zombie hooks previously raised mid-write)."""
+
+    def append(self, hook):  # noqa: D102
+        super().append((ui.context.client, hook))
 from uape_layout.studio.state import StudioState, get_path
 
 CONTROLS_BY_ID = {c.control_id: c for c in CONTROLS}
@@ -38,7 +48,7 @@ class StudioUI:
     def __init__(self, adapter: Optional[OperatorStateAdapter] = None):
         self.adapter = adapter or OperatorStateAdapter(state_path=Path("studio-state.json"))
         self.adapter.load_state()
-        self.refresh_hooks: List[Any] = []
+        self.refresh_hooks = _RefreshHooks()
 
     @property
     def state(self) -> StudioState:
@@ -57,8 +67,20 @@ class StudioUI:
         self.refresh()
 
     def refresh(self) -> None:
-        for hook in self.refresh_hooks:
-            hook()
+        alive = []
+        for entry in self.refresh_hooks:
+            owner, hook = entry
+            if owner.is_deleted:
+                continue  # disconnected session — drop its hook
+            try:
+                hook()
+                alive.append(entry)
+            except RuntimeError as exc:
+                if "has been deleted" not in str(exc):
+                    raise  # real bug — never swallow
+                print(f"studio.refresh: dropped stale hook ({exc})", file=sys.stderr)
+                continue
+        self.refresh_hooks[:] = alive
 
     # ---- generic binder: widget factory per control kind ----
     def bind(self, parent, control_id: str, *, label: Optional[str] = None,
@@ -141,8 +163,10 @@ class StudioUI:
     def audited_action(self, tab: str, control_id: str, path: str, value: Any, label: str,
                        confirm: Optional[str] = None):
         def run():
+            client = ui.context.client  # capture BEFORE write() rebuilds this button's slot
             self.write(tab, control_id, path, value)
-            ui.notify(f"{label} recorded", type="positive")
+            with client:  # notify via the live client root — survives element deletion
+                ui.notify(f"{label} recorded", type="positive")
 
         return ui.button(label, on_click=run)
 
@@ -364,6 +388,7 @@ class StudioUI:
                     ui.label("Navigation buttons / Tab fields (document tab bar)").classes("font-bold")
 
                     def add_from_accepted():
+                        client = ui.context.client  # captured before write() rebuilds this slot
                         accepted = self.adapter.accepted_links()
                         if not accepted:
                             ui.notify("No accepted links yet — accept candidates in Marketing/Community first "
@@ -388,8 +413,9 @@ class StudioUI:
                             rows.append({"name": a["label"] or href, "type": ntype,
                                          "value": href, "enabled": True})
                         self.write("arrange", "arrange.tabs", "arrange.tabs", rows)
-                        ui.notify(f"{len(rows)} navigation button(s) now in the tab bar "
-                                  f"({len(accepted)} accepted link(s) consumed)", type="positive")
+                        with client:
+                            ui.notify(f"{len(rows)} navigation button(s) now in the tab bar "
+                                      f"({len(accepted)} accepted link(s) consumed)", type="positive")
 
                     for i, tf in enumerate(self.state.arrange.tabs):
                         with ui.row().classes("items-center gap-2"):
