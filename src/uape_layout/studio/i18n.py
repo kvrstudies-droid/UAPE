@@ -217,6 +217,7 @@ EN: Dict[str, str] = {
     'studio.page_setup.reset.action': 'Reset page (audited)',
     'studio.page_setup.reset.help': 'Resets page settings to defaults; the reason is recorded in the audit trail.',
     'studio.page_setup.reset_typography.action': 'Reset typography (audited)',
+    'studio.page_setup.reset_to_template.action': 'Reset to template (audited)',
     'studio.page_setup.reset_typography.help': 'Resets typography settings to defaults; the reason is recorded in the audit trail.',
     'studio.page_setup.section.header_footer.title': 'Header / Footer',
     'studio.page_setup.section.page.title': '1 Page',

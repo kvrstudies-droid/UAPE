@@ -147,13 +147,13 @@ def test_inv023_classification_rules_table():
         assert classify_link(**kwargs)["hint"] == expected, kwargs
 
 
-def test_inv023_no_network_during_classification():
+def test_inv023_no_network_during_classification(monkeypatch):
     def boom(*a, **k):
         raise AssertionError("INV-023 violated: network access during classification")
 
-    socket.socket = boom
-    socket.create_connection = boom
-    socket.getaddrinfo = boom
+    monkeypatch.setattr(socket, "socket", boom)          # auto-restored (was a leak)
+    monkeypatch.setattr(socket, "create_connection", boom)
+    monkeypatch.setattr(socket, "getaddrinfo", boom)
     assert classify_link(href="https://discord.gg/x", anchor_text="join")["hint"] == "community"
 
 
