@@ -1194,6 +1194,7 @@ def register_pages() -> StudioUI:
     @ui.page("/")
     def index():
         ui.page_title("UAPE Operator Studio")
+        ui.add_css(FOCUS_CSS)  # WCAG 2.4.7 visible focus ring (Quasar default is label-color only)
         with ui.header().classes("bg-slate-800 text-white"):
             ui.label("UAPE Operator Studio — MVP 01").classes("text-lg font-bold")
             ui.label("every action audited · nothing ships without operator decision").classes("text-sm opacity-80")
@@ -1263,6 +1264,21 @@ def register_pages() -> StudioUI:
 
 
 STUDIO = register_pages()  # pages register on import (test tooling serves them)
+
+
+# WCAG 2.4.7: a visible focus ring on every focused field — Quasar's stock focus
+# is only a label-color shift, which the UX bar rejects as a focus indicator.
+FOCUS_CSS = """
+.q-field--focused {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.q-field:has(:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+"""
 
 
 def main() -> None:
