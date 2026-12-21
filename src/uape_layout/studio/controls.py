@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from .registry import registry_options
 from .state import StudioState
+from .units import Length
 
 
 @dataclass(frozen=True)
@@ -28,12 +29,30 @@ class Control:
     control_id: str
     tab: str
     path: str  # "" for actions
-    kind: str  # select|toggle|text|textarea|number|color|multiselect|tag|date|url|table|list_editor|read_only|action|button
+    kind: str  # select|toggle|text|textarea|number|length|color|multiselect|tag|date|url|table|list_editor|read_only|action|button
     default: Any = None
     options: Tuple[str, ...] = ()
     unit: str = ""
     validation: str = ""
     help: str = ""
+
+    @property
+    def i18n_key(self) -> str:
+        """INV-039: one message key per control (label), by convention."""
+        purpose = "action" if self.kind in ("action", "button") else "label"
+        comp = self.control_id.replace("[]", "")
+        if comp.startswith(self.tab + "."):
+            comp = comp[len(self.tab) + 1:]
+        return f"studio.{self.tab}.{comp}.{purpose}"
+
+    @property
+    def i18n_help_key(self) -> Optional[str]:
+        if not self.help:
+            return None
+        comp = self.control_id.replace("[]", "")
+        if comp.startswith(self.tab + "."):
+            comp = comp[len(self.tab) + 1:]
+        return f"studio.{self.tab}.{comp}.help"
 
 
 def _hf_controls(prefix: str, tab: str, height_default: str, side: str) -> List[Control]:
@@ -71,40 +90,72 @@ def _hf_controls(prefix: str, tab: str, height_default: str, side: str) -> List[
 
 
 CONTROLS: List[Control] = [
-    # ---- Tab 1 Page Setup ----
-    Control("page.paper", "page_setup", "page.paper", "select", "a4",
-            options=registry_options("page.paper")),
+    # ---- Tab 1 Page Setup (schema 2.0.0: typed lengths, media/trim, one vocabulary) ----
+    Control("page.media", "page_setup", "page.media", "select", "a4",
+            options=registry_options("page.media"), help="stock sheet size"),
+    Control("page.trim.width", "page_setup", "page.trim.width", "length",
+            {"value": 210.0, "unit": "mm"}, unit="length", help="finished page width (trim)"),
+    Control("page.trim.height", "page_setup", "page.trim.height", "length",
+            {"value": 297.0, "unit": "mm"}, unit="length", help="finished page height (trim)"),
     Control("page.orientation", "page_setup", "page.orientation", "select", "portrait",
             options=registry_options("page.orientation")),
-    Control("page.margin.top", "page_setup", "page.margin.top", "text", "2.5cm", unit="length"),
-    Control("page.margin.bottom", "page_setup", "page.margin.bottom", "text", "2.5cm", unit="length"),
-    Control("page.margin.left", "page_setup", "page.margin.left", "text", "2cm", unit="length"),
-    Control("page.margin.right", "page_setup", "page.margin.right", "text", "2cm", unit="length"),
-    Control("page.margin.link", "page_setup", "page.margin.link", "toggle", False),
-    Control("page.bleed.top", "page_setup", "page.bleed.top", "text", "0mm", unit="length"),
-    Control("page.bleed.bottom", "page_setup", "page.bleed.bottom", "text", "0mm", unit="length"),
-    Control("page.bleed.inside", "page_setup", "page.bleed.inside", "text", "0mm", unit="length"),
-    Control("page.bleed.outside", "page_setup", "page.bleed.outside", "text", "0mm", unit="length"),
-    Control("page.columns", "page_setup", "page.columns", "number", 1, options=("1", "2", "3")),
-    Control("page.facing", "page_setup", "page.facing", "toggle", False),
-    Control("page.numbering.style", "page_setup", "page.numbering.style", "select", "arabic",
-            options=registry_options("page.numbering.style")),
-    Control("page.numbering.start", "page_setup", "page.numbering.start", "number", 1),
-    Control("typography.base_family", "page_setup", "typography.base_family", "select", "Libertinus Serif",
-            options=registry_options("typography.base_family")),
-    Control("typography.base_size", "page_setup", "typography.base_size", "text", "11pt", unit="length"),
-    Control("typography.line_height", "page_setup", "typography.line_height", "text", "1.4"),
-    Control("typography.lang", "page_setup", "typography.lang", "select", "en", options=registry_options("typography.lang")),
+    Control("page.bleed_preset", "page_setup", "page.bleed_preset", "select", "none",
+            options=registry_options("page.bleed_preset"), help="standard = 0.125in (3.175mm)"),
+    Control("page.bleed.top", "page_setup", "page.bleed.top", "length",
+            {"value": 0.0, "unit": "mm"}, unit="length", help="0..20mm"),
+    Control("page.bleed.bottom", "page_setup", "page.bleed.bottom", "length",
+            {"value": 0.0, "unit": "mm"}, unit="length", help="0..20mm"),
+    Control("page.bleed.inside", "page_setup", "page.bleed.inside", "length",
+            {"value": 0.0, "unit": "mm"}, unit="length", help="0..20mm"),
+    Control("page.bleed.outside", "page_setup", "page.bleed.outside", "length",
+            {"value": 0.0, "unit": "mm"}, unit="length", help="0..20mm"),
+    Control("page.margin.top", "page_setup", "page.margin.top", "length",
+            {"value": 2.5, "unit": "cm"}, unit="length"),
+    Control("page.margin.bottom", "page_setup", "page.margin.bottom", "length",
+            {"value": 2.5, "unit": "cm"}, unit="length"),
+    Control("page.margin.inside", "page_setup", "page.margin.inside", "length",
+            {"value": 2.0, "unit": "cm"}, unit="length", help="binding side"),
+    Control("page.margin.outside", "page_setup", "page.margin.outside", "length",
+            {"value": 2.0, "unit": "cm"}, unit="length", help="fore-edge side"),
+    Control("page.margin.gutter", "page_setup", "page.margin.gutter", "length",
+            {"value": 0.0, "unit": "mm"}, unit="length", help="extra binding allowance"),
+    Control("page.margin.sides_locked", "page_setup", "page.margin.sides_locked", "toggle", True,
+            help="edit paired sides together"),
+    Control("page.columns", "page_setup", "page.columns", "number", 1, validation="1-3",
+            help="text columns (emitted as a columns block)"),
+    Control("page.facing", "page_setup", "page.facing", "toggle", False,
+            help="facing pages; margins use inside/outside (Typst binding)"),
+    Control("page.numbering.format", "page_setup", "page.numbering.format", "select", "decimal",
+            options=registry_options("page.numbering.format")),
+    Control("page.numbering.start", "page_setup", "page.numbering.start", "number", 1,
+            validation="0-100000"),
+    Control("page.unit_display", "page_setup", "page.unit_display", "select", "mm",
+            options=registry_options("page.unit_display"), help="display units"),
+    Control("typography.font.family", "page_setup", "typography.font.family", "select",
+            "Libertinus Serif", options=registry_options("typography.font.family")),
+    Control("typography.font.size", "page_setup", "typography.font.size", "length",
+            {"value": 11.0, "unit": "pt"}, unit="length", help="6..72pt"),
+    Control("typography.line_spacing", "page_setup", "typography.line_spacing", "number", 1.4,
+            validation="0.8-3.0", help="multiplier; emitter converts to Typst leading"),
+    Control("typography.lang", "page_setup", "typography.lang", "select", "en",
+            options=registry_options("typography.lang")),
     Control("typography.lang_extras", "page_setup", "typography.lang_extras", "multiselect", [],
             options=registry_options("typography.lang_extras"),
             help="additional ISO 639-1 languages (mixed-script, e.g. te + en)"),
     Control("typography.font_stack", "page_setup", "typography.font_stack", "multiselect",
             ["Libertinus Serif", "Noto Sans Telugu"], options=registry_options("typography.font_stack"),
             help="ordered fallback font chain (registry families; INV-035 checks script coverage)"),
-    Control("template.id", "page_setup", "template.id", "select", "current", options=registry_options("template.id")),
+    Control("template.id", "page_setup", "template.id", "select", "current",
+            options=registry_options("template.id")),
     Control("template.version", "page_setup", "template.version", "read_only", "1.0.0"),
+    Control("template.applied_hash", "page_setup", "template.applied_hash", "read_only", ""),
+    Control("template.overridden_fields", "page_setup", "template.overridden_fields", "read_only", []),
     Control("page_setup.diagram", "page_setup", "", "read_only", None, help="live page diagram (derived)"),
-    Control("page_setup.reset", "page_setup", "", "action", None, help="reset page.* + typography.* (audited)"),
+    Control("page_setup.reset", "page_setup", "", "action", None, help="reset page.* (audited)"),
+    Control("page_setup.reset_typography", "page_setup", "", "action", None,
+            help="reset typography.* (audited)"),
+    Control("page_setup.header_footer_card", "page_setup", "", "read_only", None,
+            help="read-only ownership card linking to Header/Footer tabs (INV-038)"),
 
     # ---- Tab 2 Import ----
     Control("import.sources", "import", "import.sources", "table", []),
@@ -229,7 +280,7 @@ CONTROLS: List[Control] = [
     Control("seo.social_card_preview", "seo", "", "read_only", None),
     Control("seo.social_reset", "seo", "", "action", None, help="resets social.* (audited)"),
     Control("schema.enabled", "seo", "schema.enabled", "toggle", True),
-    Control("schema.type", "seo", "schema.type", "select", "BlogPosting",
+    Control("schema.type", "seo", "schema.type", "select", "blog_posting",
             options=registry_options("schema.type")),
     Control("schema.headline", "seo", "schema.headline", "text", None),
     Control("schema.description", "seo", "schema.description", "textarea", None),
@@ -311,6 +362,8 @@ def tab_list_op(tabs: Any, index: int, op: str) -> List[Dict[str, Any]]:
 # State leaves with NO control — explicit annotations (INV-018 exemption list).
 NO_UI: Dict[str, str] = {
     "schema_version": "system-owned version tag",
+    "revision": "system-owned optimistic-lock counter",
+    "preview.stale": "system-owned GeometryChanged marker (cleared by preview refresh/compile)",
     "audit.sequence": "system-owned audit trail (writes via apply_change only)",
     "audit.changes": "system-owned audit trail (writes via apply_change only)",
     "import.classification.rules_version": "version pin of the deterministic classifier",
@@ -330,12 +383,6 @@ NO_UI: Dict[str, str] = {
     "import.validation.rejections[].file": "import pipeline report entry (written by import.run action)",
     "import.validation.rejections[].reason": "import pipeline report entry (written by import.run action)",
     "import.validation.rejections[].block": "import pipeline report entry (written by import.run action)",
-    "page.header.enabled": "legacy field moved to header tab",
-    "page.header.height": "legacy field moved to header tab",
-    "page.header.content": "legacy field moved to header tab",
-    "page.footer.enabled": "legacy field moved to footer tab",
-    "page.footer.height": "legacy field moved to footer tab",
-    "page.footer.content": "legacy field moved to footer tab",
 }
 
 
@@ -363,6 +410,8 @@ def schema_leaves() -> Dict[str, Any]:
             if origin in (list, List) and args and isinstance(args[0], type) and issubclass(args[0], BaseModel):
                 out[path] = default  # collection leaf (list_editor/table controls)
                 walk(args[0], f"{path}[]", out)
+            elif ann is Length:
+                out[path] = default.model_dump(mode="json") if isinstance(default, Length) else default
             elif isinstance(ann, type) and issubclass(ann, BaseModel):
                 walk(ann, path, out)
             else:

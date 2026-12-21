@@ -26,7 +26,27 @@ class OperatorStateAdapter:
     # ---- persistence (INV-017: UI state = persisted state) ----
     def load_state(self) -> StudioState:
         if self.state_path and self.state_path.exists():
-            self.state = StudioState.model_validate(json.loads(self.state_path.read_text(encoding="utf-8")))
+            from .migration import ensure_current_schema
+
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            data, records = ensure_current_schema(data)  # explicit + recorded; never silent
+            if records:
+                audit = data.setdefault("audit", {"sequence": 0, "changes": []})
+                for rec in records:
+                    audit["sequence"] = int(audit.get("sequence", 0)) + 1
+                    audit["changes"].append({
+                        "sequence": audit["sequence"],
+                        "tab": "migration",
+                        "control": "schema.v1_to_v2",
+                        "path": rec["path"],
+                        "before": rec["before"],
+                        "after": rec["after"],
+                        "actor": "migration",
+                        "reason": rec["rule"],
+                    })
+            self.state = StudioState.model_validate(data)
+            if records:
+                self.save_state()  # persist the migrated document (original values remain in the audit trail)
         return self.state
 
     def save_state(self, state: Optional[StudioState] = None) -> None:
@@ -42,6 +62,31 @@ class OperatorStateAdapter:
     def set_control(self, *, tab: str, control: str, path: str, value: Any) -> StudioState:
         self.state = apply_change(self.state, tab=tab, control=control, path=path, value=value)
         return self.state
+
+    # ---- template layer (INV-042): overrides = typed leaves differing from the layer ----
+    @staticmethod
+    def template_overridden_fields(state: StudioState) -> List[str]:
+        from .controls import schema_leaves
+
+        defaults = StudioState().model_dump(mode="json", by_alias=True)
+        current = state.model_dump(mode="json", by_alias=True)
+
+        def leaves_of(node: Any, prefix: str, out: Dict[str, Any]) -> None:
+            if isinstance(node, dict) and set(node) == {"value", "unit"}:
+                out[prefix] = node  # typed Length — ONE leaf (never descend)
+            elif isinstance(node, dict):
+                for k, v in node.items():
+                    leaves_of(v, f"{prefix}.{k}" if prefix else k, out)
+            else:
+                out[prefix] = node
+
+        cur: Dict[str, Any] = {}
+        base: Dict[str, Any] = {}
+        leaves_of(current.get("page", {}), "page", cur)
+        leaves_of(current.get("typography", {}), "typography", cur)
+        leaves_of(defaults.get("page", {}), "page", base)
+        leaves_of(defaults.get("typography", {}), "typography", base)
+        return sorted(k for k in cur if k in base and cur[k] != base[k])
 
     # ---- derive (INV-019: deterministic; INV-032 previews = resolved) ----
     def derive(self, *, document_title: str = "Untitled Document", excerpt: str = "",

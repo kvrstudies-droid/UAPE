@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import html as html_mod
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -21,7 +22,17 @@ from nicegui import app, ui
 from uape_layout.studio.adapter import OperatorStateAdapter
 from uape_layout.studio.controls import CONTROLS, control_by_path
 from uape_layout.studio.metadata import validate
-from uape_layout.studio.render import page_diagram_svg, preview_strip_svg
+from uape_layout.studio.render import page_diagram_svg, pdf_boxes, preview_strip_svg
+
+
+class _RefreshHooks(list):
+    """Hook list that pairs each hook with the NiceGUI client that registered it
+    (registration always happens during a page build).  ``refresh`` then skips and
+    prunes hooks of deleted clients so one dead session can never break ``write``
+    for a live operator (zombie hooks previously raised mid-write)."""
+
+    def append(self, hook):  # noqa: D102
+        super().append((ui.context.client, hook))
 from uape_layout.studio.state import StudioState, get_path
 
 CONTROLS_BY_ID = {c.control_id: c for c in CONTROLS}
@@ -38,7 +49,8 @@ class StudioUI:
     def __init__(self, adapter: Optional[OperatorStateAdapter] = None):
         self.adapter = adapter or OperatorStateAdapter(state_path=Path("studio-state.json"))
         self.adapter.load_state()
-        self.refresh_hooks: List[Any] = []
+        self.refresh_hooks = _RefreshHooks()
+        self.tab_switch = lambda name: None  # register_pages wires real tab navigation
 
     @property
     def state(self) -> StudioState:
@@ -46,19 +58,47 @@ class StudioUI:
 
     # ---- the single write gate (every widget funnels through here) ----
     def write(self, tab: str, control_id: str, path: str, value: Any) -> None:
-        if value == {"_reset": True}:
-            from uape_layout.studio.state import reset_section
+        old = self.adapter.state  # draft/commit: rollback on ANY failure (never a half-write)
+        try:
+            if value == {"_reset": True}:
+                from uape_layout.studio.state import reset_section
 
-            self.adapter.state = reset_section(self.adapter.state, tab=tab, section=path,
-                                               reason="operator reset via UI")
-        else:
-            self.adapter.set_control(tab=tab, control=control_id, path=path, value=value)
-        self.adapter.save_state()
+                self.adapter.state = reset_section(self.adapter.state, tab=tab, section=path,
+                                                   reason="operator reset via UI")
+            else:
+                self.adapter.set_control(tab=tab, control=control_id, path=path, value=value)
+            geom = path == "page" or path == "typography" \
+                or path.startswith("page.") or path.startswith("typography.")
+            if geom and not self.state.preview.stale:
+                self.adapter.set_control(tab="preview", control="system.geometry_changed",
+                                         path="preview.stale", value=True)
+            self.adapter.save_state()
+        except Exception as exc:  # noqa: BLE001 — bounded message, no traceback to the operator
+            self.adapter.state = old
+            print(f"studio.write rolled back: {control_id}: {str(exc)[:160]}", file=sys.stderr)
+            try:
+                with ui.context.client:
+                    ui.notify(f"{control_id}: {str(exc)[:160]}", type="negative")
+            except RuntimeError:
+                pass  # non-UI context (tests): rollback already logged
+            return
         self.refresh()
 
     def refresh(self) -> None:
-        for hook in self.refresh_hooks:
-            hook()
+        alive = []
+        for entry in self.refresh_hooks:
+            owner, hook = entry
+            if owner.is_deleted:
+                continue  # disconnected session — drop its hook
+            try:
+                hook()
+                alive.append(entry)
+            except RuntimeError as exc:
+                if "has been deleted" not in str(exc):
+                    raise  # real bug — never swallow
+                print(f"studio.refresh: dropped stale hook ({exc})", file=sys.stderr)
+                continue
+        self.refresh_hooks[:] = alive
 
     # ---- generic binder: widget factory per control kind ----
     def bind(self, parent, control_id: str, *, label: Optional[str] = None,
@@ -71,11 +111,45 @@ class StudioUI:
         tab_name = c.tab
 
         def commit(v):
+            from uape_layout.studio.validation import validate_field
+
+            findings = validate_field(path, v)
+            blocking = [f for f in findings if f.severity == "error"]
+            if blocking:
+                with ui.context.client:
+                    from uape_layout.studio.i18n import t as _t
+                    ui.notify(_t(blocking[0].message_key), type="negative")
+                return  # fail closed: invalid values never enter state
             self.write(tab_name, control_id, path, v)
+            for f in findings:  # warnings inform, never block
+                with ui.context.client:
+                    from uape_layout.studio.i18n import t as _t
+                    ui.notify(_t(f.message_key), type="warning")
 
         if c.kind == "text":
             w = ui.input(label=label or c.control_id, value=value or "").classes("w-64")
             w.on_value_change(lambda e: commit(e.value))
+            return w
+        if c.kind == "length":
+            from uape_layout.studio.units import LengthError, parse_length
+
+            if isinstance(value, dict) and "value" in value:
+                shown = f"{value['value']}{value.get('unit', 'mm')}"
+            else:
+                shown = str(value or "")
+            w = ui.input(label=label or c.control_id, value=shown,
+                         placeholder="e.g. 2.5cm").classes("w-40")
+
+            def commit_length(e):
+                try:
+                    ln = parse_length(e.value)
+                except LengthError as exc:
+                    with ui.context.client:
+                        ui.notify(f"{label or c.control_id}: {exc}", type="negative")
+                    return
+                commit({"value": ln.value, "unit": ln.unit})
+
+            w.on_value_change(commit_length)
             return w
         if c.kind == "textarea":
             w = ui.textarea(label=label or c.control_id, value=value or "").classes("w-96")
@@ -141,70 +215,244 @@ class StudioUI:
     def audited_action(self, tab: str, control_id: str, path: str, value: Any, label: str,
                        confirm: Optional[str] = None):
         def run():
+            client = ui.context.client  # capture BEFORE write() rebuilds this button's slot
             self.write(tab, control_id, path, value)
-            ui.notify(f"{label} recorded", type="positive")
+            with client:  # notify via the live client root — survives element deletion
+                ui.notify(f"{label} recorded", type="positive")
 
         return ui.button(label, on_click=run)
 
     # ==================================================================
     # TAB 1 — Page Setup
     # ==================================================================
+    def _field(self, control_id: str, *, commit_hook=None):
+        """One labeled field: label above (i18n), helper text, inline error BELOW
+        that replaces the helper until fixed (Material/Apple), validation on blur
+        AND change (INV-040), role=alert error region (INV-041), icon+text error
+        cue (never color alone).  Fail-closed: invalid values never enter state."""
+        from uape_layout.studio.i18n import t as _t
+        from uape_layout.studio.registry import UNITS as _UNITS
+        from uape_layout.studio.units import LengthError, parse_length  # noqa: F401
+        from uape_layout.studio.validation import validate_field
+
+        c = CONTROLS_BY_ID[control_id]
+        label = _t(c.i18n_key)
+        help_text = _t(c.i18n_help_key) if c.i18n_help_key else ""
+        path = c.path
+
+        with ui.column().classes("gap-0 w-full max-w-xl mb-3"):
+            ui.label(label + " *").classes("text-sm font-medium text-gray-900")
+            state_val = get_path(self.state, path)
+
+            helper = ui.label(help_text).classes("text-xs text-gray-600")
+            err = ui.label("").classes("text-xs text-red-700 font-medium")
+            err.props('role="alert" aria-live="assertive"')
+            err.set_visibility(False)
+
+            def set_error(findings):
+                blocking = [f for f in findings if f.severity == "error"]
+                if blocking:
+                    err.set_text("\u26a0 " + _t(blocking[0].message_key) + f"  [{blocking[0].path}]")
+                    err.set_visibility(True)
+                    helper.set_visibility(False)
+                else:
+                    err.set_visibility(False)
+                    helper.set_visibility(True)
+
+            def commit(v):
+                findings = validate_field(path, v)
+                set_error(findings)
+                if any(f.severity == "error" for f in findings):
+                    return  # fail closed (named message shown; nothing written)
+                self.write(c.tab, control_id, path, v)
+                if commit_hook:
+                    commit_hook(v)
+
+            if c.kind == "length":
+                dv = state_val if isinstance(state_val, dict) else {"value": 0.0, "unit": "mm"}
+                with ui.row().classes("items-center gap-1"):
+                    num = ui.number(value=dv.get("value", 0.0)).classes("w-28")
+                    num.props(f'aria-label="{label} value"')
+                    unit = ui.select(options=list(_UNITS), value=dv.get("unit", "mm")).classes("w-24")
+                    unit.props(f'aria-label="{label} unit"')
+
+                def commit_pair(_e=None):
+                    v = num.value if isinstance(num.value, (int, float)) else 0.0
+                    commit({"value": float(v), "unit": unit.value or "mm"})
+
+                num.on_value_change(commit_pair)
+                unit.on_value_change(commit_pair)
+                num.on("blur", lambda _e: set_error(validate_field(
+                    path, {"value": float(num.value or 0), "unit": unit.value or "mm"})))
+            elif c.kind == "select":
+                options = list(c.options)
+                if state_val is not None and state_val not in options:
+                    options.append(state_val)
+                w = ui.select(options=options, value=state_val).classes("w-64")
+                w.props(f'aria-label="{label}"')
+                w.on_value_change(lambda e: commit(e.value))
+                w.on("blur", lambda _e: set_error(validate_field(path, w.value)))
+            elif c.kind == "multiselect":
+                options = list(c.options)
+                for v in (state_val or []):
+                    if v not in options:
+                        options.append(v)
+                w = ui.select(options=options, value=state_val or [], multiple=True).classes("w-96")
+                w.props(f'aria-label="{label}"')
+                w.on_value_change(lambda e: commit(e.value))
+            elif c.kind == "number":
+                lo, hi = 0.0, 100000.0
+                if "-" in (c.validation or ""):
+                    try:
+                        lo, hi = [float(x) for x in c.validation.split("-", 1)]
+                    except ValueError:
+                        pass
+                w = ui.number(value=state_val, min=lo, max=hi,
+                              step=0.1 if isinstance(state_val, float) else 1.0).classes("w-40")
+                w.props(f'aria-label="{label}"')
+                w.on_value_change(lambda e: commit(e.value))
+                w.on("blur", lambda _e: set_error(validate_field(path, w.value)))
+            elif c.kind == "toggle":
+                w = ui.checkbox(value=bool(state_val)).props(f'aria-label="{label}"')
+                w.on_value_change(lambda e: commit(e.value))
+            else:
+                w = ui.label(f"{label}: {state_val}").classes("text-sm")
+                self.refresh_hooks.append(lambda w=w, p=path: w.set_text(f"{label}: {get_path(self.state, p)}"))
+
+    # ==================================================================
+    # TAB 1 — Page Setup (P3 rebuild: single-column grouped sections)
+    # ==================================================================
     def tab_page_setup(self):
-        with ui.column().classes("gap-2 p-4"):
-            ui.label("Page Setup").classes("text-xl font-bold")
-            with ui.row().classes("gap-4"):
-                self.bind(self, "page.paper")
-                self.bind(self, "page.orientation")
-                self.bind(self, "page.numbering.style")
-            with ui.row().classes("gap-4"):
-                self.bind(self, "page.margin.top")
-                self.bind(self, "page.margin.bottom")
-                self.bind(self, "page.margin.left")
-                self.bind(self, "page.margin.right")
-            with ui.row().classes("gap-4"):
-                self.bind(self, "page.bleed.top")
-                self.bind(self, "page.bleed.bottom")
-                self.bind(self, "page.bleed.inside")
-                self.bind(self, "page.bleed.outside")
-            with ui.row().classes("gap-4"):
-                self.bind(self, "page.columns")
-                self.bind(self, "page.facing")
-                self.bind(self, "page.numbering.start")
-                template_select = self.bind(self, "template.id")
+        from uape_layout.studio.i18n import t as _t
 
-                def sync_template_version(e):
-                    self.write("page_setup", "template.id", "template.id", e.value)
-                    for t in self.adapter.list_templates():
-                        if t["id"] == e.value:
-                            self.write("page_setup", "template.version", "template.version", t["version"])
+        def _mirror(source_path: str, partner_path: str):
+            def hook(v):
+                if get_path(self.state, "page.margin.sides_locked"):
+                    self.write("page_setup", partner_path.rsplit(".", 1)[-1], partner_path, v)
+            return hook
 
-                template_select.on_value_change(sync_template_version)
-            with ui.row().classes("gap-4"):
-                self.bind(self, "typography.base_family")
-                self.bind(self, "typography.base_size")
-                self.bind(self, "typography.line_height")
-                self.bind(self, "typography.lang")
-            with ui.row().classes("gap-4"):
-                self.bind(self, "typography.lang_extras")
-                self.bind(self, "typography.font_stack")
+        def _on_media(v):
+            from uape_layout.studio.registry import TRIM_DEFAULTS_MM
+            if v in TRIM_DEFAULTS_MM:
+                w, h = TRIM_DEFAULTS_MM[v]
+                self.write("page_setup", "page.trim.width", "page.trim.width", {"value": w, "unit": "mm"})
+                self.write("page_setup", "page.trim.height", "page.trim.height", {"value": h, "unit": "mm"})
+
+        def _on_bleed_preset(v):
+            val = {"none": 0.0, "standard": 3.175}.get(v)
+            if val is None:
+                return
+            for side in ("top", "bottom", "inside", "outside"):
+                self.write("page_setup", f"page.bleed.{side}", f"page.bleed.{side}",
+                           {"value": val, "unit": "mm"})
+
+        with ui.column().classes("gap-1 p-4 w-full"):
+            ui.label(_t("studio.page_setup._title.label")).classes("text-xl font-bold")
+            ui.label("* required — invalid values never enter state and block export until fixed."
+                     ).classes("text-xs text-gray-600")
+
+            ui.label(_t("studio.page_setup.section.page.title")).classes("text-lg font-semibold mt-2 border-b w-full")
+            self._field("page.media", commit_hook=_on_media)
+            self._field("page.trim.width")
+            self._field("page.trim.height")
+            self._field("page.orientation")
+            self._field("page.bleed_preset", commit_hook=_on_bleed_preset)
+            self._field("page.bleed.top")
+            self._field("page.bleed.bottom")
+            self._field("page.bleed.inside")
+            self._field("page.bleed.outside")
+            self._field("page.margin.top", commit_hook=_mirror("page.margin.top", "page.margin.bottom"))
+            self._field("page.margin.bottom", commit_hook=_mirror("page.margin.bottom", "page.margin.top"))
+            self._field("page.margin.inside", commit_hook=_mirror("page.margin.inside", "page.margin.outside"))
+            self._field("page.margin.outside", commit_hook=_mirror("page.margin.outside", "page.margin.inside"))
+            self._field("page.margin.gutter")
+            self._field("page.margin.sides_locked")
+            self._field("page.columns")
+            self._field("page.facing")
+            self._field("page.numbering.format")
+            self._field("page.numbering.start")
+            self._field("page.unit_display")
+
+            diagram = ui.image("").classes("border")
+
+            def redraw():
+                diagram.set_source(_svg_uri(page_diagram_svg(self.state)))
+
+            self.refresh_hooks.append(redraw)
+            redraw()
+            ui.label(_t("studio.page_setup.diagram.label") + " — " + _t("studio.page_setup.diagram.help")
+                     ).classes("text-sm text-gray-500")
+            with ui.row().classes("gap-2"):
+                self.audited_action("page_setup", "page_setup.reset", "page", {"_reset": True},
+                                    _t("studio.page_setup.reset.action"))
+                self.audited_action("page_setup", "page_setup.reset_typography", "typography",
+                                    {"_reset": True}, _t("studio.page_setup.reset_typography.action"))
+
+            ui.label(_t("studio.page_setup.section.typography.title")).classes("text-lg font-semibold mt-4 border-b w-full")
+            self._field("typography.font.family")
+            self._field("typography.font_stack")
+            self._field("typography.font.size")
+            self._field("typography.line_spacing")
+            self._field("typography.lang")
+            self._field("typography.lang_extras")
             script_warn = ui.column()
 
             def redraw_script_warnings():
                 script_warn.clear()
                 with script_warn:
-                    for w in self.adapter.typography_warnings():
-                        ui.label(f"INV-035 warning: {w}").classes("text-sm text-amber-700")
+                    for wmsg in self.adapter.typography_warnings():
+                        ui.label("\u26a0 " + wmsg).classes("text-sm text-amber-700")
 
             self.refresh_hooks.append(redraw_script_warnings)
             redraw_script_warnings()
-            diagram = ui.image("").classes("border")
-            def redraw():
-                diagram.set_source(_svg_uri(page_diagram_svg(self.state)))
-            self.refresh_hooks.append(redraw)
-            redraw()
-            ui.label("Page diagram (live, computed from margin/bleed/paper state)").classes("text-sm text-gray-500")
-            self.audited_action("page_setup", "page_setup.reset", "page", {"_reset": True},
-                                "Reset page (audited reason recorded)")
+
+            ui.label(_t("studio.page_setup.section.template.title")).classes("text-lg font-semibold mt-4 border-b w-full")
+            self._field("template.id", commit_hook=lambda v: self._sync_template_version(v))
+            with ui.column().classes("gap-0 text-sm text-gray-700 mb-2"):
+                for cid in ("template.version", "template.applied_hash", "template.overridden_fields"):
+                    key = CONTROLS_BY_ID[cid].i18n_key
+                    lab = ui.label("")
+                    self.refresh_hooks.append(lambda lab=lab, cid=cid: lab.set_text(
+                        f"{_t(key)}: {get_path(self.state, CONTROLS_BY_ID[cid].path)}"))
+
+            def reset_to_template():
+                client = ui.context.client
+                self.write("page_setup", "page_setup.reset", "page", {"_reset": True})
+                self.write("page_setup", "page_setup.reset_typography", "typography", {"_reset": True})
+                self.write("page_setup", "template.overridden_fields", "template.overridden_fields", [])
+                self._sync_template_version(self.state.template.id)
+                with client:
+                    ui.notify("Reset to template recorded (audited)", type="positive")
+
+            ui.button(_t("studio.page_setup.reset_to_template.action"), on_click=reset_to_template)
+
+            ui.label(_t("studio.page_setup.section.header_footer.title")).classes("text-lg font-semibold mt-4 border-b w-full")
+            with ui.card().classes("w-full max-w-xl p-3 bg-gray-50"):
+                ui.label(_t("studio.page_setup.header_footer_card.label")).classes("font-semibold")
+                ui.label(_t("studio.page_setup.header_footer_note.note")).classes("text-sm text-gray-600")
+                with ui.row().classes("gap-2"):
+                    ui.button(_t("studio.page_setup.go_header.action"),
+                              on_click=lambda: self.tab_switch("4 Header"))
+                    ui.button(_t("studio.page_setup.go_footer.action"),
+                              on_click=lambda: self.tab_switch("5 Footer"))
+
+    def _sync_template_version(self, template_id: str) -> None:
+        """Template is a LAYER (INV-042): apply records version + applied_hash;
+        overridden_fields = typed leaves differing from the template layer."""
+        import hashlib
+        from pathlib import Path as _Path
+        for tpl in self.adapter.list_templates():
+            if tpl["id"] == template_id:
+                self.write("page_setup", "template.version", "template.version", tpl["version"])
+                try:
+                    data = _Path(tpl["path"]).read_bytes()
+                    digest = hashlib.sha256(data).hexdigest()
+                except OSError:
+                    digest = ""
+                self.write("page_setup", "template.applied_hash", "template.applied_hash", digest)
+                self.write("page_setup", "template.overridden_fields", "template.overridden_fields",
+                           self.adapter.template_overridden_fields(self.state))
+                return
 
     # ==================================================================
     # TAB 2 — Import
@@ -364,6 +612,7 @@ class StudioUI:
                     ui.label("Navigation buttons / Tab fields (document tab bar)").classes("font-bold")
 
                     def add_from_accepted():
+                        client = ui.context.client  # captured before write() rebuilds this slot
                         accepted = self.adapter.accepted_links()
                         if not accepted:
                             ui.notify("No accepted links yet — accept candidates in Marketing/Community first "
@@ -388,8 +637,9 @@ class StudioUI:
                             rows.append({"name": a["label"] or href, "type": ntype,
                                          "value": href, "enabled": True})
                         self.write("arrange", "arrange.tabs", "arrange.tabs", rows)
-                        ui.notify(f"{len(rows)} navigation button(s) now in the tab bar "
-                                  f"({len(accepted)} accepted link(s) consumed)", type="positive")
+                        with client:
+                            ui.notify(f"{len(rows)} navigation button(s) now in the tab bar "
+                                      f"({len(accepted)} accepted link(s) consumed)", type="positive")
 
                     for i, tf in enumerate(self.state.arrange.tabs):
                         with ui.row().classes("items-center gap-2"):
@@ -490,7 +740,7 @@ class StudioUI:
             self.refresh_hooks.append(redraw_segments)
             redraw_segments()
             self.audited_action(part, f"{part}.reset", part, {"_reset": True},
-                                f"Reset {part} (audited reason recorded)")
+                                f"Reset {part} (audited)")
 
     # ==================================================================
     # TABS 6/7 — Marketing / Community (same builder)
@@ -562,7 +812,7 @@ class StudioUI:
                 if not accepted:
                     ui.label("No links accepted — nothing ships (candidates are never auto-published).").classes("text-sm")
                 self.audited_action(kind, f"{kind}.reset", kind, {"_reset": True},
-                                    f"Reset {kind} (audited reason recorded)")
+                                    f"Reset {kind} (audited)")
 
         self.refresh_hooks.append(redraw)
         redraw()
@@ -661,7 +911,7 @@ class StudioUI:
         for panel, path, rid in (("A", "seo", "seo.reset"), ("B", "social", "seo.social_reset"),
                                  ("C", "schema", "seo.schema_reset"), ("D", "doc_meta", "seo.doc_meta_reset")):
             self.audited_action("seo", rid, path, {"_reset": True},
-                                f"Reset panel {panel} (audited)")
+                                f"Reset {panel} (audited)")
 
     # ==================================================================
     # TAB 9 — Preview (READ-ONLY)
@@ -684,6 +934,10 @@ class StudioUI:
                 ui.label(f"Audit status: {self.state.audit.sequence} recorded actions · "
                          f"Diagnostics: {len(rep.errors)} errors / {len(rep.warnings)} warnings · "
                          f"Status: {banner}").classes("text-sm")
+                if self.state.preview.stale:
+                    ui.label("⚠ Geometry changed since the last preview — output may be stale. "
+                             "Compile or refresh to mark fresh.").classes(
+                        "bg-amber-100 text-amber-800 p-2 text-sm")
                 if rep.errors:
                     ui.label("DEGRADED: validation errors block publish.").classes("bg-orange-100 text-orange-800 p-2")
                 with ui.row().classes("w-full"):
@@ -720,6 +974,7 @@ class StudioUI:
                     pdf_frame = ui.html("").classes("w-full")
 
                 def compile_pdf():
+                    source = ""
                     try:
                         EXPORT_DIR.mkdir(exist_ok=True)
                         import typst
@@ -730,9 +985,14 @@ class StudioUI:
                         (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
                         pdf_frame.set_content(
                             f'<iframe src="/studio-files/preview.pdf" width="100%" height="480px"></iframe>')
+                        if self.state.preview.stale:
+                            self.write("preview", "preview.refresh", "preview.stale", False)  # fresh now
                     except Exception as exc:  # noqa: BLE001
-                        pdf_frame.set_content(f'<div class="text-orange-600">DEGRADED (no live PDF): '
-                                              f'{html_mod.escape(str(exc))[:200]}</div>')
+                        from uape_layout.studio.render import map_compile_error
+                        mapped = map_compile_error(str(exc), source)
+                        pdf_frame.set_content(f'<div class="text-orange-600">DEGRADED (no live PDF) near '
+                                              f'{html_mod.escape(mapped["control"])}: '
+                                              f'{html_mod.escape(mapped["message"])}</div>')
 
                 compile_pdf()
         self.refresh_hooks.append(redraw)
@@ -791,6 +1051,7 @@ class StudioUI:
                     update_hint()
 
                     def run_to():
+                        source = ""
                         try:
                             target = resolve_export_target(dir_in.value, name_in.value)
                         except ValueError as exc:
@@ -816,16 +1077,21 @@ class StudioUI:
                                 "artifact_sha256": sha256_file(target),
                                 "idempotency_key": out_idempotency_key(self.state),
                                 "resolved_metadata": out["resolved"],
+                                "boxes": pdf_boxes(self.state),  # MediaBox/TrimBox/BleedBox from typed geometry
                                 "fallback_records": out["fallback_records"],
                                 "state": "draft",  # backend-owned; never advanced by the UI
                             }
                             (target.parent / "evidence.json").write_text(json_dumps(payload), encoding="utf-8")
                             evidence.set_content(json_dumps(payload))
                             ui.notify(f"Export complete: {target} (state remains backend-owned)", type="positive")
-                        except Exception as exc:  # noqa: BLE001
+                        except Exception as exc:  # noqa: BLE001 — bounded + mapped, no raw traceback
+                            from uape_layout.studio.render import map_compile_error
+                            mapped = map_compile_error(str(exc), source)
                             evidence.set_content(json_dumps({"export_format": fmt, "status": "REJECTED",
-                                                             "detail": str(exc)}))
-                            ui.notify(f"Export rejected: {exc}", type="negative")
+                                                             "control": mapped["control"],
+                                                             "detail": mapped["message"]}))
+                            ui.notify(f"Export rejected near {mapped['control']}: {mapped['message']}",
+                                      type="negative")
 
                     with ui.row():
                         ui.button("Cancel", on_click=dialog.close)
@@ -928,10 +1194,12 @@ def register_pages() -> StudioUI:
     @ui.page("/")
     def index():
         ui.page_title("UAPE Operator Studio")
+        ui.add_css(FOCUS_CSS)  # WCAG 2.4.7 visible focus ring (Quasar default is label-color only)
         with ui.header().classes("bg-slate-800 text-white"):
             ui.label("UAPE Operator Studio — MVP 01").classes("text-lg font-bold")
             ui.label("every action audited · nothing ships without operator decision").classes("text-sm opacity-80")
         with ui.tabs() as tabs:
+            studio.tab_switch = lambda name: tabs.set_value(name)
             t1 = ui.tab("1 Page Setup")
             t2 = ui.tab("2 Import")
             t3 = ui.tab("3 Arrange")
@@ -996,6 +1264,21 @@ def register_pages() -> StudioUI:
 
 
 STUDIO = register_pages()  # pages register on import (test tooling serves them)
+
+
+# WCAG 2.4.7: a visible focus ring on every focused field — Quasar's stock focus
+# is only a label-color shift, which the UX bar rejects as a focus indicator.
+FOCUS_CSS = """
+.q-field--focused {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.q-field:has(:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+"""
 
 
 def main() -> None:

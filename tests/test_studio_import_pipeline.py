@@ -178,7 +178,7 @@ def test_inv036_every_select_control_options_equal_registry_call():
 def test_inv036_font_and_template_pickers_query_registries():
     a = OperatorStateAdapter()
     font_rows = [r["family"] for r in a.list_fonts()]
-    assert font_rows == list(registry_options("typography.base_family"))
+    assert font_rows == list(registry_options("typography.font.family"))
     assert font_rows == list(registry_options("typography.font_stack"))
     assert font_rows == list(registry_options("header.segments[].font.family"))
     assert font_rows == list(registry_options("footer.segments[].font.family"))
@@ -214,7 +214,7 @@ def test_typst_emission_mixed_script():
                                 "doc_meta.keywords": [], "doc_meta.date": None,
                                 "seo.description": ""})
     line = [l for l in out.splitlines() if l.startswith("#set text")][0]
-    assert '#set text(lang: "en", font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt)' == line
+    assert '#set text(font: ("Libertinus Serif", "Noto Sans Telugu"), size: 11pt, lang: "en")' == line
 
 
 # ================================================================ fix round: 4 reported defects
