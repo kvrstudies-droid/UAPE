@@ -99,6 +99,27 @@ class StudioUI:
             w = ui.input(label=label or c.control_id, value=value or "").classes("w-64")
             w.on_value_change(lambda e: commit(e.value))
             return w
+        if c.kind == "length":
+            from uape_layout.studio.units import LengthError, parse_length
+
+            if isinstance(value, dict) and "value" in value:
+                shown = f"{value['value']}{value.get('unit', 'mm')}"
+            else:
+                shown = str(value or "")
+            w = ui.input(label=label or c.control_id, value=shown,
+                         placeholder="e.g. 2.5cm").classes("w-40")
+
+            def commit_length(e):
+                try:
+                    ln = parse_length(e.value)
+                except LengthError as exc:
+                    with ui.context.client:
+                        ui.notify(f"{label or c.control_id}: {exc}", type="negative")
+                    return
+                commit({"value": ln.value, "unit": ln.unit})
+
+            w.on_value_change(commit_length)
+            return w
         if c.kind == "textarea":
             w = ui.textarea(label=label or c.control_id, value=value or "").classes("w-96")
             w.on_value_change(lambda e: commit(e.value))
@@ -177,23 +198,29 @@ class StudioUI:
         with ui.column().classes("gap-2 p-4"):
             ui.label("Page Setup").classes("text-xl font-bold")
             with ui.row().classes("gap-4"):
-                self.bind(self, "page.paper")
+                self.bind(self, "page.media")
+                self.bind(self, "page.trim.width")
+                self.bind(self, "page.trim.height")
                 self.bind(self, "page.orientation")
-                self.bind(self, "page.numbering.style")
             with ui.row().classes("gap-4"):
-                self.bind(self, "page.margin.top")
-                self.bind(self, "page.margin.bottom")
-                self.bind(self, "page.margin.left")
-                self.bind(self, "page.margin.right")
-            with ui.row().classes("gap-4"):
+                self.bind(self, "page.bleed_preset")
                 self.bind(self, "page.bleed.top")
                 self.bind(self, "page.bleed.bottom")
                 self.bind(self, "page.bleed.inside")
                 self.bind(self, "page.bleed.outside")
             with ui.row().classes("gap-4"):
+                self.bind(self, "page.margin.top")
+                self.bind(self, "page.margin.bottom")
+                self.bind(self, "page.margin.inside")
+                self.bind(self, "page.margin.outside")
+                self.bind(self, "page.margin.gutter")
+                self.bind(self, "page.margin.sides_locked")
+            with ui.row().classes("gap-4"):
                 self.bind(self, "page.columns")
                 self.bind(self, "page.facing")
+                self.bind(self, "page.numbering.format")
                 self.bind(self, "page.numbering.start")
+                self.bind(self, "page.unit_display")
                 template_select = self.bind(self, "template.id")
 
                 def sync_template_version(e):
@@ -204,9 +231,9 @@ class StudioUI:
 
                 template_select.on_value_change(sync_template_version)
             with ui.row().classes("gap-4"):
-                self.bind(self, "typography.base_family")
-                self.bind(self, "typography.base_size")
-                self.bind(self, "typography.line_height")
+                self.bind(self, "typography.font.family")
+                self.bind(self, "typography.font.size")
+                self.bind(self, "typography.line_spacing")
                 self.bind(self, "typography.lang")
             with ui.row().classes("gap-4"):
                 self.bind(self, "typography.lang_extras")
@@ -228,7 +255,9 @@ class StudioUI:
             redraw()
             ui.label("Page diagram (live, computed from margin/bleed/paper state)").classes("text-sm text-gray-500")
             self.audited_action("page_setup", "page_setup.reset", "page", {"_reset": True},
-                                "Reset page (audited reason recorded)")
+                                "Reset page (audited)")
+            self.audited_action("page_setup", "page_setup.reset_typography", "typography",
+                                {"_reset": True}, "Reset typography (audited)")
 
     # ==================================================================
     # TAB 2 — Import

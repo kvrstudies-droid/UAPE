@@ -36,8 +36,27 @@ REPO = Path(__file__).resolve().parents[3]
 # Declared schema enums (fixed inventories — data, not UI literals)
 # ---------------------------------------------------------------------------
 PAPERS: Tuple[str, ...] = ("a4", "a5", "letter", "legal", "custom")
+MEDIA: Tuple[str, ...] = PAPERS  # sheet sizes (schema 2.0.0 name)
+TRIM_DEFAULTS_MM: Dict[str, Tuple[float, float]] = {
+    "a4": (210.0, 297.0),
+    "a5": (148.0, 210.0),
+    "letter": (215.9, 279.4),
+    "legal": (215.9, 355.6),
+    "custom": (210.0, 297.0),
+}
 ORIENTATIONS: Tuple[str, ...] = ("portrait", "landscape")
-NUMBERING_STYLES: Tuple[str, ...] = ("none", "arabic", "roman")
+NUMBERING_STYLES: Tuple[str, ...] = ("none", "arabic", "roman")  # legacy v1 names
+NUMBERING_FORMATS: Tuple[str, ...] = (
+    "none", "decimal", "lower_roman", "upper_roman", "lower_alpha", "upper_alpha",
+)
+NUMBERING_PATTERNS: Dict[str, str] = {
+    "decimal": "1", "lower_roman": "i", "upper_roman": "I",
+    "lower_alpha": "a", "upper_alpha": "A",
+}
+BLEED_PRESETS: Tuple[str, ...] = ("none", "standard", "custom")
+STANDARD_BLEED_MM: float = 3.175  # 0.125 in print standard
+UNITS: Tuple[str, ...] = ("mm", "cm", "in", "pt")
+LENGTH_UNITS: Tuple[str, ...] = UNITS
 DEDUPE_POLICIES: Tuple[str, ...] = ("report", "merge-candidates", "auto-by-hash")
 COLLISION_POLICIES: Tuple[str, ...] = ("namespace", "hash-suffix", "literal-suffix")
 LINK_SCHEMES: Tuple[str, ...] = ("http", "https", "mailto", "tel")
@@ -247,9 +266,11 @@ def template_ids() -> Tuple[str, ...]:
 # control X show?"  INV-036 checks every select/multiselect against this.
 # ---------------------------------------------------------------------------
 _ENUM_OPTIONS: Dict[str, Tuple[str, ...]] = {
-    "page.paper": PAPERS,
+    "page.media": MEDIA,
     "page.orientation": ORIENTATIONS,
-    "page.numbering.style": NUMBERING_STYLES,
+    "page.numbering.format": NUMBERING_FORMATS,
+    "page.bleed_preset": BLEED_PRESETS,
+    "page.unit_display": UNITS,
     "import.dedupe_policy": DEDUPE_POLICIES,
     "import.collision_policy": COLLISION_POLICIES,
     "import.link_extraction.schemes": LINK_SCHEMES,
@@ -258,7 +279,7 @@ _ENUM_OPTIONS: Dict[str, Tuple[str, ...]] = {
     "seo.lang": tuple(sorted(LANG_SCRIPTS)),
     "schema.in_language": tuple(sorted(LANG_SCRIPTS)),
     "template.id": (),  # registry-dispatched (below)
-    "typography.base_family": (),  # registry-dispatched (fonts)
+    "typography.font.family": (),  # registry-dispatched (fonts)
     "typography.font_stack": (),  # registry-dispatched (fonts)
     "header.border.style": BORDER_STYLES,
     "footer.border.style": BORDER_STYLES,
@@ -295,7 +316,7 @@ _ENUM_OPTIONS: Dict[str, Tuple[str, ...]] = {
 }
 
 _FONT_CONTROLS = frozenset({
-    "typography.base_family", "typography.font_stack",
+    "typography.font.family", "typography.font_stack",
     "header.segments[].font.family", "footer.segments[].font.family",
 })
 

@@ -57,9 +57,9 @@ def test_inv021_registry_defaults_match_state_defaults():
 
 def test_inv021_reset_writes_audited_reason():
     state = StudioState()
-    state = apply_change(state, tab="page_setup", control="page.paper", path="page.paper", value="a5")
+    state = apply_change(state, tab="page_setup", control="page.media", path="page.media", value="a5")
     state = reset_section(state, tab="page_setup", section="page", reason="operator reset")
-    assert state.page.paper == "a4"  # visible default restored
+    assert state.page.media == "a4"  # visible default restored
     record = state.audit.changes[-1]
     assert record["reason"] == "operator reset" and record["control"] == "reset.page"
 
@@ -67,7 +67,7 @@ def test_inv021_reset_writes_audited_reason():
 # ---------------------------------------------------------------- INV-020
 def test_inv020_every_change_audited_with_before_after():
     state = StudioState()
-    for i, (path, value) in enumerate([("page.paper", "a5"), ("seo.title", "Hello"),
+    for i, (path, value) in enumerate([("page.media", "a5"), ("seo.title", "Hello"),
                                        ("header.segments.0.text", "BrandX")], start=1):
         state = apply_change(state, tab="t", control=path, path=path, value=value)
         rec = state.audit.changes[-1]
@@ -77,17 +77,17 @@ def test_inv020_every_change_audited_with_before_after():
 
 def test_inv020_no_write_without_record():
     state = StudioState()
-    changed = apply_change(state, tab="t", control="c", path="page.paper", value="a5")
+    changed = apply_change(state, tab="t", control="c", path="page.media", value="a5")
     assert changed.audit.sequence == state.audit.sequence + 1
     # a no-op change writes nothing (and must not fabricate records)
-    same = apply_change(changed, tab="t", control="c", path="page.paper", value="a5")
+    same = apply_change(changed, tab="t", control="c", path="page.media", value="a5")
     assert same.audit.sequence == changed.audit.sequence
 
 
 # ---------------------------------------------------------------- INV-017
 def test_inv017_reload_restores_every_control(tmp_path):
     adapter = OperatorStateAdapter(state_path=tmp_path / "state.json")
-    adapter.set_control(tab="page_setup", control="page.paper", path="page.paper", value="a5")
+    adapter.set_control(tab="page_setup", control="page.media", path="page.media", value="a5")
     adapter.set_control(tab="seo", control="seo.title", path="seo.title", value="Doc")
     adapter.save_state()
     adapter2 = OperatorStateAdapter(state_path=tmp_path / "state.json")

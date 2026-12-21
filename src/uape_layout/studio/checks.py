@@ -31,7 +31,7 @@ def run_all() -> List[Row]:
 
     # INV-017 UI state = persisted state (round-trip projection)
     a = OperatorStateAdapter()
-    a.set_control(tab="page_setup", control="page.paper", path="page.paper", value="a5")
+    a.set_control(tab="page_setup", control="page.media", path="page.media", value="a5")
     a.set_control(tab="seo", control="seo.title", path="seo.title", value="Doc")
     dumped = json.dumps(a.state.model_dump(mode="json", by_alias=True), sort_keys=True)
     again = StudioState.model_validate(json.loads(dumped))
@@ -59,10 +59,10 @@ def run_all() -> List[Row]:
 
     # INV-020 every action audited with before/after + sequence
     s = StudioState()
-    s2 = apply_change(s, tab="t", control="c", path="page.paper", value="a5")
+    s2 = apply_change(s, tab="t", control="c", path="page.media", value="a5")
     rec = s2.audit.changes[-1] if s2.audit.changes else {}
     ok = (s2.audit.sequence == 1 and rec.get("before") == "a4" and rec.get("after") == "a5")
-    no_record = len(apply_change(s2, tab="t", control="c", path="page.paper", value="a5").audit.changes) == 1
+    no_record = len(apply_change(s2, tab="t", control="c", path="page.media", value="a5").audit.changes) == 1
     add("INV-020", ok and no_record, "before/after/sequence recorded; no-write-without-record")
 
     # INV-021 no hidden defaults (registry defaults == state defaults)
@@ -210,7 +210,7 @@ def run_all() -> List[Row]:
             mismatches.append(c.control_id)
     font_rows = tuple(row["family"] for row in a.list_fonts())
     tpl_rows = tuple(row["id"] for row in a.list_templates())
-    live_ok = (font_rows == registry_options("typography.base_family")
+    live_ok = (font_rows == registry_options("typography.font.family")
                and font_rows == registry_options("header.segments[].font.family")
                and tpl_rows == registry_options("template.id"))
     add("INV-036", not mismatches and live_ok,

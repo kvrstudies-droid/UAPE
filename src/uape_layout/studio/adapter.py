@@ -26,7 +26,27 @@ class OperatorStateAdapter:
     # ---- persistence (INV-017: UI state = persisted state) ----
     def load_state(self) -> StudioState:
         if self.state_path and self.state_path.exists():
-            self.state = StudioState.model_validate(json.loads(self.state_path.read_text(encoding="utf-8")))
+            from .migration import ensure_current_schema
+
+            data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            data, records = ensure_current_schema(data)  # explicit + recorded; never silent
+            if records:
+                audit = data.setdefault("audit", {"sequence": 0, "changes": []})
+                for rec in records:
+                    audit["sequence"] = int(audit.get("sequence", 0)) + 1
+                    audit["changes"].append({
+                        "sequence": audit["sequence"],
+                        "tab": "migration",
+                        "control": "schema.v1_to_v2",
+                        "path": rec["path"],
+                        "before": rec["before"],
+                        "after": rec["after"],
+                        "actor": "migration",
+                        "reason": rec["rule"],
+                    })
+            self.state = StudioState.model_validate(data)
+            if records:
+                self.save_state()  # persist the migrated document (original values remain in the audit trail)
         return self.state
 
     def save_state(self, state: Optional[StudioState] = None) -> None:

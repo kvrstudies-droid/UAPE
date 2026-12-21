@@ -11,6 +11,7 @@ from typing import Any, Dict, List
 from xml.sax.saxutils import escape
 
 from .state import StudioState
+from .units import Length
 
 
 def render_header_footer_trace(state: StudioState, part: str) -> List[Dict[str, str]]:
@@ -184,14 +185,14 @@ def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     if dm["doc_meta.date"]:
         lines.append(f'  date: datetime(year: {int(dm["doc_meta.date"][:4])}, '
                      f'month: {int(dm["doc_meta.date"][5:7])}, day: {int(dm["doc_meta.date"][8:10])}),')
-    font_stack = list(state.typography.font_stack) or [state.typography.base_family]
+    font_stack = list(state.typography.font_stack) or [state.typography.font.family]
     font_tuple = "(" + ", ".join(_q(f) for f in font_stack) + ")"
     lines += [
         "  keywords: (" + ", ".join(_q(k) for k in dm["doc_meta.keywords"]) + "))",
-        "#set page(paper: " + _q(state.page.paper) + ", flipped: "
+        "#set page(paper: " + _q(state.page.media) + ", flipped: "
         + ("true" if state.page.orientation == "landscape" else "false") + ")",
         "#set text(lang: " + _q(state.typography.lang) + ", font: " + font_tuple
-        + ", size: " + str(state.typography.base_size) + ")",
+        + ", size: " + state.typography.font.size.text() + ")",
         "#align(center)[#text(size: 18pt, weight: " + _q("bold") + ")["
         + _q(dm["doc_meta.title"] or "Untitled") + "]]",
         "",
@@ -203,8 +204,10 @@ def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
 def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) -> str:
     """Live page diagram: paper box + margins + bleed (no compile)."""
     p = state.page
-    def _len(v: str) -> float:
-        v = v.strip()
+    def _len(v) -> float:
+        if isinstance(v, Length):
+            return v.mm()
+        v = str(v).strip()
         for suf, mul in (("cm", 10.0), ("mm", 1.0), ("pt", 0.35)):
             if v.endswith(suf):
                 try:
@@ -219,8 +222,8 @@ def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) ->
     scale = min(width / 230, height / 300)
     mt = _len(p.margin.top) * scale
     mb = _len(p.margin.bottom) * scale
-    ml = _len(p.margin.left) * scale
-    mr = _len(p.margin.right) * scale
+    ml = _len(p.margin.inside) * scale
+    mr = _len(p.margin.outside) * scale
     bt = _len(p.bleed.top) * scale
     bl = _len(p.bleed.inside) * scale
     return (
@@ -231,5 +234,5 @@ def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) ->
         f'<rect x="{10 + ml}" y="{10 + mt}" width="{width - 20 - ml - mr}" height="{height - 20 - mt - mb}" '
         f'fill="#eef3f8" stroke="#79a"/>'
         f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" font-size="10" fill="#555">'
-        f'{escape(p.paper)} / {escape(p.orientation)}</text></svg>'
+        f'{escape(p.media)} / {escape(p.orientation)}</text></svg>'
     )

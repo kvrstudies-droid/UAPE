@@ -16,52 +16,63 @@ warnings.filterwarnings("ignore", message='Field name "schema"')
 
 from pydantic import BaseModel, Field
 
+from .units import Length
+
 
 # --------------------------------------------------------------------------
-# Page / typography
+# Page / typography — schema 2.0.0 (typed lengths: {value, unit}; see
+# docs/fde-report-page-setup-2026-12-19.md migration table).  One vocabulary:
+# media/trim (sheet vs finished), margins inside/outside (+gutter), numbered
+# enum formats.  page.header.*/page.footer.* REMOVED — Header/Footer tabs are
+# the single owners (INV-038).
 # --------------------------------------------------------------------------
+class Trim(BaseModel):
+    width: Length = Field(default_factory=lambda: Length(value=210.0, unit="mm"))
+    height: Length = Field(default_factory=lambda: Length(value=297.0, unit="mm"))
+
+
 class Margin(BaseModel):
-    top: str = "2.5cm"
-    bottom: str = "2.5cm"
-    left: str = "2cm"
-    right: str = "2cm"
-    link: bool = False
+    top: Length = Field(default_factory=lambda: Length(value=2.5, unit="cm"))
+    bottom: Length = Field(default_factory=lambda: Length(value=2.5, unit="cm"))
+    inside: Length = Field(default_factory=lambda: Length(value=2.0, unit="cm"))
+    outside: Length = Field(default_factory=lambda: Length(value=2.0, unit="cm"))
+    gutter: Length = Field(default_factory=lambda: Length(value=0.0, unit="mm"))
+    sides_locked: bool = True
 
 
 class Bleed(BaseModel):
-    top: str = "0mm"
-    bottom: str = "0mm"
-    inside: str = "0mm"
-    outside: str = "0mm"
+    top: Length = Field(default_factory=lambda: Length(value=0.0, unit="mm"))
+    bottom: Length = Field(default_factory=lambda: Length(value=0.0, unit="mm"))
+    inside: Length = Field(default_factory=lambda: Length(value=0.0, unit="mm"))
+    outside: Length = Field(default_factory=lambda: Length(value=0.0, unit="mm"))
 
 
 class Numbering(BaseModel):
-    style: str = "arabic"  # none | arabic | roman
+    format: str = "decimal"  # none|decimal|lower_roman|upper_roman|lower_alpha|upper_alpha
     start: int = 1
 
 
-class HfLegacy(BaseModel):
-    enabled: bool = False
-    height: str = "1cm"
-    content: str = ""
-
-
 class Page(BaseModel):
-    paper: str = "a4"
+    media: str = "a4"  # a4|a5|letter|legal|custom (the stock sheet)
+    trim: Trim = Field(default_factory=Trim)
     orientation: str = "portrait"
     margin: Margin = Field(default_factory=Margin)
     bleed: Bleed = Field(default_factory=Bleed)
+    bleed_preset: str = "none"  # none|standard|custom
     columns: int = 1
     facing: bool = False
     numbering: Numbering = Field(default_factory=Numbering)
-    header: HfLegacy = Field(default_factory=HfLegacy)
-    footer: HfLegacy = Field(default_factory=lambda: HfLegacy(enabled=True))
+    unit_display: str = "mm"  # mm|cm|in|pt (display only)
+
+
+class Font(BaseModel):
+    family: str = "Libertinus Serif"
+    size: Length = Field(default_factory=lambda: Length(value=11.0, unit="pt"))
 
 
 class Typography(BaseModel):
-    base_family: str = "Libertinus Serif"
-    base_size: str = "11pt"
-    line_height: str = "1.4"
+    font: Font = Field(default_factory=Font)
+    line_spacing: float = 1.4  # multiplier; emitter converts to Typst leading
     lang: str = "en"
     lang_extras: List[str] = Field(default_factory=list)  # additional ISO 639-1 codes (te, hi, ta, ...)
     font_stack: List[str] = Field(default_factory=lambda: ["Libertinus Serif", "Noto Sans Telugu"])  # ordered fallback chain
@@ -70,6 +81,8 @@ class Typography(BaseModel):
 class Template(BaseModel):
     id: str = "current"
     version: str = "1.0.0"
+    applied_hash: str = ""  # sha256 of the template file at apply time (INV-042)
+    overridden_fields: List[str] = Field(default_factory=list)  # operator fields that differ from the template layer
 
 
 # --------------------------------------------------------------------------
@@ -380,7 +393,8 @@ class Audit(BaseModel):
 class StudioState(BaseModel):
     """The one source of truth (MVP 01 §7)."""
 
-    schema_version: str = "1.0.0"
+    schema_version: str = "2.0.0"
+    revision: int = 0  # optimistic-lock counter (backend coordination)
     template: Template = Field(default_factory=Template)
     page: Page = Field(default_factory=Page)
     typography: Typography = Field(default_factory=Typography)
@@ -455,6 +469,7 @@ def apply_change(state: StudioState, *, tab: str, control: str, path: str,
     }
     state = set_path(state, "audit.sequence", state.audit.sequence + 1)
     state = set_path(state, "audit.changes", [*state.audit.changes, change])
+    state = set_path(state, "revision", state.revision + 1)
     return state
 
 
@@ -464,7 +479,7 @@ def reset_section(state: StudioState, *, tab: str, section: str, reason: str,
     write one audited record carrying the reason (INV-021)."""
     defaults = StudioState().model_dump(mode="json", by_alias=True)
     data = state.model_dump(mode="json", by_alias=True)
-    if section == "page.typography":
+    if section in ("page.typography", "typography"):
         data["typography"] = defaults["typography"]
     else:
         data[section] = defaults[section]
@@ -480,4 +495,5 @@ def reset_section(state: StudioState, *, tab: str, section: str, reason: str,
     }
     data["audit"]["sequence"] += 1
     data["audit"]["changes"].append(record)
+    data["revision"] = data.get("revision", 0) + 1
     return StudioState.model_validate(data)

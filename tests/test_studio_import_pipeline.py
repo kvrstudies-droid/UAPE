@@ -178,7 +178,7 @@ def test_inv036_every_select_control_options_equal_registry_call():
 def test_inv036_font_and_template_pickers_query_registries():
     a = OperatorStateAdapter()
     font_rows = [r["family"] for r in a.list_fonts()]
-    assert font_rows == list(registry_options("typography.base_family"))
+    assert font_rows == list(registry_options("typography.font.family"))
     assert font_rows == list(registry_options("typography.font_stack"))
     assert font_rows == list(registry_options("header.segments[].font.family"))
     assert font_rows == list(registry_options("footer.segments[].font.family"))
