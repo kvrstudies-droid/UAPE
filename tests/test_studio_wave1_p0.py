@@ -44,7 +44,11 @@ def test_compile_typst_pdf_enforces_fa_contract_and_pdfa(tmp_path: Path) -> None
     typ_path.write_text(emit_typst_source(state, resolved), encoding="utf-8")
 
     # Verify exact kwargs passed to typst.compile (no silent omission).
-    with patch("typst.compile", return_value=b"%PDF-mock") as mock_compile:
+    # The stub is not a real PDF, so the BleedBox post-processor is stubbed too;
+    # the unmocked compile below exercises the real one.
+    with patch("typst.compile", return_value=b"%PDF-mock") as mock_compile, patch(
+        "uape_layout.pdf_bleedbox.insert_bleedbox", side_effect=lambda pdf: pdf
+    ):
         compile_typst_pdf(typ_path, pdfa=False)
         _, kwargs = mock_compile.call_args
         assert kwargs["ignore_system_fonts"] is True
@@ -60,6 +64,7 @@ def test_compile_typst_pdf_enforces_fa_contract_and_pdfa(tmp_path: Path) -> None
     # Smoke check only: verifies compiler accepts pdf_standards=["a-2u"] (not veraPDF conformance).
     real_pdf = compile_typst_pdf(typ_path, pdfa=True)
     assert real_pdf[:4] == b"%PDF"
+    assert b"/BleedBox" in real_pdf
 
 
 def test_build_utm_url_encodes_values_and_preserves_fragment() -> None:
