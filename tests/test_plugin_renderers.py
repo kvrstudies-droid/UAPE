@@ -275,3 +275,16 @@ def test_missing_dependency_degrades_not_crashes(monkeypatch) -> None:
         os.environ.pop("UAPE_ENABLE_ARENA", None)
     kinds = [block.type for block in manifest.blocks]
     assert "diagnostic" in kinds  # degrade with bounded diagnostic, never a crash
+
+
+def test_fletcher_canvas_has_no_large_empty_bands():
+    from uape_layout.markdown_figures import _crop_vertically, build_fletcher_geometry, parse_fletcher
+
+    spec = parse_fletcher(
+        "direction: LR\nnodes:\n  - {id: A, label: One}\n  - {id: B, label: Two}\n"
+        "edges:\n  - {from: A, to: B, label: go}\n"
+    )
+    g = _crop_vertically(build_fletcher_geometry(spec))
+    boxes = list(g.nodes.values()) + [r.label_box for r in g.routes if r.label_box]
+    assert min(b.y for b in boxes) <= 10
+    assert g.height - max(b.y + b.height for b in boxes) <= 10

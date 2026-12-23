@@ -528,9 +528,31 @@ def build_fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
     return geometry
 
 
+def _crop_vertically(geometry: DiagramGeometry, margin: float = 8.0) -> DiagramGeometry:
+    """Trim the unused bands above and below the drawn content."""
+    boxes = list(geometry.nodes.values()) + [r.label_box for r in geometry.routes if r.label_box]
+    ys = [y for route in geometry.routes for _, y in [*route.points, *route.arrow]]
+    top = min([b.y for b in boxes] + ys) - margin
+    bottom = max([b.y + b.height for b in boxes] + ys) + margin
+
+    def box(b: Box) -> Box:
+        return Box(b.x, b.y - top, b.width, b.height)
+
+    def path(points):
+        return type(points)((x, y - top) for x, y in points)
+
+    routes = [
+        EdgeRoute(r.source, r.target, r.label, path(r.points), path(r.arrow), box(r.label_box) if r.label_box else None)
+        for r in geometry.routes
+    ]
+    nodes = {node_id: box(b) for node_id, b in geometry.nodes.items()}
+    return DiagramGeometry(geometry.width, bottom - top, nodes, routes)
+
+
 def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_fletcher(code)
-    geometry = build_fletcher_geometry(spec)
+    geometry = _crop_vertically(build_fletcher_geometry(spec))
+    audit_diagram_geometry(geometry)
     elements: List[str] = []
     placements: List[Tuple[str, float, float, float]] = []
     for route in geometry.routes:
