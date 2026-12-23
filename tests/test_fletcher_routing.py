@@ -1,0 +1,79 @@
+"""Routing and label association for the built-in ``fletcher`` fence.
+
+The geometric checks here are written independently of the renderer's own
+audit so that they can disagree with it.
+"""
+import hashlib
+import json
+import random
+
+import pytest
+
+from uape_layout.markdown_figures import _fletcher_geometry, parse_fletcher
+
+
+def _spec(node_count, edges, labels=None):
+    return parse_fletcher(json.dumps({
+        "direction": "LR",
+        "nodes": [{"id": f"n{i}", "label": f"n{i}"} for i in range(node_count)],
+        "edges": [
+            {"from": f"n{a}", "to": f"n{b}", **({"label": labels[k]} if labels else {})}
+            for k, (a, b) in enumerate(edges)
+        ],
+    }))
+
+
+def _random_dag(rng):
+    n = rng.randint(3, 8)
+    pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+    return n, rng.sample(pairs, min(len(pairs), rng.randint(n - 1, n + 1)))
+
+
+def _assert_sound(geometry):
+    """Every edge joins its two nodes, stays on the canvas and enters no node."""
+    for route in geometry.routes:
+        for point, node_id in ((route.points[0], route.source), (route.points[-1], route.target)):
+            box = geometry.nodes[node_id]
+            assert box.x - 1.5 <= point[0] <= box.x + box.width + 1.5
+            assert box.y - 1.5 <= point[1] <= box.y + box.height + 1.5
+        for (x0, y0), (x1, y1) in zip(route.points, route.points[1:]):
+            assert x0 == x1 or y0 == y1
+            for x, y in ((x0, y0), (x1, y1)):
+                assert 0 <= x <= geometry.width and 0 <= y <= geometry.height
+            for box in geometry.nodes.values():
+                inside_x = min(x0, x1) < box.x + box.width - 0.5 and max(x0, x1) > box.x + 0.5
+                inside_y = min(y0, y1) < box.y + box.height - 0.5 and max(y0, y1) > box.y + 0.5
+                assert not (inside_x and inside_y), (route.source, route.target)
+
+
+def _distance(box, points):
+    best = float("inf")
+    for (x0, y0), (x1, y1) in zip(points, points[1:]):
+        dx = max(min(x0, x1) - (box.x + box.width), 0, box.x - max(x0, x1))
+        dy = max(min(y0, y1) - (box.y + box.height), 0, box.y - max(y0, y1))
+        best = min(best, (dx * dx + dy * dy) ** 0.5)
+    return best
+
+
+@pytest.mark.parametrize("labelled", [False, True])
+def test_small_dags_render_soundly(labelled):
+    rng = random.Random(7)
+    for _ in range(300):
+        n, edges = _random_dag(rng)
+        _assert_sound(_fletcher_geometry(_spec(n, edges, ["yes"] * len(edges) if labelled else None)))
+
+
+def test_fan_out_labels_sit_beside_their_own_edge():
+    geometry = _fletcher_geometry(_spec(5, [(0, i) for i in range(1, 5)], [f"to n{i}" for i in range(1, 5)]))
+    _assert_sound(geometry)
+    for route in geometry.routes:
+        own = _distance(route.label_box, route.points)
+        others = min(_distance(route.label_box, o.points) for o in geometry.routes if o is not route)
+        assert own <= 3 and own < others, (route.label, own, others)
+
+
+def test_graphs_the_direct_router_handles_keep_their_geometry():
+    """The fallback must not move anything in figures that already render."""
+    geometry = _fletcher_geometry(_spec(4, [(0, 1), (0, 2), (1, 3), (2, 3)], ["up", "down", "x", "y"]))
+    assert (geometry.width, geometry.height) == (450.0, 180.0)
+    assert [r.points[0] for r in geometry.routes] == [(116.0, 80.0), (116.0, 100.0), (279.0, 60.0), (279.0, 120.0)]

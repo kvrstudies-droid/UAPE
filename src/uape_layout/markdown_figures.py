@@ -549,9 +549,50 @@ def _crop_vertically(geometry: DiagramGeometry, margin: float = 8.0) -> DiagramG
     return DiagramGeometry(geometry.width, bottom - top, nodes, routes)
 
 
+def _route_distance(box: Box, points: Sequence[Tuple[float, float]]) -> float:
+    return min(
+        math.hypot(
+            max(min(x0, x1) - (box.x + box.width), 0.0, box.x - max(x0, x1)),
+            max(min(y0, y1) - (box.y + box.height), 0.0, box.y - max(y0, y1)),
+        )
+        for (x0, y0), (x1, y1) in zip(points, points[1:])
+    )
+
+
+def _has_detached_label(geometry: DiagramGeometry) -> bool:
+    """True when a reader could not tell which edge a label belongs to."""
+    for route in geometry.routes:
+        if route.label_box is None:
+            continue
+        own = _route_distance(route.label_box, route.points)
+        others = [_route_distance(route.label_box, o.points) for o in geometry.routes if o is not route]
+        if own > 40 or (own > 8 and others and min(others) <= own + 2):
+            return True
+    return False
+
+
+def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
+    """Direct routing where it reads well, layered routing otherwise."""
+    from .fletcher_routing import build_layered_geometry
+
+    try:
+        direct = build_fletcher_geometry(spec)
+    except FigureLayoutError as refusal:
+        try:
+            return build_layered_geometry(spec)
+        except FigureLayoutError:
+            raise refusal
+    if _has_detached_label(direct):
+        try:
+            return build_layered_geometry(spec)
+        except FigureLayoutError:
+            pass
+    return direct
+
+
 def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_fletcher(code)
-    geometry = _crop_vertically(build_fletcher_geometry(spec))
+    geometry = _crop_vertically(_fletcher_geometry(spec))
     audit_diagram_geometry(geometry)
     elements: List[str] = []
     placements: List[Tuple[str, float, float, float]] = []
