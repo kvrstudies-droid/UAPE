@@ -13,7 +13,7 @@ This repository does **not** invoke the external Fletcher or Vega-Lite packages 
 | Renderer | Guardrail | Fallback / failure behavior |
 | --- | --- | --- |
 | Native Fletcher (`fletcher`) | Strict YAML fields; LR DAG only; 60 nodes / 120 edges; duplicate and parallel edges, unknown nodes and cycles rejected; distinct ports; no node crossings, detached arrowheads, overlapping labels or connectors; Typst measures label fit | Runtime/layout failure can become a semantic node/edge list plus caption; malformed or unsupported specs are rejected in `auto` and `strict` |
-| Native Vega-Lite (`vega-lite`) | Explicit v5 bar subset; inline values; nominal x / quantitative y; finite numeric values; unique categories; safe dimensions, radii and hex color; negative values use a zero baseline; Typst measures label fit | Runtime/layout failure can become a semantic data table plus caption; unsupported marks/features are explicit errors |
+| Native Vega-Lite (`vega-lite`) | Explicit v5 bar subset; inline values; nominal x / quantitative y; finite numeric values; unique categories; safe dimensions, radii and hex color; negative values use a zero baseline; Typst measures label fit; value labels keep clear of each other, the titles and the categories; the chart is laid out at its printed size (at most 420 × 250 pt), so text never prints below 5 pt; scripts no text font covers are refused, not drawn as boxes | Runtime/layout failure can become a semantic data table plus caption; unsupported marks/features are explicit errors |
 | Matplotlib STEM (`python-stem`) | AST validation on every call, including cache hits; isolated worker; SVG/PNG validation before cache reuse; invalid cache outputs removed; empty axes rejected | Diagnostic substitution; no raw stderr/source in the reader PDF; sandbox `auto` is not filesystem/network namespace isolation |
 | Typst PDF | Every figure is checked against its own probe; vector drawings and raster images are considered; bounds, caption and PDF `/Alt` are checked | Strict mode fails before replacing an existing output; `auto`/`diagnostic` can replace only failed figures with caption/semantic summary or a generic reader message |
 | HarfBuzz + Cairo card | Font coverage per script run; fallback fonts; missing shaped glyphs rejected; line planning around obstacles; overflow fails rather than truncating; SVG accessibility metadata; atomic output replacement | Opt-in `overflow_policy="unwrapped"` retries once without the obstacle; it never silently changes layout intent |
@@ -140,7 +140,7 @@ verdict channel, 108 dpi overviews, non-fatal warnings) and the current
 ## Regression commands
 
 ```bash
-python -m pytest -q tests/test_rendering_harness.py tests/test_markdown_figures.py
+python -m pytest -q tests/test_rendering_harness.py tests/test_markdown_figures.py tests/test_vega_lite_rendering.py
 python -m pytest -q
 ```
 

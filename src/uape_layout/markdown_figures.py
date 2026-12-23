@@ -10,10 +10,12 @@ import math
 import os
 import re
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import pymupdf
 import typst
 import yaml
 
@@ -22,6 +24,10 @@ from uape_layout.schema import DocumentBlock, ListNode, ParagraphNode, TableCell
 
 SVG_DATA_PREFIX = "data:image/svg+xml,"
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
+CHART_MAX_WIDTH = 420.0
+CHART_MAX_HEIGHT = 250.0  # keep equal to max-figure-height in master.typ
+CHART_MIN_PRINTED_TEXT = 5.0
+CHART_LEADING = "0.55em"  # room for Telugu signs above and below the line
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,66 @@ def _text_at(
     )
 
 
-def _preflight_text(font: str, paths: List[str], placements: Sequence[Tuple[str, float, float, float]]) -> None:
+def _text_setup(font: str, leading: str) -> List[str]:
+    return [
+        f'#set text(font: ({_quoted(font)}, "DejaVu Sans"), size: 9pt)',
+        f'#set par(justify: false, leading: {leading})',
+    ]
+
+
+def _measure_text(
+    font: str, paths: List[str], leading: str, texts: Sequence[Tuple[str, Optional[float], float]]
+) -> List[Tuple[float, float]]:
+    """(width, height) in pt of each (text, wrap width or None, font size)."""
+    sizes = ", ".join(
+        f'({_quoted(text)}, {"auto" if wrap is None else f"{_number(wrap)}pt"}, {_number(size)}pt)'
+        for text, wrap, size in texts
+    )
+    source = "\n".join([
+        *_text_setup(font, leading),
+        f'#context [#metadata(({sizes},).map(((body, wrap, size)) => {{ '
+        'let d = measure(width: wrap, text(size: size, body)); (d.width.pt(), d.height.pt()) }))<sizes>]',
+    ])
+    try:
+        result = typst.query(
+            source.encode("utf-8"), "<sizes>", field="value", one=True, font_paths=paths, ignore_system_fonts=True
+        )
+    except Exception as exc:
+        raise FigureRenderError(f"Typst label measurement failed: {exc}") from exc
+    return [(width, height) for width, height in json.loads(result)]
+
+
+def _reject_unreadable_glyphs(text: str, font: str, paths: List[str]) -> None:
+    """Refuse text that no real text font covers.
+
+    Typst reports no missing glyph for it: Matplotlib's font folder includes
+    Last Resort, which draws a placeholder box for every character, and Typst's
+    own maths font has the Devanagari letters but cannot join them into words.
+    """
+    if text.isascii():
+        return
+    source = "\n".join([*_text_setup(font, "0.18em"), f"#text({_quoted(text)})"])
+    try:
+        pdf = typst.compile(source.encode("utf-8"), format="pdf", font_paths=paths, ignore_system_fonts=True, timestamp=EPOCH_ZERO)
+    except Exception as exc:
+        raise FigureRenderError(f"Typst glyph check failed: {exc}") from exc
+    with pymupdf.open(stream=pdf, filetype="pdf") as doc:
+        missing = [
+            span["text"].strip()
+            for page in doc for block in page.get_text("dict")["blocks"]
+            for line in block.get("lines", []) for span in line["spans"]
+            if "LastResort" in span["font"] or ("Math" in span["font"] and re.search("[\u0900-\u097f]", span["text"]))
+        ]
+    if missing:
+        raise FigureRenderError(
+            f"No figure font can draw {' '.join(missing)!r}; use Telugu or Latin text, "
+            "or add a font for that script to UAPE_FONT_PATHS."
+        )
+
+
+def _preflight_text(
+    font: str, paths: List[str], placements: Sequence[Tuple[str, float, float, float]], leading: str = "0.18em"
+) -> None:
     """Measure wrapped labels in Typst's actual font without changing SVG output."""
     checks = []
     for idx, (text, width, height, size) in enumerate(placements):
@@ -181,8 +246,7 @@ def _preflight_text(font: str, paths: List[str], placements: Sequence[Tuple[str,
         return
     source = "\n".join([
         '#set page(width: 1pt, height: 1pt, margin: 0pt)',
-        f'#set text(font: ({_quoted(font)}, "DejaVu Sans"), size: 9pt)',
-        '#set par(justify: false, leading: 0.18em)',
+        *_text_setup(font, leading),
         *checks,
     ])
     try:
@@ -223,12 +287,13 @@ def _polyline(points: Sequence[Tuple[float, float]], color: str = "#486982", wid
     )
 
 
-def _compile_svg(width: float, height: float, font: str, elements: List[str], paths: List[str]) -> str:
+def _compile_svg(
+    width: float, height: float, font: str, elements: List[str], paths: List[str], leading: str = "0.18em"
+) -> str:
     source = "\n".join(
         [
             f"#set page(width: {_number(width)}pt, height: {_number(height)}pt, margin: 0pt)",
-            f"#set text(font: ({_quoted(font)}, \"DejaVu Sans\"), size: 9pt)",
-            "#set par(justify: false, leading: 0.18em)",
+            *_text_setup(font, leading),
             *elements,
         ]
     )
@@ -696,9 +761,10 @@ def parse_vega_lite(code: str) -> VegaSpec:
         row = _mapping(row, "Vega-Lite data row")
         label = _nonempty_string(row.get(x_field), f"Vega-Lite row {x_field!r}")
         value = row.get(y_field)
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise FigureSpecError(f"Vega-Lite value for {label!r} must be a finite number.")
-        rows.append((label, float(value)))
+        # Outside this range the axis arithmetic itself overflows or underflows.
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not (value == 0 or 1e-300 <= abs(value) <= 1e300):
+            raise FigureSpecError(f"Vega-Lite value for {label!r} must be a finite number between 1e-300 and 1e300 in size.")
+        rows.append((label, value))
     if len({label for label, _ in rows}) != len(rows):
         raise FigureSpecError("Vega-Lite nominal categories must be unique in the supported bar subset.")
     for key in ("width", "height"):
@@ -742,12 +808,22 @@ def _corner_radii(spec: VegaSpec, value: float, bar_w: float, bar_h: float) -> D
     return result
 
 
+def _plain_number(text: str) -> str:
+    """Digits instead of exponent form, unless there would be too many to read."""
+    plain = format(Decimal(text), "f")
+    return plain if len(plain) <= 16 else text
+
+
+def _value_text(value: float) -> str:
+    return _plain_number(str(value))
+
+
 def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_vega_lite(code)
-    plot_w, plot_h = spec.width, spec.height
-    title_extra = 18.0 if spec.title else 0.0
-    width, height = plot_w + 60.0, plot_h + 75.0 + title_extra
-    plot_x, plot_y = 42.0, 23.0 + title_extra
+    all_text = " ".join([spec.title, spec.x_title, spec.y_title, *(label for label, _ in spec.rows)])
+    font = _font_family(all_text, paths)
+    _reject_unreadable_glyphs(all_text, font, paths)
+
     minimum = min(0.0, *(value for _, value in spec.rows))
     maximum = max(0.0, *(value for _, value in spec.rows))
     if minimum == maximum:
@@ -758,56 +834,101 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
     ticks = [low + i * step for i in range(int(round((high - low) / step)) + 1)]
     if len(ticks) > 12:
         raise FigureLayoutError("Vega-Lite chart scale would produce too many ticks.")
-    if plot_w / len(spec.rows) < 24:
-        raise FigureLayoutError("Vega-Lite categories would be too narrow to render legibly.")
-    baseline = plot_y + plot_h - ((0 - low) / (high - low)) * plot_h
-    elements = []
-    placements: List[Tuple[str, float, float, float]] = []
-    if spec.title:
-        elements.append(_text_at(plot_x, 1, plot_w, 18, spec.title, size=10.0))
-        placements.append((spec.title, plot_w, 18, 10.0))
-    if spec.y_title:
-        elements.append(_text_at(plot_x, 1 + title_extra, plot_w, 18, spec.y_title, size=8.5))
-        placements.append((spec.y_title, plot_w, 18, 8.5))
-    for tick in ticks:
-        y_pos = plot_y + plot_h - ((tick - low) / (high - low)) * plot_h
-        elements.append(_line(plot_x, y_pos, plot_x + plot_w, y_pos, color="#D8E1EA", width=0.45))
-        elements.append(_text_at(5, y_pos - 7, 29, 14, f"{tick:g}", size=7.5, fill="#34536E"))
-        placements.append((f"{tick:g}", 29, 14, 7.5))
-    elements.append(_line(plot_x, plot_y, plot_x, plot_y + plot_h, color="#486982", width=0.8))
-    elements.append(_line(plot_x, baseline, plot_x + plot_w, baseline, color="#486982", width=0.8))
-    slot = plot_w / len(spec.rows)
-    bar_w = min(42.0, slot * 0.58)
-    for idx, (label, value) in enumerate(spec.rows):
-        center = plot_x + slot * (idx + 0.5)
-        bar_h = abs(value / (high - low)) * plot_h
-        x_pos = center - bar_w / 2
-        y_pos = baseline - bar_h if value >= 0 else baseline
-        radii = _corner_radii(spec, value, bar_w, bar_h)
-        if bar_h > 0:
-            elements.append(
-                f'#place(top + left, dx: {_number(x_pos)}pt, dy: {_number(y_pos)}pt)['
-                f'#rect(width: {_number(bar_w)}pt, height: {_number(bar_h)}pt, '
-                f'radius: (top-left: {_number(radii["cornerRadiusTopLeft"])}pt, top-right: {_number(radii["cornerRadiusTopRight"])}pt, '
-                f'bottom-left: {_number(radii["cornerRadiusBottomLeft"])}pt, bottom-right: {_number(radii["cornerRadiusBottomRight"])}pt), '
-                f'fill: rgb("{spec.color}"), stroke: none)]'
+    tick_labels = [_plain_number(f"{tick:.12g}") for tick in ticks]
+    value_labels = [_value_text(value) for _, value in spec.rows]
+    widths = [width for width, _ in _measure_text(
+        font, paths, CHART_LEADING, [*((text, None, 7.5) for text in tick_labels), *((text, None, 8.5) for text in value_labels)]
+    )]
+    tick_width = max(29.0, *widths[:len(ticks)])
+    value_width = max(widths[len(ticks):])
+
+    def draw(plot_w: float) -> Tuple[str, float]:
+        slot = plot_w / len(spec.rows)
+        if slot < 24:
+            raise FigureLayoutError(
+                "Vega-Lite categories would be too narrow to render legibly; use fewer categories or a wider chart."
             )
-        label_y = y_pos - 15 if value >= 0 else y_pos + bar_h + 2
-        elements.append(_text_at(center - 25, label_y, 50, 13, str(value), size=8.5))
-        placements.append((str(value), 50, 13, 8.5))
-        elements.append(_text_at(center - slot / 2 + 2, plot_y + plot_h + 5, slot - 4, 27, label, size=8.0))
-        placements.append((label, slot - 4, 27, 8.0))
-    if spec.x_title:
-        elements.append(_text_at(plot_x, height - 17, plot_w, 15, spec.x_title, size=8.5))
-        placements.append((spec.x_title, plot_w, 15, 8.5))
-    all_text = " ".join([spec.title, spec.x_title, spec.y_title, *(label for label, _ in spec.rows)])
-    font = _font_family(all_text, paths)
-    _preflight_text(font, paths, placements)
-    svg = _compile_svg(width, height, font, elements, paths)
-    default_alt = f"Bar chart: {spec.x_title or 'categories'} versus {spec.y_title or 'values'}; " + ", ".join(f"{label}: {value}" for label, value in spec.rows)
+        titles = [(spec.title, 10.0, 18.0), (spec.y_title, 8.5, 18.0), (spec.x_title, 8.5, 15.0)]
+        wrapped = _measure_text(font, paths, CHART_LEADING, [(text, plot_w, size) for text, size, _ in titles])
+        title_h, y_title_h, x_title_h = (
+            max(least, height + 6) for (_, _, least), (_, height) in zip(titles, wrapped)
+        )
+        if not spec.title:
+            title_h = 0.0
+        # Value labels extend past the bars: keep them clear of the y title and the categories.
+        top, bottom = 5.0 + title_h + y_title_h, 37.0 + x_title_h
+        plot_h = min(spec.height, CHART_MAX_HEIGHT - top - bottom)
+        if plot_h / (len(ticks) - 1) < 7:
+            raise FigureLayoutError("Vega-Lite chart height is too small for its axis labels; use a taller chart or shorter titles.")
+        unit = plot_h / (high - low)
+        headroom = max(0.0, 11 - (high - maximum) * unit) if spec.y_title and any(v >= 0 for _, v in spec.rows) else 0.0
+        footroom = max(0.0, 10 - (minimum - low) * unit) if minimum < 0 else 0.0
+        plot_x, plot_y = tick_width + 13, top + headroom
+        width, height = plot_x + plot_w + 18, top + headroom + plot_h + footroom + bottom
+        printed_width = min(CHART_MAX_WIDTH, width * 1.2)
+        printed_scale = min(printed_width / width, CHART_MAX_HEIGHT / height)
+        value_size = min(8.5, 8.5 * (slot - 2) / value_width)
+        if value_size * printed_scale < CHART_MIN_PRINTED_TEXT:
+            raise FigureLayoutError(
+                "Vega-Lite value labels would overlap; use a wider chart, fewer categories or shorter values "
+                "(put the unit in the axis title)."
+            )
+        baseline = plot_y + plot_h + low * unit
+        elements: List[str] = []
+        placements: List[Tuple[str, float, float, float]] = []
+
+        def label(x: float, y: float, box_w: float, box_h: float, text: str, size: float, **style: str) -> None:
+            if text:
+                elements.append(_text_at(x, y, box_w, box_h, text, size=size, **style))
+                placements.append((text, box_w, box_h, size))
+
+        label(plot_x, 1, plot_w, title_h, spec.title, 10.0)
+        label(plot_x, 1 + title_h, plot_w, y_title_h, spec.y_title, 8.5)
+        for tick, text in zip(ticks, tick_labels):
+            y_pos = plot_y + plot_h - (tick - low) * unit
+            elements.append(_line(plot_x, y_pos, plot_x + plot_w, y_pos, color="#D8E1EA", width=0.45))
+            label(5, y_pos - 7, tick_width, 14, text, 7.5, fill="#34536E")
+        elements.append(_line(plot_x, plot_y, plot_x, plot_y + plot_h, color="#486982", width=0.8))
+        elements.append(_line(plot_x, baseline, plot_x + plot_w, baseline, color="#486982", width=0.8))
+        bar_w = min(42.0, slot * 0.58)
+        for idx, ((category, value), text) in enumerate(zip(spec.rows, value_labels)):
+            center = plot_x + slot * (idx + 0.5)
+            bar_h = abs(value) * unit
+            y_pos = baseline - bar_h if value >= 0 else baseline
+            radii = _corner_radii(spec, value, bar_w, bar_h)
+            if bar_h > 0:
+                elements.append(
+                    f'#place(top + left, dx: {_number(center - bar_w / 2)}pt, dy: {_number(y_pos)}pt)['
+                    f'#rect(width: {_number(bar_w)}pt, height: {_number(bar_h)}pt, '
+                    f'radius: (top-left: {_number(radii["cornerRadiusTopLeft"])}pt, top-right: {_number(radii["cornerRadiusTopRight"])}pt, '
+                    f'bottom-left: {_number(radii["cornerRadiusBottomLeft"])}pt, bottom-right: {_number(radii["cornerRadiusBottomRight"])}pt), '
+                    f'fill: rgb("{spec.color}"), stroke: none)]'
+                )
+            label(center - slot / 2 + 1, y_pos - 15 if value >= 0 else y_pos + bar_h + 2, slot - 2, 13, text, value_size)
+            label(center - slot / 2 + 2, plot_y + plot_h + footroom + 5, slot - 4, 27, category, 8.0)
+        label(plot_x, height - x_title_h - 2, plot_w, x_title_h, spec.x_title, 8.5)
+        _preflight_text(font, paths, placements, CHART_LEADING)
+        return _compile_svg(width, height, font, elements, paths, CHART_LEADING), printed_width
+
+    # The page fixes the printed size, so a larger chart only prints smaller
+    # text. Start at the page width and go wider only when labels need it, up
+    # to the width where the 7.5pt tick labels would print below the minimum.
+    margins = tick_width + 31
+    narrowest = min(spec.width, CHART_MAX_WIDTH - margins)
+    widest = min(spec.width, CHART_MAX_WIDTH * 7.5 / CHART_MIN_PRINTED_TEXT - margins)
+    for share in (0, 1 / 3, 2 / 3, 1):
+        try:
+            svg, printed_width = draw(narrowest + (widest - narrowest) * share)
+            break
+        except FigureLayoutError:
+            if share == 1 or widest == narrowest:
+                raise
+    default_alt = f"Bar chart: {spec.x_title or 'categories'} versus {spec.y_title or 'values'}; " + ", ".join(
+        f"{category}: {text}" for (category, _), text in zip(spec.rows, value_labels)
+    )
     if spec.description:
         default_alt = spec.description + ". " + default_alt
-    return svg, min(420.0, max(240.0, width * 1.2)), default_alt
+    return svg, printed_width, default_alt
 
 
 def figure_semantic_summary(language: str, code: str) -> Optional[str]:
@@ -825,7 +946,7 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
         if language == "vega-lite":
             chart = parse_vega_lite(code)
             return f"{chart.x_title or 'Category'} / {chart.y_title or 'Value'}: " + "; ".join(
-                f"{label}: {value}" for label, value in chart.rows
+                f"{label}: {_value_text(value)}" for label, value in chart.rows
             )
     except FigureSpecError:
         return None
@@ -851,7 +972,7 @@ def figure_expected_labels(language: str, code: str) -> List[str]:
             chart = parse_vega_lite(code)
             labels = [item for item in (chart.title, chart.x_title, chart.y_title) if item]
             labels.extend(label for label, _ in chart.rows)
-            labels.extend(str(value) for _, value in chart.rows)
+            labels.extend(_value_text(value) for _, value in chart.rows)
             return labels
     except FigureSpecError:
         return []
@@ -878,7 +999,7 @@ def fallback_markdown_figure(
         elif language == "vega-lite":
             chart = parse_vega_lite(code)
             headers = [TableCell(spans=[TextSpan(text=chart.x_title or "Category")], is_header=True), TableCell(spans=[TextSpan(text=chart.y_title or "Value")], is_header=True)]
-            rows = [[TableCell(spans=[TextSpan(text=label)]), TableCell(spans=[TextSpan(text=str(value))])] for label, value in chart.rows]
+            rows = [[TableCell(spans=[TextSpan(text=label)]), TableCell(spans=[TextSpan(text=_value_text(value))])] for label, value in chart.rows]
             blocks.append(TableNode(id=f"{figure_id}_fallback", lang=lang, headers=headers, rows=rows, column_widths=[1.0, 1.0]))
         else:
             from uape_layout.plugin_pipeline import plugin_semantic_blocks

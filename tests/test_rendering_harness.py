@@ -88,7 +88,7 @@ def test_vega_negative_values_and_explicit_unsupported_features():
     assert chart.rows == [("A", 7.4), ("B", -2.0)]
     svg, _, alt = render_markdown_figure("vega-lite", CHART)
     assert audit_svg(svg).drawable_count >= 8
-    assert "A: 7.4" in alt and "B: -2.0" in alt
+    assert "A: 7.4" in alt and alt.endswith("B: -2")
     with pytest.raises(FigureSpecError, match="Unsupported"):
         parse_vega_lite(CHART.replace('"mark":"bar"', '"mark":{"type":"bar","opacity":0.5}'))
     with pytest.raises(FigureSpecError, match="finite number"):
