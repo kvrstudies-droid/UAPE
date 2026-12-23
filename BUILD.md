@@ -252,6 +252,7 @@ reassembled with clean page breaks.
 PYTHONPATH=src:. .venv/bin/python scripts/build_from_import.py \
     --import-dir import --output-dir output --title "My Volume"
 # exit 0 = built + QA passed · 1 = ingestion/CWC rejection · 2 = QA failed · 3 = unexpected error
+# exit 2 also covers a figure that could not be rendered (see qa_report.json "issues")
 ```
 
 Flags: `--sandbox-mode auto` (default; `strict_bwrap` on production hosts) ·
