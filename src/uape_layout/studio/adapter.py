@@ -15,12 +15,15 @@ from .classify import classify_link
 from .metadata import (FallbackRecord, build_jsonld, build_og_tags, build_twitter_tags,
                        resolve_metadata, serp_preview, social_card_preview, validate)
 from .render import emit_document_metadata, preview_strip_svg, render_header_footer_trace
-from .state import StudioState, apply_change
+from .state import StudioState, apply_change, rotate_audit_changes
+
+MAX_AUDIT_CHANGES = 500
 
 
 class OperatorStateAdapter:
-    def __init__(self, state_path: Optional[Path] = None):
+    def __init__(self, state_path: Optional[Path] = None, *, max_audit_changes: int = MAX_AUDIT_CHANGES):
         self.state_path = Path(state_path) if state_path else None
+        self.max_audit_changes = max_audit_changes
         self.state = StudioState()
 
     # ---- persistence (INV-017: UI state = persisted state) ----
@@ -52,14 +55,23 @@ class OperatorStateAdapter:
     def save_state(self, state: Optional[StudioState] = None) -> None:
         if state is not None:
             self.state = state
+        rotated, evicted = rotate_audit_changes(self.state, max_entries=self.max_audit_changes)
+        self.state = rotated
         if self.state_path:
             import os
             import tempfile
 
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            if evicted:
+                archive_path = self.state_path.parent / "studio-audit-archive.jsonl"
+                with archive_path.open("a", encoding="utf-8") as afh:
+                    for entry in evicted:
+                        afh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                    afh.flush()
+                    os.fsync(afh.fileno())
             payload = json.dumps(
                 self.state.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
             ) + "\n"
-            self.state_path.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp_name = tempfile.mkstemp(
                 dir=str(self.state_path.parent),
                 prefix=f".{self.state_path.name}.",

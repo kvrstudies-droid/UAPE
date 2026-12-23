@@ -1517,7 +1517,73 @@ def build_html_export(out: Dict[str, Any]) -> str:
             + "\n".join(head) + "\n</head>\n<body>\n" + body + "</body>\n</html>\n")
 
 
-# --------------------------------------------------------------------------
+AUTHN_NOTICE = (
+    "UAPE Operator Studio (MVP 01) has no built-in authentication. "
+    "Bind to 127.0.0.1 for local use or place behind a reverse proxy "
+    "enforcing SSO/mTLS/authentication before exposing on a network."
+)
+
+
+def is_non_loopback_host(host: str) -> bool:
+    """Return True if ``host`` binds beyond local loopback."""
+    h = (host or "").strip().lower()
+    return h not in {"127.0.0.1", "localhost", "::1"}
+
+
+def log_event(event: str, *, level: str = "INFO", **fields: Any) -> Dict[str, Any]:
+    """Emit one compact structured JSON log line via stdlib logging."""
+    import datetime as _dt
+    import json as _json
+    import logging as _logging
+
+    payload: Dict[str, Any] = {
+        "ts": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "level": level.upper(),
+        "event": event,
+        **fields,
+    }
+    logger = _logging.getLogger("uape.studio")
+    log_level = getattr(_logging, level.upper(), _logging.INFO)
+    logger.log(log_level, _json.dumps(payload, default=str, ensure_ascii=False))
+    return payload
+
+
+def _is_dir_writable(path: Path) -> bool:
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        probe = path / ".write-probe"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def check_readiness(export_dir: Path, import_dir: Path) -> tuple[bool, Dict[str, Any]]:
+    """Evaluate readiness of Studio runtime dependencies."""
+    try:
+        import typst  # noqa: F401
+
+        typst_ok = True
+    except Exception:  # noqa: BLE001
+        typst_ok = False
+
+    try:
+        from uape_layout.font_assurance import FONTS_DIR
+
+        fonts_ok = Path(FONTS_DIR).is_dir()
+    except Exception:  # noqa: BLE001
+        fonts_ok = False
+
+    checks = {
+        "typst": typst_ok,
+        "fonts_dir": fonts_ok,
+        "export_dir_writable": _is_dir_writable(Path(export_dir)),
+        "import_dir_writable": _is_dir_writable(Path(import_dir)),
+    }
+    return all(checks.values()), checks
+
+
 def register_pages() -> StudioUI:
     studio = StudioUI()
 
@@ -1588,6 +1654,24 @@ def register_pages() -> StudioUI:
                 studio.tab_publish()
                 nav_row(9)
 
+    existing_paths = {getattr(r, "path", None) for r in app.routes}
+    if "/health" not in existing_paths:
+        @app.get("/health")
+        def health_probe():
+            return {"status": "ok", "service": "uape-operator-studio"}
+    if "/ready" not in existing_paths:
+        from fastapi.responses import JSONResponse
+
+        @app.get("/ready")
+        def ready_probe():
+            ok, checks = check_readiness(EXPORT_DIR, IMPORT_DIR)
+            if not ok:
+                log_event("studio_ready_degraded", level="WARNING", checks=checks)
+            return JSONResponse(
+                status_code=200 if ok else 503,
+                content={"status": "ready" if ok else "not_ready", "checks": checks},
+            )
+
     EXPORT_DIR.mkdir(exist_ok=True)
     app.add_static_files("/studio-files", str(EXPORT_DIR))
     return studio
@@ -1613,13 +1697,18 @@ FOCUS_CSS = """
 
 def main() -> None:
     import argparse
+    import logging as _logging
 
+    _logging.basicConfig(level=_logging.INFO, format="%(message)s")
     ap = argparse.ArgumentParser(description="UAPE Operator Studio (MVP 01)")
     ap.add_argument("--host", default="0.0.0.0", help="bind address (default 0.0.0.0)")
     ap.add_argument("--port", type=int, default=8080, help="port (default 8080)")
     ap.add_argument("--show", action=argparse.BooleanOptionalAction, default=False,
                     help="open the browser (disable in headless environments)")
     args, _extra = ap.parse_known_args()  # tolerate foreign argv (test harness runs this file as __main__)
+    if is_non_loopback_host(args.host):
+        log_event("studio_authn_warning", level="WARNING", host=args.host, notice=AUTHN_NOTICE)
+    log_event("studio_startup", host=args.host, port=args.port)
     ui.run(host=args.host, port=args.port, title="UAPE Operator Studio", show=args.show)
 
 
