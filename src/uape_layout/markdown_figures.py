@@ -571,6 +571,30 @@ def _has_detached_label(geometry: DiagramGeometry) -> bool:
     return False
 
 
+def _count_crossings(geometry: DiagramGeometry) -> int:
+    """Places where one connector passes through another."""
+    def straightened(points: Sequence[Tuple[float, float]]):
+        kept = [points[0]]
+        for here, after in zip(points[1:], list(points[2:]) + [None]):
+            if after is None or not (kept[-1][0] == here[0] == after[0] or kept[-1][1] == here[1] == after[1]):
+                kept.append(here)
+        return list(zip(kept, kept[1:]))
+
+    paths = [straightened(route.points) for route in geometry.routes]
+    total = 0
+    for i, first in enumerate(paths):
+        for second in paths[i + 1:]:
+            for one in first:
+                for two in second:
+                    for (h0, h1), (v0, v1) in ((one, two), (two, one)):
+                        total += bool(
+                            h0[1] == h1[1] and v0[0] == v1[0]
+                            and min(h0[0], h1[0]) < v0[0] < max(h0[0], h1[0])
+                            and min(v0[1], v1[1]) < h0[1] < max(v0[1], v1[1])
+                        )
+    return total
+
+
 def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
     """Direct routing where it reads well, layered routing otherwise."""
     from .fletcher_routing import build_layered_geometry
@@ -582,11 +606,15 @@ def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
             return build_layered_geometry(spec)
         except FigureLayoutError:
             raise refusal
-    if _has_detached_label(direct):
+    detached = _has_detached_label(direct)
+    crossings = _count_crossings(direct)
+    if detached or crossings:
         try:
-            return build_layered_geometry(spec)
+            layered = build_layered_geometry(spec)
         except FigureLayoutError:
-            pass
+            return direct
+        if detached or _count_crossings(layered) < crossings:
+            return layered
     return direct
 
 
