@@ -37,6 +37,7 @@ from uape_layout.studio.state import StudioState, get_path
 
 CONTROLS_BY_ID = {c.control_id: c for c in CONTROLS}
 EXPORT_DIR = Path("studio-exports")
+IMPORT_DIR = Path(".cache/studio-imports")
 
 
 def _svg_uri(svg: str) -> str:
@@ -259,7 +260,11 @@ class StudioUI:
                     err.set_visibility(False)
                     helper.set_visibility(True)
 
+            syncing = {"active": False}
+
             def commit(v):
+                if syncing["active"]:
+                    return
                 findings = validate_field(path, v)
                 set_error(findings)
                 if any(f.severity == "error" for f in findings):
@@ -280,10 +285,25 @@ class StudioUI:
                     v = num.value if isinstance(num.value, (int, float)) else 0.0
                     commit({"value": float(v), "unit": unit.value or "mm"})
 
+                def _sync_len():
+                    cur = get_path(self.state, path)
+                    if not isinstance(cur, dict):
+                        return
+                    cv = float(cur.get("value", 0.0))
+                    cu = cur.get("unit", "mm")
+                    if num.value != cv or unit.value != cu:
+                        syncing["active"] = True
+                        try:
+                            num.set_value(cv)
+                            unit.set_value(cu)
+                        finally:
+                            syncing["active"] = False
+
                 num.on_value_change(commit_pair)
                 unit.on_value_change(commit_pair)
                 num.on("blur", lambda _e: set_error(validate_field(
                     path, {"value": float(num.value or 0), "unit": unit.value or "mm"})))
+                self.refresh_hooks.append(_sync_len)
             elif c.kind == "select":
                 options = list(c.options)
                 if state_val is not None and state_val not in options:
@@ -292,6 +312,17 @@ class StudioUI:
                 w.props(f'aria-label="{label}"')
                 w.on_value_change(lambda e: commit(e.value))
                 w.on("blur", lambda _e: set_error(validate_field(path, w.value)))
+
+                def _sync_sel():
+                    cur = get_path(self.state, path)
+                    if w.value != cur:
+                        syncing["active"] = True
+                        try:
+                            w.set_value(cur)
+                        finally:
+                            syncing["active"] = False
+
+                self.refresh_hooks.append(_sync_sel)
             elif c.kind == "multiselect":
                 options = list(c.options)
                 for v in (state_val or []):
@@ -300,6 +331,17 @@ class StudioUI:
                 w = ui.select(options=options, value=state_val or [], multiple=True).classes("w-96")
                 w.props(f'aria-label="{label}"')
                 w.on_value_change(lambda e: commit(e.value))
+
+                def _sync_multi():
+                    cur = get_path(self.state, path) or []
+                    if w.value != cur:
+                        syncing["active"] = True
+                        try:
+                            w.set_value(cur)
+                        finally:
+                            syncing["active"] = False
+
+                self.refresh_hooks.append(_sync_multi)
             elif c.kind == "number":
                 lo, hi = 0.0, 100000.0
                 if "-" in (c.validation or ""):
@@ -312,9 +354,31 @@ class StudioUI:
                 w.props(f'aria-label="{label}"')
                 w.on_value_change(lambda e: commit(e.value))
                 w.on("blur", lambda _e: set_error(validate_field(path, w.value)))
+
+                def _sync_num():
+                    cur = get_path(self.state, path)
+                    if w.value != cur:
+                        syncing["active"] = True
+                        try:
+                            w.set_value(cur)
+                        finally:
+                            syncing["active"] = False
+
+                self.refresh_hooks.append(_sync_num)
             elif c.kind == "toggle":
                 w = ui.checkbox(value=bool(state_val)).props(f'aria-label="{label}"')
                 w.on_value_change(lambda e: commit(e.value))
+
+                def _sync_chk():
+                    cur = bool(get_path(self.state, path))
+                    if bool(w.value) != cur:
+                        syncing["active"] = True
+                        try:
+                            w.set_value(cur)
+                        finally:
+                            syncing["active"] = False
+
+                self.refresh_hooks.append(_sync_chk)
             else:
                 w = ui.label(f"{label}: {state_val}").classes("text-sm")
                 self.refresh_hooks.append(lambda w=w, p=path: w.set_text(f"{label}: {get_path(self.state, p)}"))
@@ -485,6 +549,8 @@ class StudioUI:
                             size = f"{3 * len(s['data_b64']) // 4} bytes"
                         elif s.get("content") is not None:
                             size = f"{len(s['content'].encode('utf-8'))} bytes"
+                        elif s.get("path") and Path(s["path"]).is_file():
+                            size = f"{Path(s['path']).stat().st_size} bytes"
                         else:
                             size = "on disk"
                         status = last.get(name)
@@ -506,13 +572,16 @@ class StudioUI:
                                           color="red").classes("ml-2")
 
             async def on_upload(e):
-                import base64
-
                 sources = [dict(s) for s in self.state.import_.sources]
                 for f in e.files:
                     name = getattr(f, "name", "upload") or "upload"
                     raw = f.content.read() if hasattr(f, "content") else await f.read()
-                    sources.append({"name": name, "data_b64": base64.b64encode(raw).decode("ascii")})
+                    try:
+                        sources.append(stage_uploaded_source(name, raw))
+                    except ValueError as exc:
+                        with ui.context.client:
+                            ui.notify(str(exc), type="negative")
+                        continue
                 self.write("import", "import.sources", "import.sources", sources)
                 redraw_sources()
 
@@ -594,6 +663,7 @@ class StudioUI:
                 with tables:
                     ui.label("Link candidates (operator decision mandatory)").classes("font-bold")
                     for kind in ("marketing", "community"):
+                        cand_rows = [c.model_dump(mode="json") for c in getattr(self.state, kind).candidates]
                         for i, cand in enumerate(getattr(self.state, kind).candidates):
                             with ui.row().classes("items-center gap-2 text-sm"):
                                 ui.label(f"[{kind[:4]}] {cand.anchor_text or cand.href}").classes("w-64 truncate")
@@ -602,10 +672,12 @@ class StudioUI:
                                                     f"{kind}.candidates.{i}.state", "accepted", "Accept")
                                 self.audited_action("arrange", f"{kind}.candidates[].state",
                                                     f"{kind}.candidates.{i}.state", "rejected", "Reject")
-                                self.audited_action("arrange", f"{kind}.candidates[].order",
-                                                    f"{kind}.candidates.{i}.order", max(cand.order - 1, 0), "Up")
-                                self.audited_action("arrange", f"{kind}.candidates[].order",
-                                                    f"{kind}.candidates.{i}.order", cand.order + 1, "Down")
+                                self.audited_action("arrange", f"{kind}.candidates",
+                                                    f"{kind}.candidates",
+                                                    swap_candidate_order(cand_rows, i, "up"), "Up")
+                                self.audited_action("arrange", f"{kind}.candidates",
+                                                    f"{kind}.candidates",
+                                                    swap_candidate_order(cand_rows, i, "down"), "Down")
                     ui.label("Duplicate resolutions (recorded, never silent)").classes("font-bold")
                     for i, res in enumerate(self.state.arrange.duplicates.resolutions):
                         ui.label(f"{res.get('original')} -> {res.get('canonical')} ({res.get('status')})").classes("text-sm")
@@ -765,6 +837,7 @@ class StudioUI:
                 if kind == "marketing" and len(accepted_leads) > 1:
                     ui.label(f"One clear action: {len(accepted_leads)} lead-stage links accepted — "
                              f"editorial guidance: reduce to a single primary action.").classes("text-orange-600 font-bold")
+                cand_rows = [x.model_dump(mode="json") for x in cands]
                 for i, c in enumerate(cands):
                     with ui.card().classes("w-full p-2"):
                         with ui.row().classes("items-center gap-2 text-sm"):
@@ -775,10 +848,12 @@ class StudioUI:
                                                 f"{kind}.candidates.{i}.state", "accepted", "Accept")
                             self.audited_action(kind, f"{kind}.candidates[].state",
                                                 f"{kind}.candidates.{i}.state", "rejected", "Reject")
-                            self.audited_action(kind, f"{kind}.candidates[].order",
-                                                f"{kind}.candidates.{i}.order", max(c.order - 1, 0), "Up")
-                            self.audited_action(kind, f"{kind}.candidates[].order",
-                                                f"{kind}.candidates.{i}.order", c.order + 1, "Down")
+                            self.audited_action(kind, f"{kind}.candidates",
+                                                f"{kind}.candidates",
+                                                swap_candidate_order(cand_rows, i, "up"), "Up")
+                            self.audited_action(kind, f"{kind}.candidates",
+                                                f"{kind}.candidates",
+                                                swap_candidate_order(cand_rows, i, "down"), "Down")
                         with ui.row().classes("items-center gap-2"):
                             sel = ui.select(options=select_options, value=getattr(c, stage_field, select_options[0]),
                                             label=stage_field).classes("w-40")
@@ -1128,6 +1203,50 @@ def _tab_list(tabs, index: int, op: str) -> List[Dict[str, Any]]:
     from uape_layout.studio.controls import tab_list_op
 
     return tab_list_op(tabs, index, op)
+
+
+def stage_uploaded_source(name: str, raw: bytes, *, import_dir: Optional[Path] = None) -> Dict[str, str]:
+    """Write an uploaded source file to disk (keeping base64 payloads out of
+    studio-state.json), enforcing MAX_SOURCE_SIZE and basename sanitization."""
+    import hashlib
+    import os
+    import tempfile
+
+    from uape_layout.studio.import_pipeline import MAX_SOURCE_SIZE
+
+    if len(raw) > MAX_SOURCE_SIZE:
+        raise ValueError(f"upload '{name}' exceeds {MAX_SOURCE_SIZE} bytes limit ({len(raw)} bytes)")
+    safe_name = Path((name or "upload").replace("\\", "/")).name
+    if not safe_name or safe_name in (".", ".."):
+        safe_name = "upload"
+    target_dir = Path(import_dir) if import_dir is not None else IMPORT_DIR
+    target_dir.mkdir(parents=True, exist_ok=True)
+    digest = hashlib.sha256(raw).hexdigest()[:12]
+    dest = target_dir / f"{digest}-{safe_name}"
+    fd, tmp_name = tempfile.mkstemp(dir=str(target_dir), prefix=".upload.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, dest)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return {"name": safe_name, "path": str(dest)}
+
+
+def swap_candidate_order(candidates: List[Dict[str, Any]], index: int, op: str) -> List[Dict[str, Any]]:
+    """Swap a candidate row with its adjacent neighbor and normalize order indices."""
+    rows = [dict(r) for r in candidates]
+    if op == "up" and 0 < index < len(rows):
+        rows[index - 1], rows[index] = rows[index], rows[index - 1]
+    elif op == "down" and 0 <= index < len(rows) - 1:
+        rows[index + 1], rows[index] = rows[index], rows[index + 1]
+    for pos, row in enumerate(rows):
+        row["order"] = pos
+    return rows
 
 
 def link_candidate_select_options(kind: str) -> List[str]:

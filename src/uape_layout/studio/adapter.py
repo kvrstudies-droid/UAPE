@@ -53,10 +53,28 @@ class OperatorStateAdapter:
         if state is not None:
             self.state = state
         if self.state_path:
-            self.state_path.write_text(
-                json.dumps(self.state.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False) + "\n",
-                encoding="utf-8",
+            import os
+            import tempfile
+
+            payload = json.dumps(
+                self.state.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
+            ) + "\n"
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_name = tempfile.mkstemp(
+                dir=str(self.state_path.parent),
+                prefix=f".{self.state_path.name}.",
+                suffix=".tmp",
             )
+            tmp_path = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                    fh.write(payload)
+                    fh.flush()
+                    os.fsync(fh.fileno())
+                os.replace(tmp_path, self.state_path)
+            except BaseException:
+                tmp_path.unlink(missing_ok=True)
+                raise
 
     # ---- the single write gate ----
     def set_control(self, *, tab: str, control: str, path: str, value: Any) -> StudioState:
@@ -186,10 +204,13 @@ class OperatorStateAdapter:
         from .state import CommunityCandidate, MarketingCandidate
 
         state = self.state
+        prev_marketing = {c.href: c for c in state.marketing.candidates}
+        prev_community = {c.href: c for c in state.community.candidates}
         marketing, community = [], []
         for i, item in enumerate(extracted, start=1):
+            href = item.get("href", "")
             cls = classify_link(
-                href=item.get("href", ""),
+                href=href,
                 anchor_text=item.get("anchor_text", ""),
                 rel=item.get("rel", ""),
                 position=item.get("position", "inline"),
@@ -198,15 +219,39 @@ class OperatorStateAdapter:
             common = {
                 "source": item.get("source", f"import:anchor:{i}"),
                 "anchor_text": item.get("anchor_text", ""),
-                "href": item.get("href", ""),
+                "href": href,
                 "state": "candidate",
                 "order": i,
                 "classification": {"hint": cls["hint"], "operator": cls["operator"]},
             }
             if cls["hint"] == "marketing":
-                marketing.append(MarketingCandidate(id=f"m{i}", **common))
+                prior = prev_marketing.get(href)
+                if prior is not None:
+                    common["state"] = prior.state
+                    common["order"] = prior.order
+                    marketing.append(MarketingCandidate(
+                        id=prior.id,
+                        funnel_stage=prior.funnel_stage,
+                        platform_hint=prior.platform_hint,
+                        utm=prior.utm,
+                        **common,
+                    ))
+                else:
+                    marketing.append(MarketingCandidate(id=f"m{i}", **common))
             elif cls["hint"] == "community":
-                community.append(CommunityCandidate(id=f"c{i}", label=item.get("anchor_text", ""), **common))
+                prior_c = prev_community.get(href)
+                if prior_c is not None:
+                    common["state"] = prior_c.state
+                    common["order"] = prior_c.order
+                    community.append(CommunityCandidate(
+                        id=prior_c.id,
+                        platform=prior_c.platform,
+                        icon=prior_c.icon,
+                        label=prior_c.label or item.get("anchor_text", ""),
+                        **common,
+                    ))
+                else:
+                    community.append(CommunityCandidate(id=f"c{i}", label=item.get("anchor_text", ""), **common))
             # informational links are NOT funnel/community candidates
         state = state.model_copy(update={
             "marketing": state.marketing.model_copy(update={"candidates": marketing}),
