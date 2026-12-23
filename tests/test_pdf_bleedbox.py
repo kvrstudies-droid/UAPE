@@ -9,9 +9,12 @@ proven against the shipped writer, not synthetic fixtures alone.
 """
 from __future__ import annotations
 
+import os
 import re
 
+import pymupdf
 import pytest
+import typst
 
 from uape_layout.pdf_bleedbox import insert_bleedbox
 
@@ -201,3 +204,55 @@ def test_bleedbox_matches_evidence_boxes_from_typed_state():
     assert bleed[3] - bleed[1] == pytest.approx(expected_bleed_h, abs=0.05)
     assert trim[2] - trim[0] == pytest.approx(boxes["trimbox_mm"][0] * MM_TO_PT, abs=0.05)
     assert trim[3] - trim[1] == pytest.approx(boxes["trimbox_mm"][1] * MM_TO_PT, abs=0.05)
+
+
+@pytest.mark.parametrize("standards", [None, ["a-2u"]])
+def test_updated_pdf_reopens_with_every_page_and_no_repair(tmp_path, standards):
+    """The update trailer must chain to the previous xref via /Prev; without it
+    a reader sees only the overridden page objects (MuPDF: zero pages)."""
+    src = tmp_path / "doc.typ"
+    src.write_text('#set page(bleed: 3mm)\nfirst\n#pagebreak()\nsecond\n', encoding="utf-8")
+    kwargs = {"pdf_standards": standards} if standards else {}
+    raw = typst.compile(str(src), **kwargs)
+    out = insert_bleedbox(raw)
+
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        assert doc.page_count == 2
+        assert not doc.is_repaired
+        assert [page.get_text().strip() for page in doc] == ["first", "second"]
+        for page in doc:
+            assert doc.xref_get_key(page.xref, "BleedBox")[0] == "array"
+
+    previous = int(re.findall(rb"startxref\s+(\d+)", raw)[-1])
+    assert b"/Prev %d" % previous in out[len(raw):]
+
+
+def test_nested_page_dictionary_fails_closed():
+    """The dictionary scan stops at the first '>>', so a nested dictionary must
+    be rejected rather than silently truncated."""
+    pdf = (
+        b"%PDF-1.7\n"
+        b"1 0 obj\n<</Type/Pages/Kids[2 0 R]/Count 1>>\nendobj\n"
+        b"2 0 obj\n<</Type/Page/Resources<</Font 4 0 R>>/MediaBox[0 0 10 10]/Parent 1 0 R>>\nendobj\n"
+        b"3 0 obj\n<</Type/Catalog/Pages 1 0 R>>\nendobj\n"
+    )
+    pdf += b"xref\ntrailer\n<</Size 4/Root 3 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
+    with pytest.raises(ValueError, match="nested"):
+        insert_bleedbox(pdf)
+
+
+def test_updated_pdfa_output_stays_verapdf_compliant(tmp_path):
+    """Post-processing must not invalidate the PDF/A-2u claim (CI has veraPDF)."""
+    from qa_gate import _run_verapdf_2u
+
+    src = tmp_path / "doc.typ"
+    src.write_text('#set document(title: "t")\n#set page(bleed: 3mm)\nbody\n', encoding="utf-8")
+    out = tmp_path / "out.pdf"
+    out.write_bytes(insert_bleedbox(typst.compile(str(src), pdf_standards=["a-2u"])))
+
+    status, detail = _run_verapdf_2u(out)
+    if status == "tool_unavailable":
+        if os.environ.get("UAPE_REQUIRE_STRICT_TOOLS") == "1":
+            pytest.fail("veraPDF is required in strict mode")
+        pytest.skip("veraPDF not installed")
+    assert status == "compliant", detail

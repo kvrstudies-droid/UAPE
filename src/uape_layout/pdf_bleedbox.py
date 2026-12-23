@@ -118,6 +118,15 @@ def insert_bleedbox(pdf: bytes) -> bytes:
         raise ValueError("no classic trailer found (cross-reference streams and encryption are unsupported)")
     trailer_dict = trailers[-1].group(1)
 
+    # The update's trailer must point back at the table it extends
+    # (PDF 32000-1 §7.5.6), otherwise readers see ONLY the overridden objects.
+    startxrefs = re.findall(rb"startxref\s+(\d+)\s+%%EOF", pdf)
+    if not startxrefs:
+        raise ValueError("no startxref found (cannot chain the incremental update)")
+    previous_xref = int(startxrefs[-1])
+    if not pdf.startswith(b"xref", previous_xref):
+        raise ValueError(f"startxref {previous_xref} does not point at a classic xref table")
+
     size_m = re.search(rb"/Size\s+(\d+)", trailer_dict)
     if not size_m:
         raise ValueError("trailer has no /Size entry")
@@ -146,6 +155,8 @@ def insert_bleedbox(pdf: bytes) -> bytes:
         if num not in objects:
             raise ValueError(f"page object {num} referenced by /Kids but not found among top-level objects")
         dict_bytes = _dict_of(pdf, objects, (num, gen))
+        if dict_bytes.count(b"<<") != 1:
+            raise ValueError(f"page object {num} holds a nested dictionary (unsupported)")
         if _BOX_RE[b"/BleedBox"].search(dict_bytes):
             continue  # already carries the primitive — idempotence
         media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
@@ -175,7 +186,8 @@ def insert_bleedbox(pdf: bytes) -> bytes:
         # 20-byte entries, generation preserved from the original definition.
         xref_lines.append(b"%d 1\n%010d %05d n \n" % (num, obj_offset, gen))
     parts.append(b"".join(xref_lines))
-    parts.append(b"trailer\n" + trailer_dict + b"\n")
+    base_trailer = re.sub(rb"/Prev\s+\d+", b"", trailer_dict)
+    parts.append(b"trailer\n" + base_trailer[:-2] + b"/Prev %d>>\n" % previous_xref)
     parts.append(b"startxref\n" + str(xref_start).encode("ascii") + b"\n%%EOF\n")
 
     return pdf + separator + b"".join(parts)
