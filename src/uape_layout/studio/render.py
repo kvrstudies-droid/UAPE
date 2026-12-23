@@ -168,7 +168,7 @@ def resolve_export_target(directory: str, filename: str, *, allowed_root: Option
     if allowed_root is not None:
         root_resolved = Path(allowed_root).resolve()
         target_resolved = target.resolve()
-        if not target_resolved.is_relative_to(root_resolved):
+        if not target_resolved.is_relative_to(root_resolved) or target_resolved == root_resolved:
             raise ValueError(f"export directory must stay inside allowed export directory ({root_resolved})")
         return target_resolved
     return target

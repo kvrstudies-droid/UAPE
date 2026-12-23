@@ -8,7 +8,8 @@ import pytest
 
 from uape_layout.font_assurance import FONTS_DIR
 from uape_layout.studio.adapter import OperatorStateAdapter
-from uape_layout.studio.state import CommunityCandidate, MarketingCandidate, Utm, set_path
+from uape_layout.studio.registry import COMMUNITY_PLATFORMS, FUNNEL_STAGES
+from uape_layout.studio.state import Utm, set_path
 
 
 def test_html_export_escapes_jsonld_script_breakout_and_lang() -> None:
@@ -56,7 +57,7 @@ def test_compile_typst_pdf_enforces_fa_contract_and_pdfa(tmp_path: Path) -> None
         assert kwargs_pdfa["font_paths"] == [str(FONTS_DIR.resolve())]
         assert kwargs_pdfa["pdf_standards"] == ["a-2u"]
 
-    # Real compile smoke check (exit clean, valid PDF header).
+    # Smoke check only: verifies compiler accepts pdf_standards=["a-2u"] (not veraPDF conformance).
     real_pdf = compile_typst_pdf(typ_path, pdfa=True)
     assert real_pdf[:4] == b"%PDF"
 
@@ -71,7 +72,6 @@ def test_build_utm_url_encodes_values_and_preserves_fragment() -> None:
     assert "utm_source=news+letter" in url or "utm_source=news%20letter" in url
     assert "utm_medium=a%26b" in url
     assert "utm_campaign=launch%231" in url
-    # No raw unencoded fragment leak into query string.
     assert url.count("#") == 1
 
 
@@ -85,6 +85,10 @@ def test_resolve_export_target_optional_allowed_root(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="allowed export directory"):
         resolve_export_target(str(tmp_path / "outside"), "out.pdf", allowed_root=allowed)
+
+    for bad_name in (".", ".."):
+        with pytest.raises(ValueError, match="plain name"):
+            resolve_export_target(str(allowed / "sub"), bad_name, allowed_root=allowed)
 
     # Backward compatible when allowed_root is omitted.
     custom = resolve_export_target(str(tmp_path / "custom"), "out.pdf")
@@ -112,10 +116,9 @@ def test_append_keyword_reads_live_state(tmp_path: Path) -> None:
     assert len(studio.state.seo.keywords) == 2
 
 
-def test_community_tab_uses_platform_options_not_marketing_stages() -> None:
+def test_community_tab_uses_registry_platform_options_inv039() -> None:
     import studio_app
 
-    assert studio_app.link_candidate_select_options("marketing") == ["capture", "lead", "intent", "carry"]
-    assert studio_app.link_candidate_select_options("community") == [
-        "Discord", "Telegram", "WhatsApp", "YouTube", "Newsletter", "Forum", "Events", "Other"
-    ]
+    assert studio_app.link_candidate_select_options("marketing") == list(FUNNEL_STAGES)
+    assert studio_app.link_candidate_select_options("community") == list(COMMUNITY_PLATFORMS)
+    assert "other" in studio_app.link_candidate_select_options("community")

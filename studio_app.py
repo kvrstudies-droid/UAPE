@@ -1131,10 +1131,13 @@ def _tab_list(tabs, index: int, op: str) -> List[Dict[str, Any]]:
 
 
 def link_candidate_select_options(kind: str) -> List[str]:
-    """Select options for Tab 6 (Marketing stages) vs Tab 7 (Community platforms)."""
+    """Select options for Tab 6 (Marketing stages) vs Tab 7 (Community platforms),
+    queried directly from uape_layout.studio.registry (INV-036 / INV-039)."""
+    from uape_layout.studio.registry import COMMUNITY_PLATFORMS, FUNNEL_STAGES
+
     if kind == "marketing":
-        return ["capture", "lead", "intent", "carry"]
-    return ["Discord", "Telegram", "WhatsApp", "YouTube", "Newsletter", "Forum", "Events", "Other"]
+        return list(FUNNEL_STAGES)
+    return list(COMMUNITY_PLATFORMS)
 
 
 def build_utm_url(base_url: str, utm: Any) -> str:
