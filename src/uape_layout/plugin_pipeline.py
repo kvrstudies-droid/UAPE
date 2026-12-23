@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import textwrap
 import os
 import re
 import shutil
@@ -791,41 +792,88 @@ def _escape(text: str) -> str:
 
 def _venn_code(ir: VennIR) -> str:
     sets = ir.sets
-    angles = [90.0, 210.0, 330.0][: len(sets)]
-    lines = ["fig, ax = plt.subplots(figsize=(4.2, 3.4))"]
-    biggest = max(s.size for s in sets)
-    for s, angle in zip(sets, angles):
-        radius = max(0.35, min(1.0, math.sqrt(s.size / biggest)))
-        x = 0.9 * math.cos(math.radians(angle))
-        y = 0.9 * math.sin(math.radians(angle))
+    three = len(sets) == 3
+    angles = [90.0, 210.0, 330.0] if three else [180.0, 0.0]
+    # Equal radii and close centres guarantee every declared region exists;
+    # set sizes are therefore written as text rather than drawn to scale.
+    spread, radius = (0.75, 1.1) if three else (0.65, 1.1)
+
+    def polar(distance: float, angle: float) -> Tuple[float, float]:
+        return (distance * math.cos(math.radians(angle)), distance * math.sin(math.radians(angle)))
+
+    colours = ["#0072B2", "#D55E00", "#009E73"]
+    lines = ["fig, ax = plt.subplots(figsize=(4.6, 4.2))"]
+    centres = {}
+    for s, angle, colour in zip(sets, angles, colours):
+        x, y = polar(spread, angle)
+        centres[s.id] = angle
         lines.append(
-            f"ax.add_patch(plt.Circle(({x:.4f}, {y:.4f}), {radius:.4f}, alpha=0.35))"
+            f"ax.add_patch(plt.Circle(({x:.4f}, {y:.4f}), {radius}, alpha=0.22, color='{colour}'))"
         )
+        lx, ly = polar(spread + 0.5, angle)
+        label = f"{s.label}\n({s.size:g})"
+        lines.append(f"ax.text({lx:.4f}, {ly:.4f}, {label!r}, ha='center', va='center', fontsize=10)")
+    for key, value in sorted(ir.intersections.items()):
+        if len(key) == 3 or len(sets) == 2:
+            x, y = 0.0, 0.0
+        else:
+            # Bisector of the two sets, pushed away from the third one.
+            missing = next(angle for name, angle in centres.items() if name not in key)
+            x, y = polar(0.75, missing + 180.0)
         lines.append(
-            f"ax.text({x:.4f}, {y:.4f}, '{_escape(s.label)}', ha='center', va='center', fontsize=11)"
-        )
-    for index, (key, value) in enumerate(sorted(ir.intersections.items())):
-        lines.append(
-            f"ax.text(0, {-1.55 - 0.18 * index:.3f}, 'overlap {key} = {value:g}', ha='center', fontsize=9)"
+            f"ax.text({x:.4f}, {y:.4f}, '{value:g}', ha='center', va='center', fontsize=11, fontweight='bold')"
         )
     title = _escape(ir.title) if ir.title else "Set diagram"
     lines.append(f"ax.set_title('{title}')")
-    lines.append("ax.set_xlim(-2.1, 2.1); ax.set_ylim(-2.2, 1.9); ax.set_aspect('equal'); ax.axis('off')")
+    lines.append("ax.set_xlim(-2.1, 2.1); ax.set_ylim(-1.8, 2.1); ax.set_aspect('equal'); ax.axis('off')")
     lines.append("fig.tight_layout()")
     return "\n".join(lines) + "\n"
 
 
+_PREMISE = re.compile(r"^(All|No|Some)\s+(\S+)\s+(are not|is not|are|is)\s+(\S+?)\.?$", re.IGNORECASE)
+
+
 def _syllogism_code(ir: SyllogismIR) -> str:
-    lines = ["fig, ax = plt.subplots(figsize=(5.2, 2.2))"]
+    """Draw one Euler diagram per premise; never combine them into a conclusion."""
+    count = len(ir.premises)
+    lines = [f"fig, axes = plt.subplots(1, {count}, figsize=({2.4 * count:.1f}, 2.7), squeeze=False)"]
+
+    def circle(x: float, y: float, r: float) -> None:
+        lines.append(f"ax.add_patch(plt.Circle(({x}, {y}), {r}, fill=False, linewidth=1.3))")
+
+    def text(x: float, y: float, value: str, size: int = 9) -> None:
+        lines.append(f"ax.text({x}, {y}, '{_escape(value)}', ha='center', va='center', fontsize={size})")
+
     for index, premise in enumerate(ir.premises):
-        lines.append(
-            f"ax.text(0.5, {0.80 - 0.22 * index:.2f}, '{_escape(premise)}', "
-            "ha='center', va='center', fontsize=11, family='DejaVu Sans')"
-        )
-    lines.append(f"ax.text(0.5, 0.12, 'terms: {_escape(', '.join(ir.terms))}', ha='center', fontsize=9)")
-    title = _escape(ir.title) if ir.title else "Premises"
-    lines.append(f"ax.set_title('{title}')")
-    lines.append("ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis('off')")
+        match = _PREMISE.match(premise.strip())
+        if match is None:
+            raise FigureRenderError("premise cannot be drawn: use All/No/Some <term> are [not] <term>.")
+        quantifier, subject, verb, predicate = match.groups()
+        quantifier = quantifier.lower()
+        negated = verb.lower().endswith("not")
+        lines.append(f"ax = axes[0][{index}]")
+        if quantifier == "all" and not negated:
+            circle(0, 0, 1.15)
+            circle(0, -0.25, 0.7)
+            text(0, -0.25, subject)
+            text(0, 0.75, predicate)
+        elif quantifier == "no" or (quantifier == "all" and negated):
+            circle(-0.66, 0, 0.6)
+            circle(0.66, 0, 0.6)
+            text(-0.66, -0.85, subject)
+            text(0.66, -0.85, predicate)
+        else:
+            circle(-0.4, 0, 0.8)
+            circle(0.4, 0, 0.8)
+            text(-0.6, -1.05, subject)
+            text(0.6, -1.05, predicate)
+            # The cross marks the member that the premise says exists.
+            text(-0.8 if negated else 0, 0, "×", 15)
+        sentence = textwrap.fill(premise.strip(), 30)
+        lines.append(f"ax.set_title({sentence!r}, fontsize=9)")
+        lines.append("ax.set_xlim(-1.35, 1.35); ax.set_ylim(-1.3, 1.25); ax.set_aspect('equal'); ax.axis('off')")
+    if ir.title:
+        lines.append(f"fig.suptitle('{_escape(ir.title)}')")
     lines.append("fig.tight_layout()")
     return "\n".join(lines) + "\n"
 
