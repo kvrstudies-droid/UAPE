@@ -858,7 +858,6 @@ def figure_expected_labels(language: str, code: str) -> List[str]:
     from uape_layout.plugin_pipeline import plugin_expected_labels
 
     return plugin_expected_labels(language, code)
-    return []
 
 
 def fallback_markdown_figure(

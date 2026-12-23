@@ -659,6 +659,31 @@ def _geometry_code(ir: GeometryIR) -> str:
     return _BACKEND_HEADER + "\n".join(lines) + "\n" + _BACKEND_FOOTER
 
 
+_LAYOUT_GAP = 5  # tenths of a layout unit left clear between two boxes
+
+# An edge that would run behind a third box is bent around it, so it cannot be
+# read as two other edges. If no bend clears, it is drawn over the boxes.
+_LAYOUT_EDGE_HELPER = """
+def _edge_path(source, target):
+    (x1, y1), (x2, y2) = _pos[source], _pos[target]
+    length = math.hypot(x2 - x1, y2 - y1) or 1.0
+    nx, ny = (y1 - y2) / length, (x2 - x1) / length
+    for bend in [0] + [sign * step for step in range(1, 17) for sign in (1, -1)]:
+        cx, cy = (x1 + x2) / 2 + nx * bend, (y1 + y2) / 2 + ny * bend
+        ts = [t / 100 for t in range(101)]
+        xs = [(1 - t) ** 2 * x1 + 2 * t * (1 - t) * cx + t * t * x2 for t in ts]
+        ys = [(1 - t) ** 2 * y1 + 2 * t * (1 - t) * cy + t * t * y2 for t in ts]
+        if not any(
+            abs(x - _pos[other][0]) <= _size[other][0] / 2 + 0.1
+            and abs(y - _pos[other][1]) <= _size[other][1] / 2 + 0.1
+            for other in _pos if other not in (source, target)
+            for x, y in zip(xs, ys)
+        ):
+            return xs, ys, 2
+    return [x1, x2], [y1, y2], 3.5
+"""
+
+
 def _layout_code(ir: LayoutIR) -> str:
     lines = [
         "from ortools.sat.python import cp_model",
@@ -697,6 +722,7 @@ def _layout_code(ir: LayoutIR) -> str:
                     a, b = members[i], members[j]
                     # Separation in ANY one direction is enough (left, right,
                     # below or above); requiring both axes forces a staircase.
+                    # X/Y are box CENTRES, and the gap keeps the edge visible.
                     sides = []
                     for side, var, size, first, second in (
                         ("l", "X", "_W", a, b),
@@ -705,9 +731,10 @@ def _layout_code(ir: LayoutIR) -> str:
                         ("u", "Y", "_H", b, a),
                     ):
                         name = f"_{side}{idx}_{i}_{j}"
+                        apart = f"({size}[{first!r}] + {size}[{second!r}] + 1) // 2 + {_LAYOUT_GAP}"
                         lines.append(f"{name} = model.NewBoolVar('sep{name}')")
                         lines.append(
-                            f"model.Add({var}[{first!r}] + {size}[{first!r}] <= {var}[{second!r}]).OnlyEnforceIf({name})"
+                            f"model.Add({var}[{first!r}] + {apart} <= {var}[{second!r}]).OnlyEnforceIf({name})"
                         )
                         sides.append(name)
                     lines.append(f"model.AddBoolOr([{', '.join(sides)}])")
@@ -740,10 +767,14 @@ def _layout_code(ir: LayoutIR) -> str:
             f"{node.width!r}, {node.height!r}, facecolor='white', edgecolor='black', lw=1.2, zorder=3))"
         )
         lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8, zorder=4)")
+    lines.append(_LAYOUT_EDGE_HELPER)
+    lines.append("_size = {" + ", ".join(f"{n.id!r}: ({n.width!r}, {n.height!r})" for n in ir.nodes) + "}")
     for edge in ir.edges:
         style = "dashed" if edge.style == "dashed" else ("dotted" if edge.style == "dotted" else "solid")
-        lines.append(f"(_x1, _y1), (_x2, _y2) = _pos[{edge.source!r}], _pos[{edge.target!r}]")
-        lines.append(f"ax.plot([_x1, _x2], [_y1, _y2], linestyle={style!r}, lw={0.6 + 0.4 * edge.weight!r}, color='0.3')")
+        lines.append(f"_xs, _ys, _top = _edge_path({edge.source!r}, {edge.target!r})")
+        lines.append(
+            f"ax.plot(_xs, _ys, linestyle={style!r}, lw={0.6 + 0.4 * edge.weight!r}, color='0.3', zorder=_top)"
+        )
     lines += [
         "ax.autoscale_view()",
         "ax.set_aspect('equal', adjustable='datalim')",

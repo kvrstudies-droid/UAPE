@@ -87,3 +87,12 @@ def test_cropping_does_not_turn_a_touching_edge_into_a_crossing():
     geometry = _crop_vertically(_fletcher_geometry(spec))
     audit_diagram_geometry(geometry)
     _assert_sound(geometry)
+
+
+def test_dense_sample_from_issue_46_all_renders():
+    rng = random.Random(11)
+    for _ in range(100):
+        n = rng.randint(8, 12)
+        pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
+        edges = rng.sample(pairs, min(len(pairs), rng.randint(n - 1, n + 3)))
+        audit_diagram_geometry(_crop_vertically(_fletcher_geometry(_spec(n, edges))))
