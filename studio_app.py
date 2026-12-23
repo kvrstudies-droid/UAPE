@@ -223,6 +223,17 @@ class StudioUI:
 
         return ui.button(label, on_click=run)
 
+    def _swap_action(self, tab: str, kind: str, index: int, op: str, label: str):
+        def run():
+            client = ui.context.client
+            live_rows = [c.model_dump(mode="json") for c in getattr(self.state, kind).candidates]
+            self.write(tab, f"{kind}.candidates", f"{kind}.candidates",
+                       swap_candidate_order(live_rows, index, op))
+            with client:
+                ui.notify(f"{label} recorded", type="positive")
+
+        return ui.button(label, on_click=run)
+
     # ==================================================================
     # TAB 1 — Page Setup
     # ==================================================================
@@ -575,7 +586,7 @@ class StudioUI:
                 sources = [dict(s) for s in self.state.import_.sources]
                 for f in e.files:
                     name = getattr(f, "name", "upload") or "upload"
-                    raw = f.content.read() if hasattr(f, "content") else await f.read()
+                    raw = await read_upload_bounded(f)
                     try:
                         sources.append(stage_uploaded_source(name, raw))
                     except ValueError as exc:
@@ -663,7 +674,6 @@ class StudioUI:
                 with tables:
                     ui.label("Link candidates (operator decision mandatory)").classes("font-bold")
                     for kind in ("marketing", "community"):
-                        cand_rows = [c.model_dump(mode="json") for c in getattr(self.state, kind).candidates]
                         for i, cand in enumerate(getattr(self.state, kind).candidates):
                             with ui.row().classes("items-center gap-2 text-sm"):
                                 ui.label(f"[{kind[:4]}] {cand.anchor_text or cand.href}").classes("w-64 truncate")
@@ -672,12 +682,8 @@ class StudioUI:
                                                     f"{kind}.candidates.{i}.state", "accepted", "Accept")
                                 self.audited_action("arrange", f"{kind}.candidates[].state",
                                                     f"{kind}.candidates.{i}.state", "rejected", "Reject")
-                                self.audited_action("arrange", f"{kind}.candidates",
-                                                    f"{kind}.candidates",
-                                                    swap_candidate_order(cand_rows, i, "up"), "Up")
-                                self.audited_action("arrange", f"{kind}.candidates",
-                                                    f"{kind}.candidates",
-                                                    swap_candidate_order(cand_rows, i, "down"), "Down")
+                                self._swap_action("arrange", kind, i, "up", "Up")
+                                self._swap_action("arrange", kind, i, "down", "Down")
                     ui.label("Duplicate resolutions (recorded, never silent)").classes("font-bold")
                     for i, res in enumerate(self.state.arrange.duplicates.resolutions):
                         ui.label(f"{res.get('original')} -> {res.get('canonical')} ({res.get('status')})").classes("text-sm")
@@ -837,7 +843,6 @@ class StudioUI:
                 if kind == "marketing" and len(accepted_leads) > 1:
                     ui.label(f"One clear action: {len(accepted_leads)} lead-stage links accepted — "
                              f"editorial guidance: reduce to a single primary action.").classes("text-orange-600 font-bold")
-                cand_rows = [x.model_dump(mode="json") for x in cands]
                 for i, c in enumerate(cands):
                     with ui.card().classes("w-full p-2"):
                         with ui.row().classes("items-center gap-2 text-sm"):
@@ -848,12 +853,8 @@ class StudioUI:
                                                 f"{kind}.candidates.{i}.state", "accepted", "Accept")
                             self.audited_action(kind, f"{kind}.candidates[].state",
                                                 f"{kind}.candidates.{i}.state", "rejected", "Reject")
-                            self.audited_action(kind, f"{kind}.candidates",
-                                                f"{kind}.candidates",
-                                                swap_candidate_order(cand_rows, i, "up"), "Up")
-                            self.audited_action(kind, f"{kind}.candidates",
-                                                f"{kind}.candidates",
-                                                swap_candidate_order(cand_rows, i, "down"), "Down")
+                            self._swap_action(kind, kind, i, "up", "Up")
+                            self._swap_action(kind, kind, i, "down", "Down")
                         with ui.row().classes("items-center gap-2"):
                             sel = ui.select(options=select_options, value=getattr(c, stage_field, select_options[0]),
                                             label=stage_field).classes("w-40")
@@ -1205,9 +1206,21 @@ def _tab_list(tabs, index: int, op: str) -> List[Dict[str, Any]]:
     return tab_list_op(tabs, index, op)
 
 
+async def read_upload_bounded(file_obj: Any, *, max_bytes: Optional[int] = None) -> bytes:
+    """Read at most ``max_bytes + 1`` bytes from an upload handle so oversized
+    payloads never exhaust RAM before the size check rejects them."""
+    from uape_layout.studio.import_pipeline import MAX_SOURCE_SIZE
+
+    limit = (MAX_SOURCE_SIZE if max_bytes is None else max_bytes) + 1
+    if hasattr(file_obj, "content"):
+        return file_obj.content.read(limit)
+    return await file_obj.read(limit)
+
+
 def stage_uploaded_source(name: str, raw: bytes, *, import_dir: Optional[Path] = None) -> Dict[str, str]:
     """Write an uploaded source file to disk (keeping base64 payloads out of
-    studio-state.json), enforcing MAX_SOURCE_SIZE and basename sanitization."""
+    studio-state.json), enforcing MAX_SOURCE_SIZE, symlink rejection, and
+    basename sanitization."""
     import hashlib
     import os
     import tempfile
@@ -1220,9 +1233,14 @@ def stage_uploaded_source(name: str, raw: bytes, *, import_dir: Optional[Path] =
     if not safe_name or safe_name in (".", ".."):
         safe_name = "upload"
     target_dir = Path(import_dir) if import_dir is not None else IMPORT_DIR
+    if target_dir.is_symlink():
+        raise ValueError(f"upload directory must not be a symlink: {target_dir}")
     target_dir.mkdir(parents=True, exist_ok=True)
+    root_resolved = target_dir.resolve()
     digest = hashlib.sha256(raw).hexdigest()[:12]
     dest = target_dir / f"{digest}-{safe_name}"
+    if not dest.resolve().is_relative_to(root_resolved):
+        raise ValueError("upload target escaped import directory")
     fd, tmp_name = tempfile.mkstemp(dir=str(target_dir), prefix=".upload.", suffix=".tmp")
     tmp_path = Path(tmp_name)
     try:

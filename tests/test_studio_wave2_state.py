@@ -119,3 +119,57 @@ def test_swap_candidate_order_swaps_and_normalizes_indices() -> None:
     at_top = studio_app.swap_candidate_order(rows, 0, "up")
     assert [r["id"] for r in at_top] == ["m1", "m2", "m3"]
     assert [r["order"] for r in at_top] == [0, 1, 2]
+
+
+def test_reimport_avoids_id_collisions_and_preserves_order(tmp_path: Path) -> None:
+    adapter = OperatorStateAdapter(state_path=tmp_path / "s.json")
+    adapter.ingest_extraction([
+        {"href": "https://example.org/first", "anchor_text": "Offer 1", "rel": "", "position": "cta"},
+        {"href": "https://example.org/second", "anchor_text": "Offer 2", "rel": "", "position": "cta"},
+    ])
+    # Swap so second comes before first (orders 0, 1) and mark second accepted.
+    swapped = [c.model_dump(mode="json") for c in adapter.state.marketing.candidates]
+    swapped[0], swapped[1] = swapped[1], swapped[0]
+    for pos, row in enumerate(swapped):
+        row["order"] = pos
+    adapter.set_control(tab="marketing", control="marketing.candidates", path="marketing.candidates", value=swapped)
+
+    # Re-import with a brand-new link inserted at index 1 + duplicate href.
+    adapter.ingest_extraction([
+        {"href": "https://example.org/first", "anchor_text": "Offer 1", "rel": "", "position": "cta"},
+        {"href": "https://example.org/new", "anchor_text": "New Offer", "rel": "", "position": "cta"},
+        {"href": "https://example.org/second", "anchor_text": "Offer 2", "rel": "", "position": "cta"},
+        {"href": "https://example.org/second", "anchor_text": "Offer 2 dup", "rel": "", "position": "cta"},
+    ])
+    cands = adapter.state.marketing.candidates
+    ids = [c.id for c in cands]
+    assert len(ids) == len(set(ids)), f"duplicate IDs detected: {ids}"
+    # Visual list order respects preserved order (second before first) and normalizes 0..N-1.
+    assert [c.href for c in cands[:2]] == ["https://example.org/second", "https://example.org/first"]
+    assert [c.order for c in cands] == list(range(len(cands)))
+
+
+def test_stage_uploaded_source_rejects_symlinked_import_dir(tmp_path: Path) -> None:
+    import studio_app
+
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    link_dir = tmp_path / "linked"
+    link_dir.symlink_to(real_dir)
+    with pytest.raises(ValueError, match="symlink"):
+        studio_app.stage_uploaded_source("notes.md", b"hi", import_dir=link_dir)
+
+
+def test_read_upload_bounded_stops_at_max_plus_one() -> None:
+    import asyncio
+    import io
+    import studio_app
+
+    class _SyncFile:
+        def __init__(self, data: bytes) -> None:
+            self.content = io.BytesIO(data)
+
+    oversized = _SyncFile(b"a" * (MAX_SOURCE_SIZE + 100))
+    got = asyncio.run(studio_app.read_upload_bounded(oversized))
+    assert len(got) == MAX_SOURCE_SIZE + 1
+

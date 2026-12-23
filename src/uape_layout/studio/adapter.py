@@ -204,9 +204,26 @@ class OperatorStateAdapter:
         from .state import CommunityCandidate, MarketingCandidate
 
         state = self.state
-        prev_marketing = {c.href: c for c in state.marketing.candidates}
-        prev_community = {c.href: c for c in state.community.candidates}
-        marketing, community = [], []
+        prev_marketing: Dict[str, List[MarketingCandidate]] = {}
+        for c in state.marketing.candidates:
+            prev_marketing.setdefault(c.href, []).append(c)
+        prev_community: Dict[str, List[CommunityCandidate]] = {}
+        for c in state.community.candidates:
+            prev_community.setdefault(c.href, []).append(c)
+
+        used_m_ids = {c.id for c in state.marketing.candidates}
+        used_c_ids = {c.id for c in state.community.candidates}
+
+        def _next_id(prefix: str, used: set[str], hint_i: int) -> str:
+            cand_id = f"{prefix}{hint_i}"
+            while cand_id in used:
+                hint_i += 1
+                cand_id = f"{prefix}{hint_i}"
+            used.add(cand_id)
+            return cand_id
+
+        m_items: List[Tuple[int, int, MarketingCandidate]] = []
+        c_items: List[Tuple[int, int, CommunityCandidate]] = []
         for i, item in enumerate(extracted, start=1):
             href = item.get("href", "")
             cls = classify_link(
@@ -225,34 +242,45 @@ class OperatorStateAdapter:
                 "classification": {"hint": cls["hint"], "operator": cls["operator"]},
             }
             if cls["hint"] == "marketing":
-                prior = prev_marketing.get(href)
-                if prior is not None:
+                queue = prev_marketing.get(href)
+                if queue:
+                    prior = queue.pop(0)
                     common["state"] = prior.state
                     common["order"] = prior.order
-                    marketing.append(MarketingCandidate(
+                    m_items.append((0, prior.order, MarketingCandidate(
                         id=prior.id,
                         funnel_stage=prior.funnel_stage,
                         platform_hint=prior.platform_hint,
                         utm=prior.utm,
                         **common,
-                    ))
+                    )))
                 else:
-                    marketing.append(MarketingCandidate(id=f"m{i}", **common))
+                    m_items.append((1, i, MarketingCandidate(id=_next_id("m", used_m_ids, i), **common)))
             elif cls["hint"] == "community":
-                prior_c = prev_community.get(href)
-                if prior_c is not None:
+                queue_c = prev_community.get(href)
+                if queue_c:
+                    prior_c = queue_c.pop(0)
                     common["state"] = prior_c.state
                     common["order"] = prior_c.order
-                    community.append(CommunityCandidate(
+                    c_items.append((0, prior_c.order, CommunityCandidate(
                         id=prior_c.id,
                         platform=prior_c.platform,
                         icon=prior_c.icon,
                         label=prior_c.label or item.get("anchor_text", ""),
                         **common,
-                    ))
+                    )))
                 else:
-                    community.append(CommunityCandidate(id=f"c{i}", label=item.get("anchor_text", ""), **common))
+                    c_items.append((1, i, CommunityCandidate(
+                        id=_next_id("c", used_c_ids, i),
+                        label=item.get("anchor_text", ""),
+                        **common,
+                    )))
             # informational links are NOT funnel/community candidates
+
+        m_items.sort(key=lambda row: (row[0], row[1]))
+        c_items.sort(key=lambda row: (row[0], row[1]))
+        marketing = [row[2].model_copy(update={"order": pos}) for pos, row in enumerate(m_items)]
+        community = [row[2].model_copy(update={"order": pos}) for pos, row in enumerate(c_items)]
         state = state.model_copy(update={
             "marketing": state.marketing.model_copy(update={"candidates": marketing}),
             "community": state.community.model_copy(update={"candidates": community}),
