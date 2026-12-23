@@ -153,10 +153,10 @@ def preview_strip_svg(state: StudioState, part: str, width: int = 600, height: i
     )
 
 
-def resolve_export_target(directory: str, filename: str) -> Path:
+def resolve_export_target(directory: str, filename: str, *, allowed_root: Optional[Path] = None) -> Path:
     """Operator-chosen export destination (prompted before export).  The
-    filename must be a plain name (no separators, no traversal); the directory
-    may be any writable path the operator chooses."""
+    filename must be a plain name (no separators, no traversal); when
+    ``allowed_root`` is provided, the resolved target must remain inside it."""
     name = (filename or "").strip()
     if not name:
         raise ValueError("file name must not be empty")
@@ -164,7 +164,30 @@ def resolve_export_target(directory: str, filename: str) -> Path:
         raise ValueError("file name must be a plain name (no path separators)")
     if not (directory or "").strip():
         raise ValueError("directory must not be empty")
-    return Path(directory.strip()) / name
+    target = Path(directory.strip()) / name
+    if allowed_root is not None:
+        root_resolved = Path(allowed_root).resolve()
+        target_resolved = target.resolve()
+        if not target_resolved.is_relative_to(root_resolved) or target_resolved == root_resolved:
+            raise ValueError(f"export directory must stay inside allowed export directory ({root_resolved})")
+        return target_resolved
+    return target
+
+
+def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
+    """Compile a Typst source file honoring FA-1.0.0 (vendored fonts only,
+    ignore_system_fonts=True, optional PDF/A-2u archival standard)."""
+    import typst
+
+    from ..font_assurance import FONTS_DIR
+
+    kwargs: Dict[str, Any] = {
+        "font_paths": [str(FONTS_DIR.resolve())],
+        "ignore_system_fonts": True,
+    }
+    if pdfa:
+        kwargs["pdf_standards"] = ["a-2u"]
+    return typst.compile(str(typ_path), **kwargs)
 
 
 def _q(s: Any) -> str:
