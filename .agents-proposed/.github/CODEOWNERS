@@ -1,0 +1,13 @@
+# Template placeholder — replace @<OWNER> with your GitHub username or team handle before merging!
+# (For kvrstudies-droid/UAPE specifically, use @kvrstudies-droid — see AGENTS.uape-delta.md.)
+*                           @<OWNER>
+/AGENTS.md                  @<OWNER>
+/AGENTS-MICRO.md            @<OWNER>
+/GOVERNANCE.md              @<OWNER>
+/SECURITY.md                @<OWNER>
+/.github/                   @<OWNER>
+/.agents/roles/             @<OWNER>
+/.agents/skills/            @<OWNER>
+/.agents/agents/            @<OWNER>
+/scripts/                   @<OWNER>
+/docs/adr/                  @<OWNER>

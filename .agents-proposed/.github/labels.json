@@ -1,0 +1,19 @@
+[
+  { "name": "type:task", "color": "0e8a16", "description": "Scoped feature or engineering task" },
+  { "name": "type:bug", "color": "d73a4a", "description": "Reproducible defect" },
+  { "name": "type:spec-adr", "color": "1d76db", "description": "Specification, RFC, or Architecture Decision Record" },
+  { "name": "type:governance", "color": "5319e7", "description": "Changes to AGENTS.md, GOVERNANCE.md, skills, or agents" },
+  { "name": "type:security", "color": "b60205", "description": "Security, secret, or supply-chain item" },
+  { "name": "status:needs-triage", "color": "fbca04", "description": "Awaiting scoping and tier classification" },
+  { "name": "status:ready", "color": "0e8a16", "description": "Pre-Code Gate ready; safe to pick up" },
+  { "name": "status:in-progress", "color": "0052cc", "description": "Actively worked on an isolated branch" },
+  { "name": "status:in-review", "color": "6f42c1", "description": "PR open awaiting independent review and Owner gate" },
+  { "name": "status:blocked", "color": "d93f0b", "description": "Stopped pending docs, decision, or dependency" },
+  { "name": "tier:0-docs", "color": "c5def5", "description": "Typos, comments, formatting docs only" },
+  { "name": "tier:1-bounded", "color": "bfdadc", "description": "Reversible bounded code/test change" },
+  { "name": "tier:2-contract", "color": "f9d0c4", "description": "API/schema, new dependency, CI, skill, or agent change" },
+  { "name": "tier:3-governance", "color": "e99695", "description": "High-risk: AGENTS.md, GOVERNANCE.md, auth/secrets, release" },
+  { "name": "ai-assisted", "color": "d4c5f9", "description": "Drafted or modified with AI coding assistance" },
+  { "name": "license-review-required", "color": "fef2c0", "description": "Needs human SPDX/root-LICENSE check before merge" },
+  { "name": "needs-owner-decision", "color": "ff9f1c", "description": "Blocked on human Owner approval or tie-breaker" }
+]

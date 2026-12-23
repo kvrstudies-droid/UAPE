@@ -1,0 +1,41 @@
+# Optional Tier 2-3 template - not required for Tier 0-1 tasks.
+# Strictly read-only stack-skeptic output (L2C). AI roles are advisory only.
+gate: G2
+role: stack-skeptic
+lens: L2C
+task_id: "<TASK-ID>"
+adr_ref: "<docs/adr/NNNN-slug.md>"
+status: "APPROVED" # APPROVED | VETOED | RISK_ACCEPTED
+
+engineering_stress_checks:
+  n_plus_one_and_hot_paths: "<PASS | RISK | FAIL + note>"
+  memory_kv_vram_ceiling: "<PASS | RISK | FAIL + note>"
+  cold_start_and_latency: "<PASS | RISK | FAIL + N/A>"
+  vendor_lock_in_and_24h_exit: "<PASS | RISK | FAIL + note>"
+  single_points_of_failure: "<PASS | RISK | FAIL + note>"
+  hidden_cost_curve: "<PASS | RISK | FAIL + note>"
+  over_engineering_check: "<PASS | RISK | FAIL + note>"
+  license_and_root_license_check: "<PASS | RISK | FAIL + SPDX details>"
+
+threat_model:
+  stride_trust_boundaries: "<summary or N/A>"
+  agentic_or_llm_applicable: false
+  maestro_7_layers_ref: "https://labs.cloudsecurityalliance.org/maestro/"
+  maestro_findings: []
+  owasp_agentic_2026_ref: "https://genai.owasp.org/top-10-for-agentic-applications-2026/"
+  owasp_llm_2026_ref: "https://genai.owasp.org/top-10-for-llm-applications-2026/"
+  owasp_findings: []
+
+blocking_defects: []
+required_remediations: []
+
+# Populate ONLY when the human Owner explicitly overrides a VETOED non-floor item.
+# Hard safety floor: NEVER authorizes RED secrets or illegal license infringement.
+owner_override:
+  applied: false
+  approved_by: "<owner-handle or empty>"
+  date: "<YYYY-MM-DD or empty>"
+  rationale: "<written reason or empty>"
+  reconsideration_trigger: "<observable condition/expiry or empty>"
+  red_secret_floor_respected: true
+  license_floor_respected: true
