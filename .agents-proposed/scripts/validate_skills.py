@@ -65,6 +65,83 @@ VALID_COPILOT_TOOLS = {"execute", "read", "edit", "search", "agent", "web", "tod
 
 SKIP_WALK_DIRS = {".git", ".venv", "venv", "node_modules", "__pycache__", ".pytest_cache"}
 
+READ_ONLY_ROLES: frozenset[str] = frozenset({"stack-skeptic", "security-license-auditor", "reviewer"})
+NO_EXEC_ROLES: frozenset[str] = frozenset(
+    {"coordinator", "product-domain-framer", "principal-architect", "contract-data-engineer"}
+)
+MUTATING_TOOLS: frozenset[str] = frozenset({"edit", "edit_file", "write_file", "replace_file_content"})
+EXEC_TOOLS: frozenset[str] = frozenset({"execute", "run_command"})
+
+VENDOR_NEUTRAL_RE: re.Pattern[str] = re.compile(
+    r"\b("
+    r"claude|codex|smolswarm|arena\.ai|arena ai|z\.ai|ollama|llama\.cpp|"
+    r"vllm|sglang|chatgpt|gemini|copilot|antigravity|openai|anthropic"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def parse_inline_tool_list(val: str) -> list[str]:
+    """Parse a YAML inline list like '[\"read\", \"edit\"]' into stripped strings."""
+    stripped = val.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        inner = stripped[1:-1].strip()
+        if not inner:
+            return []
+        return [item.strip().strip('"').strip("'") for item in inner.split(",") if item.strip()]
+    return []
+
+
+def strip_yaml_frontmatter(text: str) -> str:
+    """Strip leading YAML frontmatter fence ('---\\n...\\n---\\n') when present."""
+    if not text.startswith("---\n"):
+        return text
+    end = text.find("\n---\n", 4)
+    if end == -1:
+        return text
+    return text[end + 5 :]
+
+
+def check_role_permissions(role_name: str, tools: list[str], path_label: str) -> list[str]:
+    """Enforce least-privilege tool isolation for read-only and no-exec roles."""
+    errs: list[str] = []
+    if role_name in READ_ONLY_ROLES:
+        bad = sorted(t for t in tools if t in MUTATING_TOOLS)
+        if bad:
+            errs.append(f"{path_label}: read-only role '{role_name}' must not declare mutating tool(s) {bad}")
+    if role_name in NO_EXEC_ROLES:
+        bad = sorted(t for t in tools if t in EXEC_TOOLS)
+        if bad:
+            errs.append(f"{path_label}: governance/design role '{role_name}' must not declare execution tool(s) {bad}")
+    return errs
+
+
+def iter_vendor_neutral_targets(root: Path) -> list[tuple[Path, bool]]:
+    """Return (path, is_markdown) pairs for core methodology files requiring vendor neutrality."""
+    targets: list[tuple[Path, bool]] = []
+    for rel in ("AGENTS.md", "AGENTS-MICRO.md", "GOVERNANCE.md", "SANDBOX-PLAYBOOK.md", "docs/pre-code-gate-template.md"):
+        p = root / rel
+        if p.is_file():
+            targets.append((p, True))
+    roles_dir = root / ".agents" / "roles"
+    if roles_dir.is_dir():
+        for p in sorted(roles_dir.glob("*.md")):
+            targets.append((p, True))
+    skills_dir = root / ".agents" / "skills"
+    if skills_dir.is_dir():
+        for p in sorted(skills_dir.glob("*/SKILL.md")):
+            targets.append((p, True))
+        for p in sorted(skills_dir.glob("*/references/*.md")):
+            targets.append((p, True))
+    templates_dir = root / "docs" / "templates"
+    if templates_dir.is_dir():
+        for p in sorted(templates_dir.glob("*.md")):
+            targets.append((p, True))
+        for p in sorted(templates_dir.glob("*.yaml")):
+            targets.append((p, False))
+    return targets
+
+
 
 def parse_frontmatter(text: str) -> tuple[dict[str, str], list[str], str]:
     """Minimal stdlib YAML frontmatter parser returning (scalars, tools_list, body)."""
@@ -292,6 +369,7 @@ def validate_root(root: Path) -> tuple[list[str], list[str]]:
             bad_tools = [t for t in tools if t not in VALID_COPILOT_TOOLS]
             if bad_tools:
                 errors.append(f"{f}: unknown Copilot tool(s) {bad_tools}")
+            errors.extend(check_role_permissions(fm.get("name", f.stem.removesuffix(".agent")), tools, str(f.relative_to(root))))
 
     # 7. Validate .agents/agents/*.md (Google Antigravity schema)
     agy_dir = root / ".agents" / "agents"
@@ -315,6 +393,34 @@ def validate_root(root: Path) -> tuple[list[str], list[str]]:
                     f"{f}: invalid Antigravity tool name(s) {unknown} "
                     "(invalid tool names can hang subagents per antigravity.google/docs/subagents/)"
                 )
+            errors.extend(check_role_permissions(fm.get("name", f.stem), tools, str(f.relative_to(root))))
+
+    # 7b. Validate canonical .agents/roles/*.md tool-permission isolation
+    roles_dir = root / ".agents" / "roles"
+    if roles_dir.is_dir():
+        for f in sorted(roles_dir.glob("*.md")):
+            text = f.read_text(encoding="utf-8")
+            try:
+                fm, _, _ = parse_frontmatter(text)
+            except ValueError as exc:
+                errors.append(f"{f}: {exc}")
+                continue
+            role_name = fm.get("name", f.stem)
+            combined_tools = parse_inline_tool_list(fm.get("copilot_tools", "")) + parse_inline_tool_list(
+                fm.get("agy_tools", "")
+            )
+            errors.extend(check_role_permissions(role_name, combined_tools, str(f.relative_to(root))))
+
+    # 7c. Vendor-neutrality lint across core methodology files only
+    for target_path, is_md in iter_vendor_neutral_targets(root):
+        raw_text = target_path.read_text(encoding="utf-8")
+        scan_text = strip_yaml_frontmatter(raw_text) if is_md else raw_text
+        match = VENDOR_NEUTRAL_RE.search(scan_text)
+        if match:
+            errors.append(
+                f"{target_path.relative_to(root)}: forbidden vendor/model reference '{match.group(0)}' "
+                "(keep vendor specifics in PROVIDER-APPENDIX.md only)"
+            )
 
     # 8. Relative markdown link check across ALL *.md files
     md_files = sorted(
