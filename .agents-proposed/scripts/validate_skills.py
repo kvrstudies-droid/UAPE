@@ -81,15 +81,22 @@ VENDOR_NEUTRAL_RE: re.Pattern[str] = re.compile(
 )
 
 
-def parse_inline_tool_list(val: str) -> list[str]:
-    """Parse a YAML inline list like '[\"read\", \"edit\"]' into stripped strings."""
+def parse_inline_tool_list(val: str, key: str = "tools") -> list[str]:
+    """Parse a YAML inline list like '[\"read\", \"edit\"]' (allowing trailing '# comment')."""
     stripped = val.strip()
-    if stripped.startswith("[") and stripped.endswith("]"):
-        inner = stripped[1:-1].strip()
-        if not inner:
-            return []
-        return [item.strip().strip('"').strip("'") for item in inner.split(",") if item.strip()]
-    return []
+    in_quote: str | None = None
+    for idx, ch in enumerate(stripped):
+        if ch in ('"', "'"):
+            in_quote = None if in_quote == ch else (ch if in_quote is None else in_quote)
+        elif ch == "#" and in_quote is None:
+            stripped = stripped[:idx].rstrip()
+            break
+    if not (stripped.startswith("[") and stripped.endswith("]")):
+        raise ValueError(f"{key} must be a YAML inline list (got {val!r})")
+    inner = stripped[1:-1].strip()
+    if not inner:
+        return []
+    return [item.strip().strip('"').strip("'") for item in inner.split(",") if item.strip()]
 
 
 def strip_yaml_frontmatter(text: str) -> str:
@@ -159,7 +166,7 @@ def parse_frontmatter(text: str) -> tuple[dict[str, str], list[str], str]:
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
         if in_tools_block:
-            if raw.startswith((" ", "\t")) and raw.lstrip().startswith("- "):
+            if raw.lstrip().startswith("- "):
                 tools_list.append(raw.lstrip()[2:].strip().strip('"').strip("'"))
                 continue
             in_tools_block = False
@@ -369,7 +376,9 @@ def validate_root(root: Path) -> tuple[list[str], list[str]]:
             bad_tools = [t for t in tools if t not in VALID_COPILOT_TOOLS]
             if bad_tools:
                 errors.append(f"{f}: unknown Copilot tool(s) {bad_tools}")
-            errors.extend(check_role_permissions(fm.get("name", f.stem.removesuffix(".agent")), tools, str(f.relative_to(root))))
+            stem_name = f.stem.removesuffix(".agent")
+            for candidate_name in dict.fromkeys(n for n in (fm.get("name", ""), stem_name) if n):
+                errors.extend(check_role_permissions(candidate_name, tools, str(f.relative_to(root))))
 
     # 7. Validate .agents/agents/*.md (Google Antigravity schema)
     agy_dir = root / ".agents" / "agents"
@@ -393,7 +402,8 @@ def validate_root(root: Path) -> tuple[list[str], list[str]]:
                     f"{f}: invalid Antigravity tool name(s) {unknown} "
                     "(invalid tool names can hang subagents per antigravity.google/docs/subagents/)"
                 )
-            errors.extend(check_role_permissions(fm.get("name", f.stem), tools, str(f.relative_to(root))))
+            for candidate_name in dict.fromkeys(n for n in (fm.get("name", ""), f.stem) if n):
+                errors.extend(check_role_permissions(candidate_name, tools, str(f.relative_to(root))))
 
     # 7b. Validate canonical .agents/roles/*.md tool-permission isolation
     roles_dir = root / ".agents" / "roles"
@@ -405,11 +415,18 @@ def validate_root(root: Path) -> tuple[list[str], list[str]]:
             except ValueError as exc:
                 errors.append(f"{f}: {exc}")
                 continue
-            role_name = fm.get("name", f.stem)
-            combined_tools = parse_inline_tool_list(fm.get("copilot_tools", "")) + parse_inline_tool_list(
-                fm.get("agy_tools", "")
-            )
-            errors.extend(check_role_permissions(role_name, combined_tools, str(f.relative_to(root))))
+            combined_tools: list[str] = []
+            parse_failed = False
+            for key in ("copilot_tools", "agy_tools"):
+                try:
+                    combined_tools.extend(parse_inline_tool_list(fm.get(key, ""), key=key))
+                except ValueError as exc:
+                    errors.append(f"{f.relative_to(root)}: {exc}")
+                    parse_failed = True
+            if parse_failed:
+                continue
+            for candidate_name in dict.fromkeys(n for n in (fm.get("name", ""), f.stem) if n):
+                errors.extend(check_role_permissions(candidate_name, combined_tools, str(f.relative_to(root))))
 
     # 7c. Vendor-neutrality lint across core methodology files only
     for target_path, is_md in iter_vendor_neutral_targets(root):

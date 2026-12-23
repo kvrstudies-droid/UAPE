@@ -111,11 +111,63 @@ class ValidatorInvariantsTest(unittest.TestCase):
             self.assertEqual(errors, [])
             self.assertEqual(warnings, [])
 
-    def test_frontmatter_copilot_tools_key_allowed(self) -> None:
+    def test_frontmatter_copilot_tools_key_allowed_but_prose_fails(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = _make_valid_root(Path(td))
             errors, _ = vs.validate_root(root)
             self.assertEqual(errors, [])
+            _write(
+                root / ".agents/roles/stack-skeptic.md",
+                _role_md("stack-skeptic", ["read", "search", "web"], ["read_file", "google_search", "send_message"], body="Use Copilot here.\n"),
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("vendor" in e.lower() and "copilot" in e.lower() for e in errors), errors)
+
+    def test_readonly_role_forbids_unindented_yaml_block_list(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_valid_root(Path(td))
+            _write(
+                root / ".agents/agents/stack-skeptic.md",
+                "---\nname: stack-skeptic\ndescription: \"Test\"\ntools:\n- read_file\n- edit_file\n---\nNeutral.\n",
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("stack-skeptic" in e and "mutating" in e for e in errors), errors)
+
+    def test_canonical_inline_comment_and_block_list_fail_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_valid_root(Path(td))
+            _write(
+                root / ".agents/roles/stack-skeptic.md",
+                "---\nname: stack-skeptic\ndescription: \"Test\"\n"
+                'copilot_tools: ["read", "edit"] # note\n'
+                'agy_tools: ["read_file"]\n---\nNeutral.\n',
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("stack-skeptic" in e and "mutating" in e for e in errors), errors)
+            _write(
+                root / ".agents/roles/stack-skeptic.md",
+                "---\nname: stack-skeptic\ndescription: \"Test\"\n"
+                "copilot_tools:\n  - read\n  - edit\n"
+                'agy_tools: ["read_file"]\n---\nNeutral.\n',
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("copilot_tools" in e and "inline" in e.lower() for e in errors), errors)
+
+    def test_spoofed_frontmatter_name_still_enforces_stem_permissions(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = _make_valid_root(Path(td))
+            _write(
+                root / ".agents/agents/stack-skeptic.md",
+                _agy_agent_md("benign", ["read_file", "edit_file"]),
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("stack-skeptic" in e and "mutating" in e for e in errors), errors)
+            _write(
+                root / ".github/agents/reviewer.agent.md",
+                _copilot_agent_md("benign", ["read", "edit"]),
+            )
+            errors, _ = vs.validate_root(root)
+            self.assertTrue(any("reviewer" in e and "mutating" in e for e in errors), errors)
 
     def test_readonly_role_forbids_edit_file_canonical(self) -> None:
         with tempfile.TemporaryDirectory() as td:
@@ -172,7 +224,11 @@ class ValidatorInvariantsTest(unittest.TestCase):
         self.assertEqual(errs, [])
 
     def test_vendor_name_in_skill_body_fails(self) -> None:
-        samples = ["Antigravity", "Claude", "SmolSwarm", "llama.cpp", "Arena.ai", "Z.ai", "OpenAI", "Anthropic"]
+        samples = [
+            "Antigravity", "Claude", "Codex", "SmolSwarm", "llama.cpp",
+            "Arena.ai", "arena ai", "Z.ai", "vllm", "sglang",
+            "chatgpt", "gemini", "Copilot", "OpenAI", "Anthropic",
+        ]
         for word in samples:
             with self.subTest(word=word), tempfile.TemporaryDirectory() as td:
                 root = _make_valid_root(Path(td))
