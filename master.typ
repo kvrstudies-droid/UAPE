@@ -180,11 +180,12 @@
     } else {
       image(block.asset_rel_path, alt: block.alt_text, ..size)
     }
-    // Scale tall figures down so they can share a page instead of leaving gaps.
+    // Scale tall generated figures down so they can share a page instead of
+    // leaving gaps. Imported images (page scans, photos) keep their size.
     let asset = context {
       let full = draw(width: (block.width_pt * w-scale) * 1pt)
       let max-height = max-figure-height * w-scale
-      if measure(full).height > max-height { draw(height: max-height) } else { full }
+      if inline-svg and measure(full).height > max-height { draw(height: max-height) } else { full }
     }
     if inline-svg {
       // Declarative fences already carry the manuscript's numbered caption.
