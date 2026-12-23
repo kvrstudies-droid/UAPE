@@ -129,7 +129,7 @@ class StudioUI:
                     ui.notify(_t(f.message_key), type="warning")
 
         if c.kind == "text":
-            w = ui.input(label=display_label, value=value or "").classes("w-64").props(f'aria-label="{display_label}"')
+            w = ui.input(label=display_label, value=value or "").classes("w-64").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "length":
@@ -140,7 +140,7 @@ class StudioUI:
             else:
                 shown = str(value or "")
             w = ui.input(label=display_label, value=shown,
-                         placeholder="e.g. 2.5cm").classes("w-40").props(f'aria-label="{display_label}"')
+                         placeholder="e.g. 2.5cm").classes("w-40").props(aria_label_prop(display_label))
 
             def commit_length(e):
                 try:
@@ -154,14 +154,14 @@ class StudioUI:
             w.on_value_change(commit_length)
             return w
         if c.kind == "textarea":
-            w = ui.textarea(label=display_label, value=value or "").classes("w-96").props(f'aria-label="{display_label}"')
+            w = ui.textarea(label=display_label, value=value or "").classes("w-96").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "select":
             options = list(c.options)
             if value is not None and value not in options:
                 options.append(value)  # legacy state value: shown, switchable (never crash)
-            w = ui.select(options=options, value=value, label=display_label).classes("w-56").props(f'aria-label="{display_label}"')
+            w = ui.select(options=options, value=value, label=display_label).classes("w-56").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "number":
@@ -171,11 +171,11 @@ class StudioUI:
             except ValueError:
                 lo_v, hi_v = 0.0, 100000.0
             w = ui.number(label=display_label, value=value, min=lo_v, max=hi_v,
-                          step=1.0 if (isinstance(value, int) or value is None) else 0.1).classes("w-40").props(f'aria-label="{display_label}"')
+                          step=1.0 if (isinstance(value, int) or value is None) else 0.1).classes("w-40").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind in ("checkbox", "toggle"):
-            w = ui.checkbox(display_label, value=bool(value)).props(f'aria-label="{display_label}"')
+            w = ui.checkbox(display_label, value=bool(value)).props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "multiselect":
@@ -184,12 +184,12 @@ class StudioUI:
                 if v not in options:
                     options.append(v)  # legacy state value: shown, switchable (never crash)
             w = ui.select(options=options, value=value or [], label=display_label,
-                          multiple=True).classes("w-64").props(f'aria-label="{display_label}"')
+                          multiple=True).classes("w-64").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "tag":
             w = ui.input(label=display_label, value=", ".join(value or []),
-                         placeholder="comma-separated tags").classes("w-64").props(f'aria-label="{display_label}"')
+                         placeholder="comma-separated tags").classes("w-64").props(aria_label_prop(display_label))
 
             def commit_tags(v):
                 commit([t.strip() for t in (v or "").split(",") if t.strip()])
@@ -198,16 +198,16 @@ class StudioUI:
             return w
         if c.kind == "date":
             w = ui.input(label=display_label, value=value or "",
-                         placeholder="YYYY-MM-DD").classes("w-48").props(f'aria-label="{display_label}"')
+                         placeholder="YYYY-MM-DD").classes("w-48").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value or None))
             return w
         if c.kind == "url":
             w = ui.input(label=display_label, value=value or "",
-                         placeholder="https://...").classes("w-96").props(f'aria-label="{display_label}"')
+                         placeholder="https://...").classes("w-96").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value or None))
             return w
         if c.kind == "color":
-            w = ui.color_input(label=display_label, value=value or "#333333").classes("w-48").props(f'aria-label="{display_label}"')
+            w = ui.color_input(label=display_label, value=value or "#333333").classes("w-48").props(aria_label_prop(display_label))
             w.on_value_change(lambda e: commit(e.value))
             return w
         w = ui.label(f"{display_label}: {value}")
@@ -1001,9 +1001,12 @@ class StudioUI:
     # ==================================================================
     def tab_preview(self):
         col = ui.column().classes("gap-2 p-4 w-full")
-        compile_state: Dict[str, Any] = {"gen": 0}
+        compile_state: Dict[str, Any] = {"gen": 0, "last_key": None, "last_ver": 0}
+        client = ui.context.client
 
         def redraw():
+            if getattr(client, "is_deleted", False):
+                return
             compile_state["gen"] += 1
             my_gen = compile_state["gen"]
             col.clear()
@@ -1015,7 +1018,14 @@ class StudioUI:
                 rep = validate(self.state)
                 n_errors = len(rep.errors)
                 n_warnings = len(rep.warnings)
-                status_text = preview_status_banner(n_errors, None)
+                source = build_typst_source(self.state, out["resolved"])
+                pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
+                page_num = max(1, int(self.state.preview.page))
+                compile_key = (source, pdfa)
+                cached_pdf = EXPORT_DIR / "preview.pdf"
+                already_compiled = compile_state["last_key"] == compile_key and cached_pdf.exists()
+
+                status_text = preview_status_banner(n_errors, True if already_compiled else None)
                 status_label = ui.label(
                     f"Audit status: {self.state.audit.sequence} recorded actions · "
                     f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
@@ -1058,29 +1068,56 @@ class StudioUI:
                 pdf_card = ui.card().classes("w-full")
                 with pdf_card:
                     ui.label("Live compiled PDF (from resolved state)").classes("font-bold")
+                    if already_compiled:
+                        ver = compile_state["last_ver"]
+                        pdf_frame = ui.html(
+                            f'<iframe src="/studio-files/preview.pdf?v={ver}#page={page_num}" '
+                            f'width="100%" height="480px" title="Compiled PDF preview"></iframe>'
+                        ).classes("w-full")
+                        return
                     pdf_frame = ui.html(
                         '<div class="text-sm text-gray-500 p-2">Compiling live PDF…</div>'
                     ).classes("w-full")
 
-                source = build_typst_source(self.state, out["resolved"])
-                pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
-                page_num = max(1, int(self.state.preview.page))
-
                 def _compile_sync() -> bytes:
-                    EXPORT_DIR.mkdir(exist_ok=True)
+                    import tempfile
+
                     from uape_layout.studio.render import compile_typst_pdf
 
-                    typ_path = EXPORT_DIR / "preview.typ"
-                    typ_path.write_text(source, encoding="utf-8")
-                    pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
-                    (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
-                    return pdf_bytes
+                    with tempfile.TemporaryDirectory(prefix="uape-preview-") as tmpdir:
+                        typ_path = Path(tmpdir) / "preview.typ"
+                        typ_path.write_text(source, encoding="utf-8")
+                        return compile_typst_pdf(typ_path, pdfa=pdfa)
+
+                def _write_pdf_atomic(pdf_bytes: bytes) -> None:
+                    import os
+                    import tempfile
+
+                    EXPORT_DIR.mkdir(exist_ok=True)
+                    fd, tmp_name = tempfile.mkstemp(prefix="preview-", suffix=".pdf.tmp", dir=EXPORT_DIR)
+                    try:
+                        with os.fdopen(fd, "wb") as fh:
+                            fh.write(pdf_bytes)
+                            fh.flush()
+                            os.fsync(fh.fileno())
+                        os.replace(tmp_name, EXPORT_DIR / "preview.pdf")
+                    except Exception:
+                        try:
+                            os.unlink(tmp_name)
+                        except OSError:
+                            pass
+                        raise
 
                 async def _compile_async():
+                    if my_gen != compile_state["gen"] or getattr(client, "is_deleted", False):
+                        return
                     try:
-                        await run.io_bound(_compile_sync)
-                        if my_gen != compile_state["gen"]:
+                        pdf_bytes = await run.io_bound(_compile_sync)
+                        if my_gen != compile_state["gen"] or getattr(client, "is_deleted", False):
                             return
+                        _write_pdf_atomic(pdf_bytes)
+                        compile_state["last_key"] = compile_key
+                        compile_state["last_ver"] = my_gen
                         banner = preview_status_banner(n_errors, True)
                         status_label.set_text(
                             f"Audit status: {self.state.audit.sequence} recorded actions · "
@@ -1088,28 +1125,33 @@ class StudioUI:
                             f"Status: {banner}"
                         )
                         pdf_frame.set_content(
-                            f'<iframe src="/studio-files/preview.pdf#page={page_num}" '
+                            f'<iframe src="/studio-files/preview.pdf?v={my_gen}#page={page_num}" '
                             f'width="100%" height="480px" title="Compiled PDF preview"></iframe>'
                         )
                         if self.state.preview.stale:
                             self.write("preview", "preview.refresh", "preview.stale", False)  # fresh now
+                    except RuntimeError:
+                        return
                     except Exception as exc:  # noqa: BLE001
-                        if my_gen != compile_state["gen"]:
+                        if my_gen != compile_state["gen"] or getattr(client, "is_deleted", False):
                             return
                         from uape_layout.studio.render import map_compile_error
 
                         mapped = map_compile_error(str(exc), source)
                         banner = preview_status_banner(n_errors, False)
-                        status_label.set_text(
-                            f"Audit status: {self.state.audit.sequence} recorded actions · "
-                            f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
-                            f"Status: {banner}"
-                        )
-                        pdf_frame.set_content(
-                            f'<div class="text-orange-600">DEGRADED (no live PDF) near '
-                            f'{html_mod.escape(mapped["control"])}: '
-                            f'{html_mod.escape(mapped["message"])}</div>'
-                        )
+                        try:
+                            status_label.set_text(
+                                f"Audit status: {self.state.audit.sequence} recorded actions · "
+                                f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
+                                f"Status: {banner}"
+                            )
+                            pdf_frame.set_content(
+                                f'<div class="text-orange-600">DEGRADED (no live PDF) near '
+                                f'{html_mod.escape(mapped["control"])}: '
+                                f'{html_mod.escape(mapped["message"])}</div>'
+                            )
+                        except RuntimeError:
+                            return
 
                 ui.timer(0.05, _compile_async, once=True)
 
@@ -1322,10 +1364,28 @@ def swap_candidate_order(candidates: List[Dict[str, Any]], index: int, op: str) 
     return rows
 
 
+_LABEL_ACRONYMS = {"seo": "SEO", "og": "OG", "url": "URL", "pdfa": "PDF/A", "utm": "UTM", "id": "ID", "faq": "FAQ", "cta": "CTA"}
+
+
+def aria_label_prop(label: str) -> str:
+    """Return a safely escaped Quasar aria-label prop string."""
+    single_line = " ".join(str(label).splitlines()).strip()
+    return f'aria-label="{html_mod.escape(single_line, quote=True)}"'
+
+
 def human_control_label(control_id: str) -> str:
     """Convert a dotted/bracketed control path into a readable WCAG label."""
     cleaned = control_id.replace("[]", "").replace(".", " · ").replace("_", " ").strip()
-    parts = [p.strip().capitalize() for p in cleaned.split("·") if p.strip()]
+    parts: List[str] = []
+    for raw_part in cleaned.split("·"):
+        words = raw_part.strip().split()
+        if not words:
+            continue
+        rendered = [
+            _LABEL_ACRONYMS.get(w.lower(), w.capitalize() if i == 0 else w.lower())
+            for i, w in enumerate(words)
+        ]
+        parts.append(" ".join(rendered))
     return " — ".join(parts) if parts else control_id
 
 
@@ -1340,18 +1400,18 @@ def preview_status_banner(validation_errors: int, pdf_ok: Optional[bool]) -> str
 
 def make_json_box(placeholder: str = ""):
     """Render escaped preformatted text without NiceGUI's code element (avoids NiceGUI 4.2.0 codehilite_*.css 404)."""
+    def _markup(text: str) -> str:
+        return (
+            '<pre class="font-mono text-xs bg-gray-100 p-2 rounded border '
+            f'overflow-auto max-h-64 whitespace-pre-wrap w-full">{html_mod.escape(text)}</pre>'
+        )
+
     class _JsonBox:
         def __init__(self, initial: str) -> None:
-            self._el = ui.html(
-                f'<pre class="font-mono text-xs bg-gray-100 p-2 rounded border '
-                f'overflow-auto max-h-64 whitespace-pre-wrap w-full">{html_mod.escape(initial)}</pre>'
-            ).classes("w-full")
+            self._el = ui.html(_markup(initial)).classes("w-full")
 
         def set_content(self, text: str) -> None:
-            self._el.set_content(
-                f'<pre class="font-mono text-xs bg-gray-100 p-2 rounded border '
-                f'overflow-auto max-h-64 whitespace-pre-wrap w-full">{html_mod.escape(text)}</pre>'
-            )
+            self._el.set_content(_markup(text))
 
     return _JsonBox(placeholder)
 

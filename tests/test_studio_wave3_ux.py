@@ -58,3 +58,38 @@ def test_human_control_label_avoids_raw_schema_keys() -> None:
     seg_lbl = studio_app.human_control_label("header.segments[].font.weight")
     assert "[]" not in seg_lbl
     assert "weight" in seg_lbl.lower()
+
+    assert "SEO" in studio_app.human_control_label("seo.canonical_url")
+    assert "URL" in studio_app.human_control_label("seo.canonical_url")
+
+
+def test_aria_label_prop_escapes_quotes_and_html() -> None:
+    import studio_app
+
+    prop = studio_app.aria_label_prop('Width "mm" <x>&\nline2')
+    assert prop.startswith('aria-label="') and prop.endswith('"')
+    inner = prop[len('aria-label="') : -1]
+    assert '"' not in inner
+    assert "<" not in inner
+    assert "\n" not in inner
+    assert "&quot;" in inner
+    assert "&lt;" in inner
+    assert "&amp;" in inner
+
+
+def test_studio_app_no_raw_aria_label_interpolation() -> None:
+    from pathlib import Path
+
+    src = Path("studio_app.py").read_text(encoding="utf-8")
+    assert 'aria-label="{display_label}"' not in src
+
+
+def test_tab_preview_guards_client_deletion_and_cache_busts_pdf_iframe() -> None:
+    from pathlib import Path
+
+    src = Path("studio_app.py").read_text(encoding="utf-8")
+    assert "is_deleted" in src
+    assert "?v=" in src
+    assert "last_key" in src
+    assert "os.replace" in src
+
