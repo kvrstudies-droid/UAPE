@@ -385,3 +385,12 @@ def test_fletcher_canvas_has_no_large_empty_bands():
     boxes = list(g.nodes.values()) + [r.label_box for r in g.routes if r.label_box]
     assert min(b.y for b in boxes) <= 10
     assert g.height - max(b.y + b.height for b in boxes) <= 10
+
+
+def test_every_premise_the_ir_accepts_can_be_drawn() -> None:
+    """The IR allows one extra word after "Some"; the drawing must too."""
+    from uape_layout.figure_ir import SyllogismIR
+    from uape_layout.plugin_pipeline import _syllogism_code
+
+    ir = SyllogismIR(premises=["Some red apples are sweet.", "All sweet are food."], terms=["apples", "sweet", "food"])
+    assert "'red apples'" in _syllogism_code(ir)

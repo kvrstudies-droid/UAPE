@@ -830,7 +830,7 @@ def _venn_code(ir: VennIR) -> str:
     return "\n".join(lines) + "\n"
 
 
-_PREMISE = re.compile(r"^(All|No|Some)\s+(\S+)\s+(are not|is not|are|is)\s+(\S+?)\.?$", re.IGNORECASE)
+_PREMISE = re.compile(r"^(All|No|Some)\s+((?:\w+\s+)?\S+)\s+(are not|is not|are|is)\s+(\S+?)\.?$", re.IGNORECASE)
 
 
 def _syllogism_code(ir: SyllogismIR) -> str:
