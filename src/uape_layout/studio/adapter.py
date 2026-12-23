@@ -15,12 +15,15 @@ from .classify import classify_link
 from .metadata import (FallbackRecord, build_jsonld, build_og_tags, build_twitter_tags,
                        resolve_metadata, serp_preview, social_card_preview, validate)
 from .render import emit_document_metadata, preview_strip_svg, render_header_footer_trace
-from .state import StudioState, apply_change
+from .state import StudioState, apply_change, rotate_audit_changes
+
+MAX_AUDIT_CHANGES = 500
 
 
 class OperatorStateAdapter:
-    def __init__(self, state_path: Optional[Path] = None):
+    def __init__(self, state_path: Optional[Path] = None, *, max_audit_changes: int = MAX_AUDIT_CHANGES):
         self.state_path = Path(state_path) if state_path else None
+        self.max_audit_changes = max_audit_changes
         self.state = StudioState()
 
     # ---- persistence (INV-017: UI state = persisted state) ----
@@ -50,16 +53,23 @@ class OperatorStateAdapter:
         return self.state
 
     def save_state(self, state: Optional[StudioState] = None) -> None:
-        if state is not None:
-            self.state = state
+        target_state = self.state if state is None else state
+        rotated, evicted = rotate_audit_changes(target_state, max_entries=self.max_audit_changes)
         if self.state_path:
             import os
             import tempfile
 
-            payload = json.dumps(
-                self.state.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
-            ) + "\n"
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            if evicted:
+                archive_path = self.state_path.with_name(f"{self.state_path.stem}-audit-archive.jsonl")
+                batch = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in evicted)
+                with archive_path.open("a", encoding="utf-8") as afh:
+                    afh.write(batch)
+                    afh.flush()
+                    os.fsync(afh.fileno())
+            payload = json.dumps(
+                rotated.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
+            ) + "\n"
             fd, tmp_name = tempfile.mkstemp(
                 dir=str(self.state_path.parent),
                 prefix=f".{self.state_path.name}.",
@@ -75,6 +85,7 @@ class OperatorStateAdapter:
             except BaseException:
                 tmp_path.unlink(missing_ok=True)
                 raise
+        self.state = rotated
 
     # ---- the single write gate ----
     def set_control(self, *, tab: str, control: str, path: str, value: Any) -> StudioState:

@@ -474,6 +474,20 @@ def apply_change(state: StudioState, *, tab: str, control: str, path: str,
     return state
 
 
+def rotate_audit_changes(state: StudioState, max_entries: int = 500) -> tuple[StudioState, List[Dict[str, Any]]]:
+    """Bound ``audit.changes`` to the newest ``max_entries`` entries without
+    altering the monotonic ``audit.sequence`` counter or adding wall-clock data.
+    Returns ``(rotated_state, evicted_entries)``."""
+    if max_entries <= 0:
+        raise ValueError(f"max_entries must be > 0, got {max_entries}")
+    changes = list(state.audit.changes)
+    if len(changes) <= max_entries:
+        return state, []
+    evicted = changes[:-max_entries]
+    kept = changes[-max_entries:]
+    return set_path(state, "audit.changes", kept), evicted
+
+
 def reset_section(state: StudioState, *, tab: str, section: str, reason: str,
                   actor: str = "operator") -> StudioState:
     """Reset `section` (e.g. "page", "header") to its VISIBLE defaults and
