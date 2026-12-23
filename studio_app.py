@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from nicegui import app, ui
+from nicegui import app, run, ui
 
 from uape_layout.studio.adapter import OperatorStateAdapter
 from uape_layout.studio.controls import CONTROLS, control_by_path
@@ -110,6 +110,7 @@ class StudioUI:
         if value is None and c.default is not None and not isinstance(c.default, (dict, list)):
             value = get_path(self.state, path) if "[]" not in c.path else c.default
         tab_name = c.tab
+        display_label = label or human_control_label(control_id)
 
         def commit(v):
             from uape_layout.studio.validation import validate_field
@@ -128,7 +129,7 @@ class StudioUI:
                     ui.notify(_t(f.message_key), type="warning")
 
         if c.kind == "text":
-            w = ui.input(label=label or c.control_id, value=value or "").classes("w-64")
+            w = ui.input(label=display_label, value=value or "").classes("w-64").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "length":
@@ -138,29 +139,29 @@ class StudioUI:
                 shown = f"{value['value']}{value.get('unit', 'mm')}"
             else:
                 shown = str(value or "")
-            w = ui.input(label=label or c.control_id, value=shown,
-                         placeholder="e.g. 2.5cm").classes("w-40")
+            w = ui.input(label=display_label, value=shown,
+                         placeholder="e.g. 2.5cm").classes("w-40").props(f'aria-label="{display_label}"')
 
             def commit_length(e):
                 try:
                     ln = parse_length(e.value)
                 except LengthError as exc:
                     with ui.context.client:
-                        ui.notify(f"{label or c.control_id}: {exc}", type="negative")
+                        ui.notify(f"{display_label}: {exc}", type="negative")
                     return
                 commit({"value": ln.value, "unit": ln.unit})
 
             w.on_value_change(commit_length)
             return w
         if c.kind == "textarea":
-            w = ui.textarea(label=label or c.control_id, value=value or "").classes("w-96")
+            w = ui.textarea(label=display_label, value=value or "").classes("w-96").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "select":
             options = list(c.options)
             if value is not None and value not in options:
                 options.append(value)  # legacy state value: shown, switchable (never crash)
-            w = ui.select(options=options, value=value, label=label or c.control_id).classes("w-56")
+            w = ui.select(options=options, value=value, label=display_label).classes("w-56").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "number":
@@ -169,12 +170,12 @@ class StudioUI:
                 lo_v, hi_v = float(lo), float(hi)
             except ValueError:
                 lo_v, hi_v = 0.0, 100000.0
-            w = ui.number(label=label or c.control_id, value=value, min=lo_v, max=hi_v,
-                          step=1.0 if (isinstance(value, int) or value is None) else 0.1).classes("w-40")
+            w = ui.number(label=display_label, value=value, min=lo_v, max=hi_v,
+                          step=1.0 if (isinstance(value, int) or value is None) else 0.1).classes("w-40").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind in ("checkbox", "toggle"):
-            w = ui.checkbox(label or c.control_id, value=bool(value))
+            w = ui.checkbox(display_label, value=bool(value)).props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "multiselect":
@@ -182,13 +183,13 @@ class StudioUI:
             for v in (value or []):
                 if v not in options:
                     options.append(v)  # legacy state value: shown, switchable (never crash)
-            w = ui.select(options=options, value=value or [], label=label or c.control_id,
-                          multiple=True).classes("w-64")
+            w = ui.select(options=options, value=value or [], label=display_label,
+                          multiple=True).classes("w-64").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
         if c.kind == "tag":
-            w = ui.input(label=label or c.control_id, value=", ".join(value or []),
-                         placeholder="comma-separated tags").classes("w-64")
+            w = ui.input(label=display_label, value=", ".join(value or []),
+                         placeholder="comma-separated tags").classes("w-64").props(f'aria-label="{display_label}"')
 
             def commit_tags(v):
                 commit([t.strip() for t in (v or "").split(",") if t.strip()])
@@ -196,20 +197,20 @@ class StudioUI:
             w.on_value_change(lambda e: commit_tags(e.value))
             return w
         if c.kind == "date":
-            w = ui.input(label=label or c.control_id, value=value or "",
-                         placeholder="YYYY-MM-DD").classes("w-48")
+            w = ui.input(label=display_label, value=value or "",
+                         placeholder="YYYY-MM-DD").classes("w-48").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value or None))
             return w
         if c.kind == "url":
-            w = ui.input(label=label or c.control_id, value=value or "",
-                         placeholder="https://...").classes("w-96")
+            w = ui.input(label=display_label, value=value or "",
+                         placeholder="https://...").classes("w-96").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value or None))
             return w
         if c.kind == "color":
-            w = ui.color_input(label=label or c.control_id, value=value or "#333333").classes("w-48")
+            w = ui.color_input(label=display_label, value=value or "#333333").classes("w-48").props(f'aria-label="{display_label}"')
             w.on_value_change(lambda e: commit(e.value))
             return w
-        w = ui.label(f"{c.control_id}: {value}")
+        w = ui.label(f"{display_label}: {value}")
         return w
 
     # ---- action controls (audited through the same gate) ----
@@ -673,6 +674,9 @@ class StudioUI:
                 tables.clear()
                 with tables:
                     ui.label("Link candidates (operator decision mandatory)").classes("font-bold")
+                    total_cands = len(self.state.marketing.candidates) + len(self.state.community.candidates)
+                    if total_cands == 0:
+                        ui.label("No link candidates yet — import sources in Tab 2 (Import) first.").classes("text-sm text-gray-500")
                     for kind in ("marketing", "community"):
                         for i, cand in enumerate(getattr(self.state, kind).candidates):
                             with ui.row().classes("items-center gap-2 text-sm"):
@@ -685,6 +689,8 @@ class StudioUI:
                                 self._swap_action("arrange", kind, i, "up", "Up")
                                 self._swap_action("arrange", kind, i, "down", "Down")
                     ui.label("Duplicate resolutions (recorded, never silent)").classes("font-bold")
+                    if not self.state.arrange.duplicates.resolutions:
+                        ui.label("No duplicates recorded yet.").classes("text-sm text-gray-500")
                     for i, res in enumerate(self.state.arrange.duplicates.resolutions):
                         ui.label(f"{res.get('original')} -> {res.get('canonical')} ({res.get('status')})").classes("text-sm")
                     ui.label("Navigation buttons / Tab fields (document tab bar)").classes("font-bold")
@@ -773,12 +779,18 @@ class StudioUI:
                         with ui.card().classes("w-full p-2"):
                             with ui.row().classes("items-center gap-2"):
                                 ui.label(f"Segment {i + 1}").classes("font-bold w-24")
-                                self.audited_action(part, f"{part}.segments", f"{part}.segments",
-                                                    _seg_list(cfg.segments, i, "up"), "Up")
-                                self.audited_action(part, f"{part}.segments", f"{part}.segments",
-                                                    _seg_list(cfg.segments, i, "down"), "Down")
-                                self.audited_action(part, f"{part}.segments", f"{part}.segments",
-                                                    _seg_list(cfg.segments, i, "remove"), "Remove")
+                                up_btn = self.audited_action(part, f"{part}.segments", f"{part}.segments",
+                                                             _seg_list(cfg.segments, i, "up"), "Up")
+                                down_btn = self.audited_action(part, f"{part}.segments", f"{part}.segments",
+                                                               _seg_list(cfg.segments, i, "down"), "Down")
+                                if len(cfg.segments) <= 1 or i == 0:
+                                    up_btn.disable()
+                                if len(cfg.segments) <= 1 or i >= len(cfg.segments) - 1:
+                                    down_btn.disable()
+                                rm_btn = self.audited_action(part, f"{part}.segments", f"{part}.segments",
+                                                             _seg_list(cfg.segments, i, "remove"), "Remove")
+                                if len(cfg.segments) <= 1:
+                                    rm_btn.disable()
                             with ui.row().classes("items-center gap-2"):
                                 self.bind(self, f"{part}.segments[].text", index=i)
                                 self.bind(self, f"{part}.segments[].tokens", index=i)
@@ -881,6 +893,8 @@ class StudioUI:
                     ui.label(f"✓ {c.href}").classes("text-sm text-green-700")
                 if not accepted:
                     ui.label("No links accepted — nothing ships (candidates are never auto-published).").classes("text-sm")
+                    if not cands:
+                        ui.button("Go to 2 Import", on_click=lambda: self.tab_switch("2 Import")).classes("bg-gray-200")
                 self.audited_action(kind, f"{kind}.reset", kind, {"_reset": True},
                                     f"Reset {kind} (audited)")
 
@@ -935,14 +949,14 @@ class StudioUI:
                             "schema.publisher.logo", "schema.date_published", "schema.date_modified",
                             "schema.main_entity", "schema.in_language"):
                     self.bind(self, cid)
-                jsonld_box = ui.code("").classes("text-xs w-full bg-gray-100")
+                jsonld_box = make_json_box("JSON-LD preview")
 
             with ui.column().classes("gap-2 w-96"):
                 ui.label("D · Document Metadata").classes("text-lg font-bold")
                 for cid in ("doc_meta.title", "doc_meta.description", "doc_meta.date",
                             "doc_meta.rights", "doc_meta.identifier", "doc_meta.pdfa"):
                     self.bind(self, cid)
-                doc_box = ui.code("").classes("text-xs w-full bg-gray-100")
+                doc_box = make_json_box("Document metadata preview")
 
         def redraw_previews():
             out = self.adapter.derive(document_title=self.state.doc_meta.title or "Untitled Document",
@@ -987,9 +1001,11 @@ class StudioUI:
     # ==================================================================
     def tab_preview(self):
         col = ui.column().classes("gap-2 p-4 w-full")
-        state_row = ui.row()
+        compile_state: Dict[str, Any] = {"gen": 0}
 
         def redraw():
+            compile_state["gen"] += 1
+            my_gen = compile_state["gen"]
             col.clear()
             with col:
                 ui.label("Preview (read-only — reflect resolved output)").classes("text-xl font-bold")
@@ -997,12 +1013,14 @@ class StudioUI:
                                           current_url=self.state.seo.canonical_url or "https://example.invalid/doc",
                                           default_social_image=self.state.social.og.image)
                 rep = validate(self.state)
-                banner = "DEGRADED" if rep.errors else "READY"
-                with state_row:
-                    pass
-                ui.label(f"Audit status: {self.state.audit.sequence} recorded actions · "
-                         f"Diagnostics: {len(rep.errors)} errors / {len(rep.warnings)} warnings · "
-                         f"Status: {banner}").classes("text-sm")
+                n_errors = len(rep.errors)
+                n_warnings = len(rep.warnings)
+                status_text = preview_status_banner(n_errors, None)
+                status_label = ui.label(
+                    f"Audit status: {self.state.audit.sequence} recorded actions · "
+                    f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
+                    f"Status: {status_text}"
+                ).classes("text-sm")
                 if self.state.preview.stale:
                     ui.label("⚠ Geometry changed since the last preview — output may be stale. "
                              "Compile or refresh to mark fresh.").classes(
@@ -1040,31 +1058,61 @@ class StudioUI:
                 pdf_card = ui.card().classes("w-full")
                 with pdf_card:
                     ui.label("Live compiled PDF (from resolved state)").classes("font-bold")
-                    pdf_frame = ui.html("").classes("w-full")
+                    pdf_frame = ui.html(
+                        '<div class="text-sm text-gray-500 p-2">Compiling live PDF…</div>'
+                    ).classes("w-full")
 
-                def compile_pdf():
-                    source = ""
+                source = build_typst_source(self.state, out["resolved"])
+                pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
+                page_num = max(1, int(self.state.preview.page))
+
+                def _compile_sync() -> bytes:
+                    EXPORT_DIR.mkdir(exist_ok=True)
+                    from uape_layout.studio.render import compile_typst_pdf
+
+                    typ_path = EXPORT_DIR / "preview.typ"
+                    typ_path.write_text(source, encoding="utf-8")
+                    pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
+                    (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
+                    return pdf_bytes
+
+                async def _compile_async():
                     try:
-                        EXPORT_DIR.mkdir(exist_ok=True)
-                        from uape_layout.studio.render import compile_typst_pdf
-
-                        source = build_typst_source(self.state, out["resolved"])
-                        (EXPORT_DIR / "preview.typ").write_text(source, encoding="utf-8")
-                        pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
-                        pdf_bytes = compile_typst_pdf(EXPORT_DIR / "preview.typ", pdfa=pdfa)
-                        (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
+                        await run.io_bound(_compile_sync)
+                        if my_gen != compile_state["gen"]:
+                            return
+                        banner = preview_status_banner(n_errors, True)
+                        status_label.set_text(
+                            f"Audit status: {self.state.audit.sequence} recorded actions · "
+                            f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
+                            f"Status: {banner}"
+                        )
                         pdf_frame.set_content(
-                            f'<iframe src="/studio-files/preview.pdf" width="100%" height="480px"></iframe>')
+                            f'<iframe src="/studio-files/preview.pdf#page={page_num}" '
+                            f'width="100%" height="480px" title="Compiled PDF preview"></iframe>'
+                        )
                         if self.state.preview.stale:
                             self.write("preview", "preview.refresh", "preview.stale", False)  # fresh now
                     except Exception as exc:  # noqa: BLE001
+                        if my_gen != compile_state["gen"]:
+                            return
                         from uape_layout.studio.render import map_compile_error
-                        mapped = map_compile_error(str(exc), source)
-                        pdf_frame.set_content(f'<div class="text-orange-600">DEGRADED (no live PDF) near '
-                                              f'{html_mod.escape(mapped["control"])}: '
-                                              f'{html_mod.escape(mapped["message"])}</div>')
 
-                compile_pdf()
+                        mapped = map_compile_error(str(exc), source)
+                        banner = preview_status_banner(n_errors, False)
+                        status_label.set_text(
+                            f"Audit status: {self.state.audit.sequence} recorded actions · "
+                            f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
+                            f"Status: {banner}"
+                        )
+                        pdf_frame.set_content(
+                            f'<div class="text-orange-600">DEGRADED (no live PDF) near '
+                            f'{html_mod.escape(mapped["control"])}: '
+                            f'{html_mod.escape(mapped["message"])}</div>'
+                        )
+
+                ui.timer(0.05, _compile_async, once=True)
+
         self.refresh_hooks.append(redraw)
         redraw()
 
@@ -1085,6 +1133,9 @@ class StudioUI:
                 targets_box.clear()
                 with targets_box:
                     ui.label("Targets").classes("font-bold")
+                    if not self.state.publish.targets:
+                        ui.label("No publish targets configured yet. Exports still write locally to "
+                                 f"{EXPORT_DIR}/ with an evidence receipt.").classes("text-sm text-gray-500")
                     for i, t in enumerate(self.state.publish.targets):
                         with ui.row().classes("items-center gap-2"):
                             self.bind(self, "publish.targets[].enabled", index=i)
@@ -1093,7 +1144,7 @@ class StudioUI:
 
             self.refresh_hooks.append(redraw_targets)
             redraw_targets()
-            evidence = ui.code("").classes("text-xs bg-gray-100 w-full")
+            evidence = make_json_box("Export evidence receipt")
 
             def do_export():
                 out = self.adapter.derive(
@@ -1179,7 +1230,11 @@ class StudioUI:
                 ui.notify("Retry only valid when state=uncertain and re-query confirms non-receipt "
                           "(current state: draft — no retry possible)", type="warning")
 
-            ui.button("Retry (uncertain only)", on_click=do_retry)
+            retry_btn = ui.button("Retry (uncertain only)", on_click=do_retry).props(
+                'aria-label="Retry (only available when publication state is uncertain)"'
+            )
+            retry_btn.disable()
+            retry_btn.tooltip("Available only when backend publication state is uncertain")
 
 
 # --------------------------------------------------------------------------
@@ -1265,6 +1320,40 @@ def swap_candidate_order(candidates: List[Dict[str, Any]], index: int, op: str) 
     for pos, row in enumerate(rows):
         row["order"] = pos
     return rows
+
+
+def human_control_label(control_id: str) -> str:
+    """Convert a dotted/bracketed control path into a readable WCAG label."""
+    cleaned = control_id.replace("[]", "").replace(".", " · ").replace("_", " ").strip()
+    parts = [p.strip().capitalize() for p in cleaned.split("·") if p.strip()]
+    return " — ".join(parts) if parts else control_id
+
+
+def preview_status_banner(validation_errors: int, pdf_ok: Optional[bool]) -> str:
+    """Honest preview status: never READY until live PDF compilation succeeds."""
+    if pdf_ok is None:
+        return "COMPILING"
+    if validation_errors > 0 or not pdf_ok:
+        return "DEGRADED"
+    return "READY"
+
+
+def make_json_box(placeholder: str = ""):
+    """Render escaped preformatted text without NiceGUI's code element (avoids NiceGUI 4.2.0 codehilite_*.css 404)."""
+    class _JsonBox:
+        def __init__(self, initial: str) -> None:
+            self._el = ui.html(
+                f'<pre class="font-mono text-xs bg-gray-100 p-2 rounded border '
+                f'overflow-auto max-h-64 whitespace-pre-wrap w-full">{html_mod.escape(initial)}</pre>'
+            ).classes("w-full")
+
+        def set_content(self, text: str) -> None:
+            self._el.set_content(
+                f'<pre class="font-mono text-xs bg-gray-100 p-2 rounded border '
+                f'overflow-auto max-h-64 whitespace-pre-wrap w-full">{html_mod.escape(text)}</pre>'
+            )
+
+    return _JsonBox(placeholder)
 
 
 def link_candidate_select_options(kind: str) -> List[str]:

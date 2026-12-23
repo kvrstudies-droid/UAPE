@@ -126,8 +126,8 @@ def preview_strip_svg(state: StudioState, part: str, width: int = 600, height: i
     x = 6
     for seg in cfg.segments:
         text = (seg.text or "").upper() if seg.uppercase else (seg.text or "")
-        toks = "".join(f"[{t}]" for t in seg.tokens)
-        label = escape((text + toks) or "·")
+        toks = " ".join(f"[{t}]" for t in seg.tokens)
+        label = escape(" ".join(p for p in (text, toks) if p) or "·")
         color = escape(seg.color)
         weight = "bold" if seg.font.weight == "bold" else "normal"
         style = "italic" if seg.font.style == "italic" else "normal"
@@ -361,8 +361,10 @@ def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
 
 
 def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) -> str:
-    """Live page diagram: paper box + margins + bleed (no compile)."""
+    """Live page diagram: paper box (orientation + trim aspect ratio), margins,
+    binding gutter, and bleed (no compile)."""
     p = state.page
+
     def _len(v) -> float:
         if isinstance(v, Length):
             return v.mm()
@@ -378,19 +380,44 @@ def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) ->
         except ValueError:
             return 0.0
 
-    scale = min(width / 230, height / 300)
+    tw = max(_len(p.trim.width), 1.0)
+    th = max(_len(p.trim.height), 1.0)
+    if p.orientation == "landscape" and tw < th:
+        tw, th = th, tw
+    elif p.orientation == "portrait" and tw > th:
+        tw, th = th, tw
+
+    pad = 16.0
+    scale = min((width - 2 * pad) / tw, (height - 2 * pad) / th)
+    pw = tw * scale
+    ph = th * scale
+    px = (width - pw) / 2.0
+    py = (height - ph) / 2.0
+
     mt = _len(p.margin.top) * scale
     mb = _len(p.margin.bottom) * scale
     ml = _len(p.margin.inside) * scale
     mr = _len(p.margin.outside) * scale
+    gut = max(_len(p.margin.gutter), 0.0) * scale
     bt = _len(p.bleed.top) * scale
     bl = _len(p.bleed.inside) * scale
+
+    gutter_rect = ""
+    if gut > 0:
+        gutter_rect = (
+            f'<rect data-role="gutter" x="{px + ml:.2f}" y="{py:.2f}" '
+            f'width="{gut:.2f}" height="{ph:.2f}" fill="#fde68a" fill-opacity="0.55" stroke="#d97706" stroke-dasharray="2 2"/>'
+        )
+    content_x = px + ml + gut
+    content_w = max(pw - ml - mr - gut, 1.0)
+    content_h = max(ph - mt - mb, 1.0)
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">'
-        f'<rect x="10" y="10" width="{width - 20}" height="{height - 20}" fill="#fff" stroke="#333"/>'
-        f'<rect x="{10 - bl}" y="{10 - bt}" width="{width - 20 + 2 * bl}" height="{height - 20 + 2 * bt}" '
+        f'<rect data-role="paper" x="{px:.2f}" y="{py:.2f}" width="{pw:.2f}" height="{ph:.2f}" fill="#fff" stroke="#333"/>'
+        f'<rect data-role="bleed" x="{px - bl:.2f}" y="{py - bt:.2f}" width="{pw + 2 * bl:.2f}" height="{ph + 2 * bt:.2f}" '
         f'fill="none" stroke="#c33" stroke-dasharray="3 2"/>'
-        f'<rect x="{10 + ml}" y="{10 + mt}" width="{width - 20 - ml - mr}" height="{height - 20 - mt - mb}" '
+        f'{gutter_rect}'
+        f'<rect data-role="content" x="{content_x:.2f}" y="{py + mt:.2f}" width="{content_w:.2f}" height="{content_h:.2f}" '
         f'fill="#eef3f8" stroke="#79a"/>'
         f'<text x="{width / 2}" y="{height / 2}" text-anchor="middle" font-size="10" fill="#555">'
         f'{escape(p.media)} / {escape(p.orientation)}</text></svg>'
