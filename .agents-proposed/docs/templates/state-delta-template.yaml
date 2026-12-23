@@ -1,0 +1,27 @@
+# Optional Tier 2-3 template - not required for Tier 0-1 tasks.
+# Append-only blackboard delta format (see .agents/skills/execution-physics/SKILL.md).
+deltas:
+  - gate: "G1" # G0..G6
+    role: "product-domain-framer" # canonical role name
+    lens: "L1A" # L0..L6C
+    status: "PROPOSED" # PROPOSED | APPROVED | VETOED | RISK_ACCEPTED | VERIFIED | BLOCKED
+    artifact_id: "FRM-01"
+    doc_citations:
+      - "<Library/Standard vX.Y - Official URL (YYYY-MM-DD)>"
+    summary: |
+      <Concise rationale, unified diff summary, or verbatim exit-code receipt>
+    blocking_issues: "none"
+    next_role: "doc-grounder"
+
+# Freeze and distill superseded drafts / resolved VETOED turns into one checkpoint
+# when Tier 3 nears the active Runtime Profile context cap. Re-read Git afterward.
+compaction_checkpoint:
+  checkpoint_id: "RATIFIED_CHECKPOINT_v1"
+  git_branch_and_sha: "<branch>@<short-sha>"
+  active_gate: "<G0..G6>"
+  ratified_artifacts:
+    - "<path or artifact_id>"
+  superseded_or_resolved_summary: |
+    <Compact summary of closed drafts and resolved issues>
+  open_risks_or_decisions: "none"
+  next_atomic_objective: "<single concrete next turn>"

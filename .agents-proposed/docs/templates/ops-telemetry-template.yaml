@@ -1,0 +1,42 @@
+# Optional Tier 2-3 template - not required for Tier 0-1 tasks.
+# Vendor-neutral observability & resilience contract (L6A - sre-release-captain).
+service_or_component: "<name>"
+metric_owner: "<human-owner-handle>"
+
+logging:
+  format: "json-lines"
+  correlation_id_field: "trace_id"
+  red_data_redaction_rules:
+    - "Strip auth headers, tokens, API keys, passwords, and unnecessary PII"
+
+health_probes:
+  liveness: "<path/cmd - process alive, no external deps>"
+  readiness: "<path/cmd - dependencies reachable>"
+
+opentelemetry:
+  semconv_version: "1.46.0"
+  semconv_ref: "https://opentelemetry.io/docs/specs/semconv/"
+  genai_semconv_applicable: false
+  # GenAI semantic conventions are Development status (unstable) - always pin schema_url!
+  genai_repo_ref: "https://github.com/open-telemetry/semantic-conventions-genai"
+  genai_pinned_schema_url: "<https://opentelemetry.io/schemas/semconv-genai-dev/X.Y.Z-dev or N/A>"
+
+slos_and_alerts:
+  # Never invent fictional SLOs; record measured targets or mark N/A.
+  - signal: "<error_rate | latency_p95 | saturation | quota_burn | health_fail>"
+    threshold: "<measured threshold or N/A>"
+    alert_route: "<channel/owner>"
+    runbook_step: "<exact link or command>"
+
+resilience:
+  timeouts: "<bounded duration per outbound call>"
+  retries: "<max attempts, exponential backoff + jitter, idempotent ops only>"
+  circuit_breaker: "<open threshold, half-open probe, fallback>"
+  bulkhead_and_rate_limit: "<max concurrency / per-caller limit>"
+  graceful_shutdown: "<stop intake -> drain timeout -> flush telemetry>"
+
+drift_and_feedback_signals:
+  user_feedback_capture: "<thumbs / override / escalation signal or N/A>"
+  schema_or_refusal_rate_metric: "<metric name or N/A>"
+  regression_trace_collection: "<redacted capture rule or N/A>"
+  distribution_shift_check: "<periodic check or N/A>"
