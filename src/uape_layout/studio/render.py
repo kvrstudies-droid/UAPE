@@ -7,7 +7,7 @@ recorded fallback.  No template-injected content bypasses state.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from xml.sax.saxutils import escape
 
 from .registry import NUMBERING_PATTERNS
@@ -176,10 +176,18 @@ def resolve_export_target(directory: str, filename: str, *, allowed_root: Option
 
 def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
     """Compile a Typst source file honoring FA-1.0.0 (vendored fonts only,
-    ignore_system_fonts=True, optional PDF/A-2u archival standard)."""
+    ignore_system_fonts=True, optional PDF/A-2u archival standard).
+
+    Compiled bytes pass through :func:`uape_layout.pdf_bleedbox.insert_bleedbox`
+    so every PDF this engine produces (studio preview AND export, plain AND
+    PDF/A-2u) carries the literal ``/BleedBox`` primitive — Typst 0.15.2
+    writes MediaBox/TrimBox only (issue #26).  Idempotent, deterministic,
+    fail-closed on unexpected writer structure.
+    """
     import typst
 
     from ..font_assurance import FONTS_DIR
+    from ..pdf_bleedbox import insert_bleedbox
 
     kwargs: Dict[str, Any] = {
         "font_paths": [str(FONTS_DIR.resolve())],
@@ -187,7 +195,7 @@ def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
     }
     if pdfa:
         kwargs["pdf_standards"] = ["a-2u"]
-    return typst.compile(str(typ_path), **kwargs)
+    return insert_bleedbox(typst.compile(str(typ_path), **kwargs))
 
 
 def _q(s: Any) -> str:
@@ -391,8 +399,8 @@ def page_diagram_svg(state: StudioState, width: int = 240, height: int = 320) ->
     scale = min((width - 2 * pad) / tw, (height - 2 * pad) / th)
     pw = tw * scale
     ph = th * scale
-    px = (width - pw) / 2.0
-    py = (height - ph) / 2.0
+    px = (width - pw) / 2
+    py = (height - ph) / 2
 
     mt = _len(p.margin.top) * scale
     mb = _len(p.margin.bottom) * scale

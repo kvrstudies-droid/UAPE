@@ -1,0 +1,203 @@
+"""Issue #26 acceptance tests — /BleedBox primitive inserted into Typst PDFs.
+
+Typst 0.15.2 writes /MediaBox (trim + bleed) and /TrimBox but never
+/BleedBox; ``uape_layout.pdf_bleedbox.insert_bleedbox`` closes that gap with
+a pure-stdlib incremental update (option 1 — no new dependency, so no
+dependency scorecard is required).  Every test below compiles REAL Typst
+output (pinned 0.15.2 via the ``typst`` wheel) — the raw-update approach is
+proven against the shipped writer, not synthetic fixtures alone.
+"""
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from uape_layout.pdf_bleedbox import insert_bleedbox
+
+MM_TO_PT = 72.0 / 25.4
+
+BLEED_PAGE = (
+    b'#set page(paper: "a4", margin: 2cm, numbering: "1", '
+    b'bleed: (top: 3mm, bottom: 3mm, left: 3mm, right: 3mm))\n'
+)
+NOBLEED_PAGE = b'#set page(paper: "a4", margin: 2cm, numbering: "1")\n'
+
+
+def _compile(source: bytes) -> bytes:
+    typst = pytest.importorskip("typst")
+    pdf, warnings = typst.compile_with_warnings(source)
+    assert pdf.startswith(b"%PDF")
+    return pdf
+
+
+def _page_dicts(data: bytes) -> list[bytes]:
+    """Latest-definition page dictionaries (/Type/Page), line-anchored scan
+    with last-wins semantics — mirroring how readers resolve incremental
+    updates and how the module itself scans."""
+    dicts: dict[int, bytes] = {}
+    for m in re.finditer(rb"(?m)^(\d+) (\d+) obj$", data):
+        dm = re.match(rb"\s*(<<.*?>>)", data[m.end():], re.S)
+        if dm:
+            dicts[int(m.group(1))] = dm.group(1)
+    return [d for d in dicts.values() if re.search(rb"/Type\s*/Page(?![a-zA-Z])", d)]
+
+
+def _box(data: bytes, name: str) -> tuple[float, ...]:
+    m = re.search(re.escape(name.encode()) + rb"\s*\[([^\]]*)\]", data)
+    assert m, f"{name} missing"
+    return tuple(float(x) for x in m.group(1).split())
+
+
+def test_typst_output_gains_bleedbox_equal_to_mediabox():
+    pdf = _compile(BLEED_PAGE + b"= BleedBox probe\nbody\n")
+    assert b"/BleedBox" not in pdf  # preconditions from issue #26's probe table
+    assert b"/TrimBox" in pdf
+
+    out = insert_bleedbox(pdf)
+
+    pages = _page_dicts(out)
+    assert len(pages) == 1
+    media = _box(pages[0], "/MediaBox")
+    trim = _box(pages[0], "/TrimBox")
+    bleed = _box(pages[0], "/BleedBox")
+    assert bleed == media  # Typst media box IS the bleed box (trim + bleed)
+    assert trim[2] - trim[0] == pytest.approx(210.0 * MM_TO_PT, abs=0.01)
+    assert bleed[2] - bleed[0] == pytest.approx(216.0 * MM_TO_PT, abs=0.01)
+    assert bleed[3] - bleed[1] == pytest.approx(303.0 * MM_TO_PT, abs=0.01)
+
+
+def test_issue26_probe_values_reproduced():
+    """The exact numbers recorded in issue #26 (A4 + 3 mm bleed) must hold."""
+    pdf = _compile(BLEED_PAGE + b"probe\n")
+    pages = _page_dicts(pdf)
+    assert [round(v, 5) for v in _box(pages[0], "/MediaBox")] == [0.0, 0.0, 612.28345, 858.89764]
+    assert [round(v, 6) for v in _box(pages[0], "/TrimBox")] == [8.503937, 8.503967, 603.77954, 850.3937]
+
+
+def test_bleed_zero_case_bleedbox_equals_trimbox():
+    pdf = _compile(NOBLEED_PAGE + b"no bleed\n")
+    assert b"/TrimBox" not in pdf or _box(_page_dicts(pdf)[0], "/TrimBox") == _box(_page_dicts(pdf)[0], "/MediaBox")
+
+    out = insert_bleedbox(pdf)
+    page = _page_dicts(out)[0]
+    bleed = _box(page, "/BleedBox")
+    media = _box(page, "/MediaBox")
+    assert bleed == media  # == trim when bleed is 0 (TrimBox absent -> media == trim)
+    if b"/TrimBox" in page:
+        assert bleed == _box(page, "/TrimBox")
+
+
+def test_multipage_all_pages_get_bleedbox():
+    body = (BLEED_PAGE + b"page one\n#pagebreak()\npage two\n#pagebreak()\npage three\n")
+    out = insert_bleedbox(_compile(body))
+    pages = _page_dicts(out)
+    assert len(pages) == 3
+    for page in pages:
+        assert b"/BleedBox" in page
+        assert _box(page, "/BleedBox") == _box(page, "/MediaBox")
+
+
+def test_original_bytes_preserved_prefix_and_appended_update():
+    pdf = _compile(BLEED_PAGE + b"probe\n")
+    out = insert_bleedbox(pdf)
+    assert out.startswith(pdf)  # pure append: original file untouched
+    assert out.count(b"startxref") == pdf.count(b"startxref") + 1
+    assert b"%% UAPE BleedBox incremental update" in out
+    assert out.rstrip().endswith(b"%%EOF")
+
+
+def test_xref_offsets_resolve_to_object_headers():
+    """Structural proof without pypdf: every new xref entry points at its
+    own 'N G obj' header, and the new startxref points at the new xref."""
+    pdf = _compile(BLEED_PAGE + b"page one\n#pagebreak()\npage two\n")
+    out = insert_bleedbox(pdf)
+
+    xref_off = int(re.findall(rb"startxref\s+(\d+)", out)[-1])
+    assert out[xref_off:xref_off + 4] == b"xref"
+    section = out[xref_off:]
+    for num, offset in re.findall(rb"(\d+) 1\n(\d{10}) \d{5} n", section):
+        off = int(offset)
+        header = b"%d 0 obj" % int(num)
+        assert out[off:off + len(header)] == header
+    trailer = re.search(rb"trailer\s*(<<.*?>>)", section, re.S)
+    assert b"/Root" in trailer.group(1)  # same catalog reference as the original
+
+
+def test_idempotent_and_deterministic():
+    pdf = _compile(BLEED_PAGE + b"probe\n")
+    first = insert_bleedbox(pdf)
+    assert insert_bleedbox(pdf) == first  # deterministic: same input, same bytes
+    assert insert_bleedbox(first) == first  # idempotent: already-stamped input unchanged
+
+
+def test_structural_garbage_fails_closed():
+    with pytest.raises(ValueError):
+        insert_bleedbox(b"not a pdf at all")
+    with pytest.raises(ValueError):
+        insert_bleedbox(b"%PDF-1.7\ntrailer<</Size 1/Root 1 0 R>>\nstartxref\n0\n%%EOF\n")
+    with pytest.raises(ValueError):
+        # object scan integrity: /Size disagrees with the object map
+        pdf = _compile(BLEED_PAGE + b"x\n")
+        broken = re.sub(rb"/Size \d+", b"/Size 9999", pdf, count=1)
+        assert b"/Size 9999" in broken
+        insert_bleedbox(broken)
+
+
+def test_pdfa_output_also_gains_bleedbox():
+    """The PDF/A-2u export path uses the same classic writer structure
+    (probed: no /ObjStm, no xref streams) — the primitive must land there too."""
+    typst = pytest.importorskip("typst")
+    pdf, _warnings = typst.compile_with_warnings(
+        NOBLEED_PAGE + b"pdfa probe\n", pdf_standards=["a-2u"]
+    )
+    assert b"/BleedBox" not in pdf
+    out = insert_bleedbox(pdf)
+    page = _page_dicts(out)[0]
+    assert _box(page, "/BleedBox") == _box(page, "/MediaBox")
+
+
+def test_nonuniform_bleed_bleedbox_matches_evidence_per_side():
+    """Non-uniform bleed: Typst's MediaBox is trim inflated ONLY where bleed
+    > 0 (probe: top-only 3 mm -> width stays 210 mm, height 300 mm) — which
+    is exactly how pdf_boxes() computes bleedbox_mm per side."""
+    top_only = (
+        b'#set page(paper: "a4", margin: 2cm, numbering: "1", '
+        b'bleed: (top: 3mm))\nprobe\n'
+    )
+    out = insert_bleedbox(_compile(top_only))
+    page = _page_dicts(out)[0]
+    media = _box(page, "/MediaBox")
+    trim = _box(page, "/TrimBox")
+    bleed = _box(page, "/BleedBox")
+    assert bleed == media
+    assert (media[2] - media[0]) == pytest.approx(210.0 * MM_TO_PT, abs=0.01)
+    assert (media[3] - media[1]) == pytest.approx(300.0 * MM_TO_PT, abs=0.01)
+    assert (trim[3] - trim[1]) == pytest.approx(297.0 * MM_TO_PT, abs=0.01)
+
+
+def test_bleedbox_matches_evidence_boxes_from_typed_state():
+    """Acceptance criterion 1: the inserted /BleedBox matches the
+    ``boxes.bleedbox_mm`` the export writes into evidence.json."""
+    from uape_layout.studio.render import pdf_boxes
+    from uape_layout.studio.state import StudioState, set_path
+
+    state = StudioState()
+    for side in ("top", "bottom", "inside", "outside"):
+        state = set_path(state, f"page.bleed.{side}", {"value": 3.0, "unit": "mm"})
+    boxes = pdf_boxes(state)
+    assert boxes["bleedbox_mm"] == [216.0, 303.0]
+    assert boxes["trimbox_mm"] == [210.0, 297.0]
+
+    # the emitter emits exactly this page setup for that state (bleed > 0)
+    out = insert_bleedbox(_compile(BLEED_PAGE + b"probe\n"))
+    page = _page_dicts(out)[0]
+    bleed = _box(page, "/BleedBox")
+    trim = _box(page, "/TrimBox")
+
+    expected_bleed_w = boxes["bleedbox_mm"][0] * MM_TO_PT
+    expected_bleed_h = boxes["bleedbox_mm"][1] * MM_TO_PT
+    assert bleed[2] - bleed[0] == pytest.approx(expected_bleed_w, abs=0.05)
+    assert bleed[3] - bleed[1] == pytest.approx(expected_bleed_h, abs=0.05)
+    assert trim[2] - trim[0] == pytest.approx(boxes["trimbox_mm"][0] * MM_TO_PT, abs=0.05)
+    assert trim[3] - trim[1] == pytest.approx(boxes["trimbox_mm"][1] * MM_TO_PT, abs=0.05)
