@@ -5,15 +5,18 @@ outlines and positions come from the drawn ink. Nothing here uses the
 renderer's own geometry, so the tests can disagree with it.
 """
 import functools
+import io
 import json
 import random
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import numpy as np
 import pytest
 import typst
+from PIL import Image
 
 from uape_layout.markdown_figures import (
     CHART_MAX_HEIGHT, _font_paths, figure_expected_labels, figure_semantic_summary, render_markdown_figure,
@@ -33,6 +36,7 @@ class Ink:
     y0: float
     x1: float
     y1: float
+    outlines: tuple = field(default=(), compare=False, repr=False)  # (path, x, y, flip)
 
     def overlaps(self, other):
         return min(self.x1, other.x1) - max(self.x0, other.x0) > 0.2 and min(self.y1, other.y1) - max(self.y0, other.y0) > 0.2
@@ -73,6 +77,7 @@ def _shape(points):
 
 
 def _glyphs(svg):
+    """(document, glyph id -> outline points)."""
     root = ET.fromstring(svg)
     return root, {s.get("id"): _path_points(s.find(f"{SVG}path").get("d")) for s in root.iter(f"{SVG}symbol") if s.find(f"{SVG}path") is not None}
 
@@ -108,6 +113,7 @@ def _shift(transform):
 def _drawn(svg):
     """(printed text lines, coloured bars, canvas width, canvas height)."""
     root, glyphs = _glyphs(svg)
+    paths = {s.get("id"): s.find(f"{SVG}path").get("d") for s in root.iter(f"{SVG}symbol") if s.find(f"{SVG}path") is not None}
     width, height = (float(v) for v in root.get("viewBox").split()[2:])
     lines, bars = [], []
 
@@ -117,7 +123,7 @@ def _drawn(svg):
             tx, ty, flip = _shift(child.get("transform"))
             uses = child.findall(f"{SVG}use")
             if uses:
-                text, sizes, xs, ys = "", [], [], []
+                text, sizes, xs, ys, outlines = "", [], [], [], []
                 for use in uses:
                     points = glyphs.get(use.get(HREF)[1:])
                     if not points:
@@ -125,10 +131,11 @@ def _drawn(svg):
                     char, size = _read(points)
                     text += char
                     sizes.append(size)
+                    outlines.append((paths[use.get(HREF)[1:]], dx + tx + float(use.get("x", 0)), dy + ty + flip * float(use.get("y", 0)), flip))
                     xs += [dx + tx + float(use.get("x", 0)) + x for x, _ in points]
                     ys += [dy + ty + flip * (float(use.get("y", 0)) + y) for _, y in points]
                 if xs:
-                    runs.append((dy + ty, Ink(text, max(sizes), min(xs), min(ys), max(xs), max(ys))))
+                    runs.append((dy + ty, Ink(text, max(sizes), min(xs), min(ys), max(xs), max(ys), tuple(outlines))))
             elif child.tag == f"{SVG}g":
                 visit(child, dx + tx, dy + ty)
             elif child.tag == f"{SVG}path" and child.get("fill") not in ("none", "#ffffff"):
@@ -147,6 +154,7 @@ def _drawn(svg):
             lines.append(Ink(
                 "".join(r.text for r in parts), round(max(r.size for r in parts), 2),
                 min(r.x0 for r in parts), min(r.y0 for r in parts), max(r.x1 for r in parts), max(r.y1 for r in parts),
+                sum((r.outlines for r in parts), ()),
             ))
 
     visit(root, 0, 0)
@@ -176,6 +184,30 @@ def _overlapping(lines):
     return [(a.text, b.text) for i, a in enumerate(lines) for b in lines[i + 1:] if a.overlaps(b)]
 
 
+def _touching(svg):
+    """Printed lines whose ink meets another line's ink, at 8 pixels per point.
+
+    Boxes are too strict here: the signs under one Telugu line may sit in the
+    gaps of the next without touching it.
+    """
+    lines, _, width, height = _drawn(svg)
+    close = [(i, j) for i, a in enumerate(lines) for j, b in enumerate(lines[i + 1:], i + 1)
+             if min(a.x1, b.x1) >= max(a.x0, b.x0) and min(a.y1, b.y1) >= max(a.y0, b.y0)]
+    if not close:
+        return []
+    pages = []
+    drawn = sorted({i for pair in close for i in pair})
+    for line in (lines[i] for i in drawn):
+        shapes = "".join(f'<path transform="translate({x} {y}) scale(1 {flip})" d="{d}"/>' for d, x, y, flip in line.outlines)
+        page = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}pt" height="{height}pt">{shapes}</svg>'
+        pages.append(f'#image(bytes({json.dumps(page)}), format: "svg", width: {width}pt)')
+    source = f"#set page(width: {width}pt, height: {height}pt, margin: 0pt)\n" + "\n#pagebreak()\n".join(pages)
+    images = typst.compile(source.encode(), format="png", ppi=576)
+    ink = {i: np.asarray(Image.open(io.BytesIO(png)).convert("L")) < 110 for i, png in zip(drawn, images)}
+    assert all(page.any() for page in ink.values())
+    return [(lines[i].text, lines[j].text) for i, j in close if (ink[i] & ink[j]).any()]
+
+
 BRANCHES = [("CSE", 86), ("ECE", 79), ("MECH", 72), ("CIVIL", 68)]
 MONTHS = [("Jan", 1240), ("Feb", 1185), ("Mar", 1322), ("Apr", 1410), ("May", 1398), ("Jun", 1267),
           ("Jul", 1150), ("Aug", 1099), ("Sep", 1215), ("Oct", 1333), ("Nov", 1420), ("Dec", 1500)]
@@ -190,7 +222,7 @@ def test_the_reader_decodes_a_plain_chart():
     assert bars[0].y1 - bars[0].y0 == pytest.approx(2 * (bars[1].y1 - bars[1].y0), abs=0.01)
 
 
-def test_values_print_as_the_author_wrote_them():
+def test_whole_numbers_print_without_an_added_decimal():
     lines, _, _, alt, _ = _render([("A", 82), ("B", 7.0), ("C", -2), ("D", 7.45)])
     assert {"82", "7.0", "-2", "7.45"} <= {line.text for line in lines}
     assert alt.endswith("A: 82, B: 7.0, C: -2, D: 7.45")
@@ -231,6 +263,32 @@ def test_no_two_labels_overlap(rows, options):
     assert _overlapping(lines) == []
     assert all(0 <= line.x0 and line.x1 <= width and 0 <= line.y0 and line.y1 <= height for line in lines)
     assert not [(line.text, bar) for line in lines for bar in bars if line.overlaps(bar)]
+
+
+@pytest.mark.parametrize("title, width", [
+    ("ఆంధ్రప్రదేశ్ మరియు తెలంగాణ రాష్ట్రాల వారీగా పదో తరగతి విద్యార్థుల ఉత్తీర్ణత శాతం వివరాలు", 160),
+    ("2026 లో జరిగిన ప్రధాన జాతీయ, అంతర్జాతీయ, ఆర్థిక, శాస్త్ర-సాంకేతిక, పర్యావరణ మరియు ఆంధ్రప్రదేశ్–తెలంగాణ ప్రాంతీయ అంశాలను", 203),
+])
+def test_the_lines_of_a_long_telugu_title_do_not_touch(title, width):
+    svg, _, _ = render_markdown_figure("vega-lite", _chart([("A", 40), ("B", 55)], title=title, width=width))
+    assert _touching(svg) == []
+
+
+def test_random_telugu_labels_do_not_touch():
+    """Titles, axis titles and names built from words with deep and tall signs."""
+    words = "ఆంధ్రప్రదేశ్ రాష్ట్రాల వారీగా ఉత్తీర్ణత శాతం స్త్రీ కృష్ణా విద్యార్థుల దృష్ట్యా GDP సాంస్కృతిక సంస్థ (%) వృద్ధి".split()
+    rng = random.Random(20261224)
+    drawn = 0
+    for _ in range(25):
+        title, y_title, name = (" ".join(rng.choices(words, k=rng.randint(low, high))) for low, high in ((6, 14), (4, 10), (1, 3)))
+        options = {"width": rng.randint(120, 300), "title": title, "y_title": y_title}
+        try:
+            svg, _, _ = render_markdown_figure("vega-lite", _chart([(name, 100), ("B", 55)], **options))
+        except FigureLayoutError:
+            continue
+        drawn += 1
+        assert _touching(svg) == [], (name, options)
+    assert drawn >= 20
 
 
 def test_random_charts_stay_readable():
