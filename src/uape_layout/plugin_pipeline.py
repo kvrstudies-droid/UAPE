@@ -304,7 +304,9 @@ def _lilaq_source(ir: PlotIR) -> str:
     title = f"  title: [{_typst_content_escape(ir.title)}],\n" if ir.title else ""
     return (
         '#import "@preview/lilaq:0.6.0" as lq\n'
-        f"#set page(width: {ir.width_pt + 12:g}pt, height: {ir.height_pt + 12:g}pt, margin: 2pt)\n"
+        # width/height size the plot AREA; ticks, labels and legend sit outside
+        # it, so the page must size itself to the content or they are clipped.
+        "#set page(width: auto, height: auto, margin: 2pt)\n"
         "#lq.diagram(\n"
         f"  width: {ir.width_pt:g}pt,\n  height: {ir.height_pt:g}pt,\n"
         f"{title}"
@@ -692,13 +694,22 @@ def _layout_code(ir: LayoutIR) -> str:
             for i in range(len(members)):
                 for j in range(i + 1, len(members)):
                     a, b = members[i], members[j]
-                    lines.append(f"_b{idx}_{i}_{j} = model.NewBoolVar('sep_{idx}_{i}_{j}')")
-                    lines.append(f"model.Add(X[{a!r}] + _W[{a!r}] <= X[{b!r}]).OnlyEnforceIf(_b{idx}_{i}_{j})")
-                    lines.append(f"model.Add(X[{b!r}] + _W[{b!r}] <= X[{a!r}]).OnlyEnforceIf(_b{idx}_{i}_{j}.negated())")
-                    lines.append(f"_c{idx}_{i}_{j} = model.NewBoolVar('sepy_{idx}_{i}_{j}')")
-                    lines.append(f"model.Add(Y[{a!r}] + _H[{a!r}] <= Y[{b!r}]).OnlyEnforceIf(_c{idx}_{i}_{j})")
-                    lines.append(f"model.Add(Y[{b!r}] + _H[{b!r}] <= Y[{a!r}]).OnlyEnforceIf(_c{idx}_{i}_{j}.negated())")
-                    lines.append(f"model.AddBoolOr([_b{idx}_{i}_{j}, _b{idx}_{i}_{j}.negated(), _c{idx}_{i}_{j}, _c{idx}_{i}_{j}.negated()])")
+                    # Separation in ANY one direction is enough (left, right,
+                    # below or above); requiring both axes forces a staircase.
+                    sides = []
+                    for side, var, size, first, second in (
+                        ("l", "X", "_W", a, b),
+                        ("r", "X", "_W", b, a),
+                        ("d", "Y", "_H", a, b),
+                        ("u", "Y", "_H", b, a),
+                    ):
+                        name = f"_{side}{idx}_{i}_{j}"
+                        lines.append(f"{name} = model.NewBoolVar('sep{name}')")
+                        lines.append(
+                            f"model.Add({var}[{first!r}] + {size}[{first!r}] <= {var}[{second!r}]).OnlyEnforceIf({name})"
+                        )
+                        sides.append(name)
+                    lines.append(f"model.AddBoolOr([{', '.join(sides)}])")
     # objective: weighted Manhattan edge length
     lines.append("_costs = []")
     for idx, edge in enumerate(ir.edges):
@@ -725,9 +736,9 @@ def _layout_code(ir: LayoutIR) -> str:
         lines.append(f"_pos[{node.id!r}] = (_px, _py)")
         lines.append(
             f"ax.add_patch(MplRectangle((_px - {node.width / 2!r}, _py - {node.height / 2!r}), "
-            f"{node.width!r}, {node.height!r}, fill=False, lw=1.2))"
+            f"{node.width!r}, {node.height!r}, facecolor='white', edgecolor='black', lw=1.2, zorder=3))"
         )
-        lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8)")
+        lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8, zorder=4)")
     for edge in ir.edges:
         style = "dashed" if edge.style == "dashed" else ("dotted" if edge.style == "dotted" else "solid")
         lines.append(f"(_x1, _y1), (_x2, _y2) = _pos[{edge.source!r}], _pos[{edge.target!r}]")
