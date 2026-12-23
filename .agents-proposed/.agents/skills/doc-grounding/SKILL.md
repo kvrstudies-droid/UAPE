@@ -24,8 +24,9 @@ Never write or suggest code from model memory. Verify every external API, flag, 
    - Required vs optional parameters, types, and defaults
    - Return type and error/exception behavior
    - Deprecations or breaking changes in the pinned version
-4. **Refuse to invent:** If a method, parameter, flag, or config option is **not** found in official docs or local types, **STOP** and report verbatim:
+4. **Refuse to invent (or flag offline):** If a method, parameter, flag, or config option is **not** found in official docs or local types, **STOP** and report verbatim:
    `Not found in <library>@<version> official docs: <symbol>. Verification required before coding.`
+   If web access is temporarily unavailable, explicitly flag **`[UNVERIFIED_OFFLINE]`** and queue a `doc-grounder` verification turn — an `[UNVERIFIED_OFFLINE]` claim **cannot** pass `G2` sign-off until verified (or explicitly handled by Owner policy).
 5. **Check license horizon simultaneously:** Confirm root `LICENSE` file presence and SPDX identifier on the official repository/registry page.
 6. **Record citations:** Fill Sections 1, 4, and 5 of `docs/pre-code-gate-template.md` with source URLs, versions, and access date (`YYYY-MM-DD`).
 

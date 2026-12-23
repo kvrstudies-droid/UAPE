@@ -74,7 +74,7 @@ On `$0` free tiers, run the **Standards** pass first, then the **Spec** pass seq
 
 - Both diff commands and the commit list.
 - The path or fetched contents of the spec.
-- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep / `UA`); (c) requirements that look implemented but where the implementation looks wrong; (d) any claim of Owner approval absent from the spec/prompt (`FA`) or completion claim lacking fresh command output (`DC`). Quote the spec line for each finding."
+- The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep / `UA`); (c) requirements that look implemented but where the implementation looks wrong; (d) any claim of Owner approval absent from the spec/prompt (`FA`) or completion claim lacking fresh command output (`DC`); (e) on Tier 2–3 diffs, any drift from ratified `G2` ADRs / `G3` contracts, missing `G6` rollback/telemetry notes, or undocumented `RISK_ACCEPTED` override. Quote the spec line for each finding."
 
 If the spec is missing, skip the Spec pass and note this in the final report.
 
