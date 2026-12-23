@@ -479,7 +479,7 @@ def rotate_audit_changes(state: StudioState, max_entries: int = 500) -> tuple[St
     altering the monotonic ``audit.sequence`` counter or adding wall-clock data.
     Returns ``(rotated_state, evicted_entries)``."""
     if max_entries <= 0:
-        return state, []
+        raise ValueError(f"max_entries must be > 0, got {max_entries}")
     changes = list(state.audit.changes)
     if len(changes) <= max_entries:
         return state, []

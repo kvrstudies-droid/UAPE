@@ -53,24 +53,22 @@ class OperatorStateAdapter:
         return self.state
 
     def save_state(self, state: Optional[StudioState] = None) -> None:
-        if state is not None:
-            self.state = state
-        rotated, evicted = rotate_audit_changes(self.state, max_entries=self.max_audit_changes)
-        self.state = rotated
+        target_state = self.state if state is None else state
+        rotated, evicted = rotate_audit_changes(target_state, max_entries=self.max_audit_changes)
         if self.state_path:
             import os
             import tempfile
 
             self.state_path.parent.mkdir(parents=True, exist_ok=True)
             if evicted:
-                archive_path = self.state_path.parent / "studio-audit-archive.jsonl"
+                archive_path = self.state_path.with_name(f"{self.state_path.stem}-audit-archive.jsonl")
+                batch = "".join(json.dumps(entry, ensure_ascii=False) + "\n" for entry in evicted)
                 with archive_path.open("a", encoding="utf-8") as afh:
-                    for entry in evicted:
-                        afh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                    afh.write(batch)
                     afh.flush()
                     os.fsync(afh.fileno())
             payload = json.dumps(
-                self.state.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
+                rotated.model_dump(mode="json", by_alias=True), indent=2, ensure_ascii=False
             ) + "\n"
             fd, tmp_name = tempfile.mkstemp(
                 dir=str(self.state_path.parent),
@@ -87,6 +85,7 @@ class OperatorStateAdapter:
             except BaseException:
                 tmp_path.unlink(missing_ok=True)
                 raise
+        self.state = rotated
 
     # ---- the single write gate ----
     def set_control(self, *, tab: str, control: str, path: str, value: Any) -> StudioState:

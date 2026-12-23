@@ -1536,27 +1536,40 @@ def log_event(event: str, *, level: str = "INFO", **fields: Any) -> Dict[str, An
     import json as _json
     import logging as _logging
 
+    norm_level = level.upper()
+    if norm_level not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+        norm_level = "INFO"
     payload: Dict[str, Any] = {
-        "ts": _dt.datetime.now(_dt.timezone.utc).isoformat(),
-        "level": level.upper(),
-        "event": event,
         **fields,
+        "ts": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        "level": norm_level,
+        "event": event,
     }
     logger = _logging.getLogger("uape.studio")
-    log_level = getattr(_logging, level.upper(), _logging.INFO)
+    log_level = getattr(_logging, norm_level, _logging.INFO)
     logger.log(log_level, _json.dumps(payload, default=str, ensure_ascii=False))
     return payload
 
 
 def _is_dir_writable(path: Path) -> bool:
+    import os
+    import tempfile
+
+    if not path.is_dir():
+        return False
+    probe_path: Optional[str] = None
     try:
-        path.mkdir(parents=True, exist_ok=True)
-        probe = path / ".write-probe"
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink(missing_ok=True)
+        fd, probe_path = tempfile.mkstemp(dir=str(path), prefix=".ready-probe-")
+        os.close(fd)
         return True
     except OSError:
         return False
+    finally:
+        if probe_path:
+            try:
+                os.unlink(probe_path)
+            except OSError:
+                pass
 
 
 def check_readiness(export_dir: Path, import_dir: Path) -> tuple[bool, Dict[str, Any]]:
@@ -1673,6 +1686,7 @@ def register_pages() -> StudioUI:
             )
 
     EXPORT_DIR.mkdir(exist_ok=True)
+    IMPORT_DIR.mkdir(parents=True, exist_ok=True)
     app.add_static_files("/studio-files", str(EXPORT_DIR))
     return studio
 
@@ -1706,9 +1720,10 @@ def main() -> None:
     ap.add_argument("--show", action=argparse.BooleanOptionalAction, default=False,
                     help="open the browser (disable in headless environments)")
     args, _extra = ap.parse_known_args()  # tolerate foreign argv (test harness runs this file as __main__)
-    if is_non_loopback_host(args.host):
-        log_event("studio_authn_warning", level="WARNING", host=args.host, notice=AUTHN_NOTICE)
-    log_event("studio_startup", host=args.host, port=args.port)
+    if __name__ == "__main__":
+        if is_non_loopback_host(args.host):
+            log_event("studio_authn_warning", level="WARNING", host=args.host, notice=AUTHN_NOTICE)
+        log_event("studio_startup", host=args.host, port=args.port)
     ui.run(host=args.host, port=args.port, title="UAPE Operator Studio", show=args.show)
 
 
