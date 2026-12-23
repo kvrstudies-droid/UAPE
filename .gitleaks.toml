@@ -1,0 +1,10 @@
+title = "Zero-budget repository secret scanning config (MIT gitleaks CLI)"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist strictly scoped synthetic test fixtures only"
+paths = [
+  '''tests/fixtures/fake_.*''',
+]
