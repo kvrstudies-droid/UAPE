@@ -745,12 +745,13 @@ class StudioUI:
     # ==================================================================
     # TABS 6/7 — Marketing / Community (same builder)
     # ==================================================================
+    def append_keyword(self, keyword: str = "new-keyword") -> None:
+        """Append a keyword using LIVE state (never a page-load snapshot)."""
+        self.write("seo", "seo.keywords", "seo.keywords", list(self.state.seo.keywords) + [keyword])
+
     def tab_link_candidates(self, kind: str):
         title = "Marketing Funneling" if kind == "marketing" else "Community Building"
-        stages = ["capture", "lead", "intent", "carry"]
-        platforms = (["X", "LinkedIn", "Facebook", "Instagram", "TikTok", "YouTube", "Pinterest", "other"]
-                     if kind == "marketing" else
-                     ["Discord", "Telegram", "WhatsApp", "YouTube", "Newsletter", "Forum", "Events", "Other"])
+        select_options = link_candidate_select_options(kind)
         stage_field = "funnel_stage" if kind == "marketing" else "platform"
         box = ui.column().classes("gap-2 p-4 w-full")
 
@@ -779,7 +780,7 @@ class StudioUI:
                             self.audited_action(kind, f"{kind}.candidates[].order",
                                                 f"{kind}.candidates.{i}.order", c.order + 1, "Down")
                         with ui.row().classes("items-center gap-2"):
-                            sel = ui.select(options=stages, value=getattr(c, stage_field, stages[0]),
+                            sel = ui.select(options=select_options, value=getattr(c, stage_field, select_options[0]),
                                             label=stage_field).classes("w-40")
 
                             def set_stage(e, i=i):
@@ -793,14 +794,7 @@ class StudioUI:
                                     self.bind(self, "marketing.candidates[].utm.medium", index=i)
                                     self.bind(self, "marketing.candidates[].utm.campaign", index=i)
                                     self.bind(self, "marketing.candidates[].utm.content", index=i)
-                                utm = c.utm
-                                final = c.href
-                                params = "&".join(f"{k}={v}" for k, v in
-                                                  [("utm_source", utm.source), ("utm_medium", utm.medium),
-                                                   ("utm_campaign", utm.campaign), ("utm_content", utm.content)]
-                                                  if v)
-                                if params:
-                                    final += ("&" if "?" in final else "?") + params
+                                final = build_utm_url(c.href, c.utm)
                                 ui.label(f"Final URL: {final}").classes("text-xs text-gray-600 break-all")
                             else:
                                 self.bind(self, "community.candidates[].icon", index=i)
@@ -844,8 +838,7 @@ class StudioUI:
 
                 self.refresh_hooks.append(redraw_keywords)
                 redraw_keywords()
-                self.audited_action("seo", "seo.keywords", "seo.keywords",
-                                    self.state.seo.keywords + ["new-keyword"], "Add keyword")
+                ui.button("Add keyword", on_click=lambda: self.append_keyword())
                 serp = ui.card().classes("w-full")
 
                 validation = ui.column()
@@ -977,11 +970,12 @@ class StudioUI:
                     source = ""
                     try:
                         EXPORT_DIR.mkdir(exist_ok=True)
-                        import typst
+                        from uape_layout.studio.render import compile_typst_pdf
 
                         source = build_typst_source(self.state, out["resolved"])
                         (EXPORT_DIR / "preview.typ").write_text(source, encoding="utf-8")
-                        pdf_bytes = typst.compile(str(EXPORT_DIR / "preview.typ"))
+                        pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
+                        pdf_bytes = compile_typst_pdf(EXPORT_DIR / "preview.typ", pdfa=pdfa)
                         (EXPORT_DIR / "preview.pdf").write_bytes(pdf_bytes)
                         pdf_frame.set_content(
                             f'<iframe src="/studio-files/preview.pdf" width="100%" height="480px"></iframe>')
@@ -1042,7 +1036,9 @@ class StudioUI:
 
                     def update_hint():
                         try:
-                            dest_hint.set_text(f"-> {resolve_export_target(dir_in.value, name_in.value)}")
+                            dest_hint.set_text(
+                                f"-> {resolve_export_target(dir_in.value, name_in.value, allowed_root=EXPORT_DIR)}"
+                            )
                         except ValueError as exc:
                             dest_hint.set_text(str(exc))
 
@@ -1053,7 +1049,7 @@ class StudioUI:
                     def run_to():
                         source = ""
                         try:
-                            target = resolve_export_target(dir_in.value, name_in.value)
+                            target = resolve_export_target(dir_in.value, name_in.value, allowed_root=EXPORT_DIR)
                         except ValueError as exc:
                             ui.notify(str(exc), type="negative")
                             return
@@ -1064,26 +1060,29 @@ class StudioUI:
                                 html_doc = build_html_export(out)
                                 target.write_text(html_doc, encoding="utf-8")
                             else:
-                                import typst
+                                from uape_layout.studio.render import compile_typst_pdf
 
                                 source = build_typst_source(self.state, out["resolved"])
                                 typ_path = target.with_suffix(".typ")
                                 typ_path.write_text(source, encoding="utf-8")
-                                pdf_bytes = typst.compile(str(typ_path))
+                                pdfa = bool(fmt == "pdfa-2u" or self.state.doc_meta.pdfa)
+                                pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
                                 target.write_bytes(pdf_bytes)
+                            idem_key = out_idempotency_key(self.state)
                             payload = {
                                 "export_format": fmt,
                                 "artifact": str(target),
                                 "artifact_sha256": sha256_file(target),
-                                "idempotency_key": out_idempotency_key(self.state),
+                                "idempotency_key": idem_key,
                                 "resolved_metadata": out["resolved"],
                                 "boxes": pdf_boxes(self.state),  # MediaBox/TrimBox/BleedBox from typed geometry
                                 "fallback_records": out["fallback_records"],
                                 "state": "draft",  # backend-owned; never advanced by the UI
                             }
-                            (target.parent / "evidence.json").write_text(json_dumps(payload), encoding="utf-8")
+                            evidence_file = evidence_path_for(target.parent, idem_key)
+                            evidence_file.write_text(json_dumps(payload), encoding="utf-8")
                             evidence.set_content(json_dumps(payload))
-                            ui.notify(f"Export complete: {target} (state remains backend-owned)", type="positive")
+                            ui.notify(f"Export complete: {target} (evidence: {evidence_file.name}; state remains backend-owned)", type="positive")
                         except Exception as exc:  # noqa: BLE001 — bounded + mapped, no raw traceback
                             from uape_layout.studio.render import map_compile_error
                             mapped = map_compile_error(str(exc), source)
@@ -1131,11 +1130,45 @@ def _tab_list(tabs, index: int, op: str) -> List[Dict[str, Any]]:
     return tab_list_op(tabs, index, op)
 
 
-def resolve_export_target(directory: str, filename: str) -> Path:
+def link_candidate_select_options(kind: str) -> List[str]:
+    """Select options for Tab 6 (Marketing stages) vs Tab 7 (Community platforms)."""
+    if kind == "marketing":
+        return ["capture", "lead", "intent", "carry"]
+    return ["Discord", "Telegram", "WhatsApp", "YouTube", "Newsletter", "Forum", "Events", "Other"]
+
+
+def build_utm_url(base_url: str, utm: Any) -> str:
+    """Append URL-encoded UTM parameters while preserving existing query and #fragment."""
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+
+    utm_pairs = [
+        (k, str(v))
+        for k, v in (
+            ("utm_source", utm.source),
+            ("utm_medium", utm.medium),
+            ("utm_campaign", utm.campaign),
+            ("utm_content", utm.content),
+        )
+        if v
+    ]
+    if not utm_pairs:
+        return base_url
+    parts = urlsplit(base_url)
+    existing = parse_qsl(parts.query, keep_blank_values=True)
+    new_query = urlencode(existing + utm_pairs)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, new_query, parts.fragment))
+
+
+def evidence_path_for(export_dir: Path, idempotency_key: str) -> Path:
+    """Return a unique evidence receipt path scoped to the export idempotency key."""
+    return export_dir / f"evidence-{idempotency_key}.json"
+
+
+def resolve_export_target(directory: str, filename: str, *, allowed_root: Optional[Path] = None) -> Path:
     """Operator-chosen export destination (pure helper lives in studio.render)."""
     from uape_layout.studio.render import resolve_export_target as _resolve
 
-    return _resolve(directory, filename)
+    return _resolve(directory, filename, allowed_root=allowed_root)
 
 
 def json_dumps(obj: Any) -> str:
@@ -1165,25 +1198,33 @@ def build_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
 
 
 def build_html_export(out: Dict[str, Any]) -> str:
-    """HTML export emits ALL metadata from resolved values (every tag traced)."""
+    """HTML export emits ALL metadata from resolved values (every tag traced,
+    HTML attributes and embedded JSON-LD escaped against script breakout)."""
     head = []
     for tag, value, trace in out["og_tags"] + out["twitter_tags"]:
-        head.append(f'<meta property="{tag}" content="{html_mod.escape(str(value))}" '
+        head.append(f'<meta property="{tag}" content="{html_mod.escape(str(value), quote=True)}" '
                     f'data-trace="{trace}">')
     for row in out["doc_metadata"]["html_meta"]:
         rel = "link" if row["name"] == "canonical" else "meta"
         if rel == "link":
-            head.append(f'<link rel="canonical" href="{html_mod.escape(str(row["content"] or ""))}" '
+            head.append(f'<link rel="canonical" href="{html_mod.escape(str(row["content"] or ""), quote=True)}" '
                         f'data-trace="{row["trace"]}">')
         else:
-            head.append(f'<meta name="{row["name"]}" content="{html_mod.escape(str(row["content"] or ""))}" '
+            head.append(f'<meta name="{row["name"]}" content="{html_mod.escape(str(row["content"] or ""), quote=True)}" '
                         f'data-trace="{row["trace"]}">')
     import json as _json
 
-    head.append('<script type="application/ld+json">' + _json.dumps(out["jsonld"]) + "</script>")
+    jsonld_safe = (
+        _json.dumps(out["jsonld"])
+        .replace("</", "<\\/")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+    head.append('<script type="application/ld+json">' + jsonld_safe + "</script>")
+    lang_safe = html_mod.escape(str(out["resolved"]["seo.lang"] or "en"), quote=True)
     body = f"<h1>{html_mod.escape(str(out['resolved']['doc_meta.title'] or 'Untitled'))}</h1>\n"
     body += f"<p>{html_mod.escape(str(out['resolved']['seo.description'] or ''))}</p>\n"
-    return ("<!DOCTYPE html>\n<html lang=\"" + str(out["resolved"]["seo.lang"] or "en") + "\">\n<head>\n"
+    return ('<!DOCTYPE html>\n<html lang="' + lang_safe + '">\n<head>\n'
             + "\n".join(head) + "\n</head>\n<body>\n" + body + "</body>\n</html>\n")
 
 
