@@ -1,11 +1,11 @@
 UNVERIFIED
 
-# `.agents-proposed/` — Universal Multi-Agent Governance & Skills Scaffold (v2)
+# `.agents-proposed/` — Universal 0-to-Shipment AI Engineering Scaffold (v3)
 
-**Status:** Deep-audited v2 staging folder for Owner review and grilling.  
+**Status:** Upgraded v3 staging folder for Owner review (6 sequential gates · 11 canonical tool-isolated roles · 16 lenses · 17 vendor-neutral skills · 5 opt-in Tier 2–3 templates).  
 **Live repo impact:** **None.** Existing `AGENTS.md`, `.agents/skills/repo-governance/`, `skills/`, and `.github/workflows/ci.yml` in `kvrstudies-droid/UAPE` were **not** modified.  
 **Branch:** `feat/agents-proposed-scaffold` (branched from `main` at `cf24b02`).  
-**Last updated:** `2026-12-21`
+**Last updated:** `2026-12-23`
 
 > **Why `.agents-proposed/` instead of overwriting `.agents/`?**  
 > So no AI client auto-loads draft rules before you approve them, and so you can inspect, grill, edit, or delete any file safely in one place.
@@ -14,29 +14,34 @@ UNVERIFIED
 
 ## Universal 2-Line Owner Commands Card (Works in ANY Tool — Zero Plugins Needed!)
 
-- **Start a task:** `Read AGENTS.md (or AGENTS-MICRO.md) + SCOPE.md + HANDOFF.md. Complete docs/pre-code-gate-template.md first and stop if anything is missing.`
-- **Switch tool / hit limit:** `Update HANDOFF.md with branch, gate link, last exit code, and next step. Do not touch main or paste secrets.`
+- **Start a task:** `Invoke/read .agents/skills/skill-bootstrap/SKILL.md first, then AGENTS.md (or AGENTS-MICRO.md) + SCOPE.md + HANDOFF.md. Complete required Risk-Tier items in docs/pre-code-gate-template.md before coding.`
+- **Switch tool / hit limit:** `Update HANDOFF.md with gate, lens, role, profile, checkpoint, last exit code, and next step. Do not touch main or paste secrets.`
 
 ---
 
-## How to Review & Grill This Folder
+## What Changed in v3
+- **Approved Design Spec:** [`docs/specs/2026-12-23-universal-0-to-shipment-design.md`](docs/specs/2026-12-23-universal-0-to-shipment-design.md)
+- **Implementation Plan:** [`docs/plans/2026-12-23-universal-0-to-shipment-plan.md`](docs/plans/2026-12-23-universal-0-to-shipment-plan.md)
+- **Mandatory Session Entry (`skill-bootstrap`):** Requires skill lookup **before ANY response**, including clarifying questions, file reads, or commands.
+- **11 Tool-Isolated Roles (6 Gates / 16 Lenses):** Edit only [`.agents/roles/`](.agents/roles/), regenerate [`.github/agents/`](.github/agents/) & [`.agents/agents/`](.agents/agents/) with `sync_agents.py --write` (read-only & no-exec boundaries enforced on both canonical and generated files).
+- **17 Vendor-Neutral Skills:** Added `skill-bootstrap`, `execution-physics`, `architecture-economics`, `contracts-and-state`, `evals-and-improvement`, and `ops-and-release`; kept verbatim MIT upstream skills untouched (`PROVENANCE.md` + `THIRD_PARTY_LICENSES/`).
+- **Strict Vendor Neutrality:** Core files use abstract `Profile-A`–`D` Runtime Profiles & `A1`–`A5` Tool Archetypes; concrete vendor/model/engine notes stay strictly inside dated [`PROVIDER-APPENDIX.md`](PROVIDER-APPENDIX.md).
+- **5 Opt-In Tier 2–3 Templates (`docs/templates/`):** `stack-matrix-template.md`, `risk-signoff-template.yaml`, `state-delta-template.yaml`, `ops-telemetry-template.yaml`, `shipment-manifest-template.md` *(never required for Tier 0–1)*.
+- **Zero-Dependency Negative Controls:** [`scripts/test_validators.py`](scripts/test_validators.py) verifies permission bans (incl. `replace_file_content`), vendor-neutrality regex (incl. `CLAUDE.md`, dotted names, `.yaml` templates), frontmatter exemptions, size caps, and orphan detection.
 
-1. Read [`PRE-CODE-GATE.md`](PRE-CODE-GATE.md) first (this scaffold dogfoods its own Pre-Code Context Gate).
-2. Pick your starting size in [`ADOPTION-LEVELS.md`](ADOPTION-LEVELS.md) (**Level 0 Lite** 6 files · **Level 1 Standard** ~16 · **Level 2 Full Org** + project-type overlays).
-3. Check [`AGENTS.md`](AGENTS.md) (`<=150` lines / `<=8 KiB`) and [`AGENTS-MICRO.md`](AGENTS-MICRO.md) (`<=25` lines for 8K–16K / chat-only models). Check [`AGENTS.uape-delta.md`](AGENTS.uape-delta.md) for safe non-destructive promotion into `UAPE`.
-4. Inspect the **single-source role generator**: edit only [`.agents/roles/`](.agents/roles/), then `scripts/sync_agents.py --write` generates both [`.github/agents/`](.github/agents/) (Copilot) and [`.agents/agents/`](.agents/agents/) (Antigravity) with zero drift!
-5. Inspect the **11-skill library** in [`.agents/skills/`](.agents/skills/) and [`PROVENANCE.md`](.agents/skills/PROVENANCE.md) (MIT licenses verbatim in `THIRD_PARTY_LICENSES/`, pinned full 40-char SHAs; `multica-ai/andrej-karpathy-skills` returned HTTP 404 on root `LICENSE`, so only clean-room principles are used).
-6. Check the **GitHub enterprise pack** in [`.github/`](.github/) (SHA-pinned Actions, verified `gitleaks` v8.30.1 + `osv-scanner` v2.8.0 in `$RUNNER_TEMP`, ruleset-to-workflow status-check parity, `@<OWNER>` `CODEOWNERS`, PR/Issue templates, `labels.json`, generated `dependabot.yml`).
-7. Read [`SANDBOX-PLAYBOOK.md`](SANDBOX-PLAYBOOK.md) (archetype-neutral `A1`–`A5`, 3-Class Data Wall, 24-Hour Exit Test) and dated [`PROVIDER-APPENDIX.md`](PROVIDER-APPENDIX.md) (`Verified: 2026-12-21 · Re-verify: 2027-03-21`).
-8. Run all three zero-dependency checks yourself:
+## How to Review & Verify Locally
+1. Pick your starting size in [`ADOPTION-LEVELS.md`](ADOPTION-LEVELS.md) (**Level 0 Lite** · **Level 1 Standard** · **Level 2 Full Org / 0-to-Shipment**).
+2. Read [`AGENTS.md`](AGENTS.md), [`AGENTS-MICRO.md`](AGENTS-MICRO.md), [`GOVERNANCE.md`](GOVERNANCE.md) (§4 Risk-Tier Matrix + Autonomy Slider + `RISK_ACCEPTED`), and [`SANDBOX-PLAYBOOK.md`](SANDBOX-PLAYBOOK.md).
+3. Run all four zero-dependency checks yourself:
    ```bash
+   python3 -m unittest discover -s .agents-proposed/scripts -p 'test_*.py' -v
    python3 .agents-proposed/scripts/sync_stacks.py --root .agents-proposed --check
    python3 .agents-proposed/scripts/sync_agents.py --root .agents-proposed --check
    python3 .agents-proposed/scripts/validate_skills.py --root .agents-proposed
    ```
 
 ## How to Promote After Approval
-- **For `UAPE`:** Follow [`AGENTS.uape-delta.md`](AGENTS.uape-delta.md) in a dedicated PR (never overwrite `UAPE`'s existing `AGENTS.md`!).
-- **For a brand-new repo:** Start with Level 0, 1, or 2 from [`ADOPTION-LEVELS.md`](ADOPTION-LEVELS.md), replace `@<OWNER>` in `.github/CODEOWNERS`, run `sync_stacks.py --write` + `sync_agents.py --write` + `validate_skills.py`, and complete `GOVERNANCE.md` §7 UI settings.
+- **For `UAPE`:** Follow [`AGENTS.uape-delta.md`](AGENTS.uape-delta.md) in a dedicated PR (never overwrite `UAPE`'s existing `AGENTS.md` or live `.agents/skills/repo-governance/`!).
+- **For a brand-new repo:** Start with Level 0, 1, or 2 from [`ADOPTION-LEVELS.md`](ADOPTION-LEVELS.md), replace `@<OWNER>` in `.github/CODEOWNERS`, run `sync_stacks.py --write` + `sync_agents.py --write` + `test_validators.py` + `validate_skills.py`, and complete `GOVERNANCE.md` §6 UI settings.
 
-Skipped / not checked: owner review and grilling not yet completed; live `UAPE` promotion not executed · Residual risk: draft files remain staged on `feat/agents-proposed-scaffold` pending Owner review.
+Skipped / not checked: live `UAPE` promotion not executed; owner final PR merge review pending · Residual risk: draft files remain staged inside `.agents-proposed/` on `feat/agents-proposed-scaffold`.
