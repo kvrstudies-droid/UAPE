@@ -230,13 +230,18 @@ def test_updated_pdf_reopens_with_every_page_and_no_repair(tmp_path, standards):
 def test_nested_page_dictionary_fails_closed():
     """The dictionary scan stops at the first '>>', so a nested dictionary must
     be rejected rather than silently truncated."""
-    pdf = (
-        b"%PDF-1.7\n"
-        b"1 0 obj\n<</Type/Pages/Kids[2 0 R]/Count 1>>\nendobj\n"
-        b"2 0 obj\n<</Type/Page/Resources<</Font 4 0 R>>/MediaBox[0 0 10 10]/Parent 1 0 R>>\nendobj\n"
-        b"3 0 obj\n<</Type/Catalog/Pages 1 0 R>>\nendobj\n"
-    )
-    pdf += b"xref\ntrailer\n<</Size 4/Root 3 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
+    bodies = [
+        b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
+        b"<</Type/Page/Resources<</Font 4 0 R>>/MediaBox[0 0 10 10]/Parent 1 0 R>>",
+        b"<</Type/Catalog/Pages 1 0 R>>",
+    ]
+    pdf, offsets = b"%PDF-1.7\n", []
+    for number, body in enumerate(bodies, start=1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = b"xref\n0 4\n0000000000 65535 f\r\n"
+    table += b"".join(b"%010d 00000 n\r\n" % offset for offset in offsets)
+    pdf += table + b"trailer\n<</Size 4/Root 3 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
     with pytest.raises(ValueError, match="nested"):
         insert_bleedbox(pdf)
 
@@ -256,3 +261,28 @@ def test_updated_pdfa_output_stays_verapdf_compliant(tmp_path):
             pytest.fail("veraPDF is required in strict mode")
         pytest.skip("veraPDF not installed")
     assert status == "compliant", detail
+
+
+@pytest.mark.parametrize("standards", [None, ["a-2u"]])
+@pytest.mark.parametrize(
+    "title",
+    [
+        "x\n1 0 obj\n<</Type/Pages/Kids[]>>\nendobj",
+        "x\n999 0 obj\n<<>>",
+        "x\ntrailer\n<</Size 1/Root 9 0 R>>\nstartxref\n0\n%%EOF",
+    ],
+)
+def test_user_text_that_looks_like_pdf_syntax_is_ignored(tmp_path, standards, title):
+    """Metadata is user input; objects must be located through the xref table,
+    never by searching the file for object headers."""
+    literal = title.replace("\n", "\\n")
+    src = tmp_path / "doc.typ"
+    src.write_text(f'#set document(title: "{literal}")\nbody\n', encoding="utf-8")
+    kwargs = {"pdf_standards": standards} if standards else {}
+
+    out = insert_bleedbox(typst.compile(str(src), **kwargs))
+
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        assert doc.page_count == 1
+        assert not doc.is_repaired
+        assert doc.xref_get_key(doc[0].xref, "BleedBox")[0] == "array"
