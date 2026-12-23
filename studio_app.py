@@ -1715,7 +1715,8 @@ def main() -> None:
 
     _logging.basicConfig(level=_logging.INFO, format="%(message)s")
     ap = argparse.ArgumentParser(description="UAPE Operator Studio (MVP 01)")
-    ap.add_argument("--host", default="0.0.0.0", help="bind address (default 0.0.0.0)")
+    ap.add_argument("--host", default="127.0.0.1",
+                    help="bind address (default 127.0.0.1; there is no authentication)")
     ap.add_argument("--port", type=int, default=8080, help="port (default 8080)")
     ap.add_argument("--show", action=argparse.BooleanOptionalAction, default=False,
                     help="open the browser (disable in headless environments)")
