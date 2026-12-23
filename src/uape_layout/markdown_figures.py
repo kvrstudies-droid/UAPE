@@ -394,7 +394,7 @@ def audit_diagram_geometry(geometry: DiagramGeometry) -> None:
             raise FigureLayoutError(f"Fletcher arrowhead {route.source!r} -> {route.target!r} is detached.")
         for a, b in zip(route.points, route.points[1:]):
             for node_id, box in geometry.nodes.items():
-                if _segment_hits_box(a, b, box):
+                if _segment_hits_box(a, b, box, 0.01):
                     raise FigureLayoutError(f"Fletcher edge {route.source!r} -> {route.target!r} crosses node {node_id!r}.")
         if route.label_box:
             box = route.label_box

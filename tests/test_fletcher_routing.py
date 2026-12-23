@@ -9,7 +9,9 @@ import random
 
 import pytest
 
-from uape_layout.markdown_figures import _fletcher_geometry, parse_fletcher
+from uape_layout.markdown_figures import (
+    _crop_vertically, _fletcher_geometry, audit_diagram_geometry, parse_fletcher,
+)
 
 
 def _spec(node_count, edges, labels=None):
@@ -77,3 +79,11 @@ def test_graphs_the_direct_router_handles_keep_their_geometry():
     geometry = _fletcher_geometry(_spec(4, [(0, 1), (0, 2), (1, 3), (2, 3)], ["up", "down", "x", "y"]))
     assert (geometry.width, geometry.height) == (450.0, 180.0)
     assert [r.points[0] for r in geometry.routes] == [(116.0, 80.0), (116.0, 100.0), (279.0, 60.0), (279.0, 120.0)]
+
+
+def test_cropping_does_not_turn_a_touching_edge_into_a_crossing():
+    """A lane edge starts exactly on its node border; rounding must not move it inside."""
+    spec = _spec(6, [(0, 4), (0, 5), (1, 4), (1, 5), (2, 4), (1, 3), (0, 2)])
+    geometry = _crop_vertically(_fletcher_geometry(spec))
+    audit_diagram_geometry(geometry)
+    _assert_sound(geometry)
