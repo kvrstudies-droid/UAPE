@@ -36,7 +36,7 @@ audited with before/after values; reload restores the exact configuration
 ```bash
 scripts/run_studio.sh                      # http://localhost:8080 (opens browser)
 scripts/run_studio.sh --port 9000          # custom port
-scripts/run_studio.sh --host 127.0.0.1     # bind localhost only
+scripts/run_studio.sh --host 0.0.0.0       # expose on the network (NO authentication)
 scripts/run_studio.sh --no-show            # headless: do not open a browser
 ```
 
@@ -69,8 +69,8 @@ PYTHONPATH=src:.:. .venv/bin/python scripts/build_release_manifest.py --outdir d
 ## 6. What is not delivered
 
 - **No cloud URL** — the studio runs on your machine only.
-- **No login** — there is no authentication layer; bind `--host 127.0.0.1` if
-  the machine is shared.
+- **No login** — there is no authentication layer, so the studio binds
+  `127.0.0.1` by default. Pass `--host 0.0.0.0` only on a trusted network.
 - **No live data** — everything operates on local files and the persisted
   `studio-state.json`; nothing is fetched at runtime (extraction and
   classification are fetch-free by invariant INV-008/INV-023).

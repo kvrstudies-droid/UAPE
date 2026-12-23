@@ -118,7 +118,8 @@ def test_fletcher_branch_labels_do_not_cover_connectors_or_each_other() -> None:
         values = [float(value) for value in re.findall(r"-?\d+(?:\.\d+)?", path)]
         _, _, x, y, dx, dy, _, _ = values
         tips.add((x + dx, y + dy))
-    assert tips == {(170, 60), (170, 120), (333, 80), (333, 100)}
+    # y values are relative to the cropped canvas (empty top band removed).
+    assert tips == {(170, 34), (170, 94), (333, 54), (333, 74)}
 
     labels = []
     for child in svg:
@@ -127,12 +128,12 @@ def test_fletcher_branch_labels_do_not_cover_connectors_or_each_other() -> None:
         match = re.fullmatch(r"translate\(([-\d.]+) ([-\d.]+)\)", child.get("transform", ""))
         assert match
         labels.append(tuple(float(value) for value in match.groups()))
-    assert labels == [(118, 34), (118, 122), (281, 34), (281, 122)]
+    assert labels == [(118, 8), (118, 96), (281, 8), (281, 96)]
     assert labels[2][1] + 24 < labels[3][1]  # The two 'act' labels must never overlap.
     assert [
         child.get("d") for child in svg
         if child.tag.endswith("path") and child.get("fill") == "#ffffff"
-    ] == ["M 0 0v 180h 450v -180Z "]  # Only the page; no opaque label masks.
+    ] == ["M 0 0v 128h 450v -128Z "]  # Only the page; no opaque label masks.
 
 
 def test_fletcher_dependency_can_still_skip_a_layer() -> None:

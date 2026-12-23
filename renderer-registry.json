@@ -364,7 +364,7 @@
       "python_extra": "arena-optimization",
       "license": "Apache-2.0",
       "license_audit": "licensing/AUDIT-ortools.md",
-      "transitive_license": "EPL (COIN-OR CBC/CLP/Cgl/CoinUtils/Osi, version UNVERIFIED 1.0/2.0); BSD-3 (protobuf, re2); Apache-2.0 (abseil, SCIP claim); MIT (HiGHS)",
+      "transitive_license": "EPL-2.0 (COIN-OR Cbc 2.10.12 / Cgl 0.60.9 / Clp 1.17.10 / CoinUtils 2.11.12 / Osi 0.108.11; legal sign-off pending in licensing/B1-coin-or-epl-version.md); BSD-3-Clause (protobuf, re2); Apache-2.0 (abseil, SCIP 10.0.0, SoPlex 8.0.0); MIT (HiGHS)",
       "copyleft_components": [
         "CBC/CLP/Cgl/CoinUtils/Osi: EPL, bundled, subprocess-only",
         "GMP/MPFR: LGPL-3.0+, NOT present in wheel (verified absent)"

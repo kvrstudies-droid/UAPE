@@ -55,6 +55,9 @@ dev = [
     # Async test support for the NiceGUI user-harness tests (studio-smoke CI
     # job and local runs of tests/test_studio_app.py). Test-only.
     "pytest-asyncio>=1.0,<2.0",
+    # The full test suite imports studio_app, so dev needs the same pinned
+    # NiceGUI as the studio extra (keep the two pins identical).
+    "nicegui==4.2.0",
 ]
 studio = [
     # Operator Studio tooling ONLY (NiceGUI 4.2.0, MIT — License-Expression

@@ -36,3 +36,6 @@ dist-release/
 # MVP 01 Operator Studio runtime artifacts
 studio-state.json
 studio-exports/
+
+# The vendored Typst snapshot is hash-recorded evidence: every file must be tracked.
+!vendor_typst_packages/**

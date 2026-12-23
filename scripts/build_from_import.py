@@ -18,7 +18,9 @@ Usage:
 
 Outputs (under --output-dir, all gitignored):
   book.pdf        digital PDF/A-2u book (archival, Unicode-mapped text)
-  qa_report.json  prepress QA gate report (fonts, colorspaces, verapdf status)
+  qa_report.json  prepress QA gate report (fonts, colorspaces, verapdf status);
+                  any figure that could not be rendered fails it (the PDF is
+                  still written, with fallback text in the figure's place)
 
 Exit codes: 0 success (QA passed) · 1 ingestion/CWC rejection · 2 QA failed ·
 3 unexpected error (any uncaught exception during the build).
@@ -149,6 +151,14 @@ def main() -> int:
     print(f"built {pdf} sha256={digest} chapters={len(result.chapter_summaries)}")
 
     report = run_prepress_qa_gate(pdf, strict_external_tools=args.strict_qa)
+    # A figure replaced by fallback text must not count as a clean build, even
+    # when no notice is printed for the reader.
+    degraded = [d for d in result.diagnostics if d.severity == "error"]
+    if degraded:
+        report = dataclasses.replace(report, passed=False, issues=[
+            *report.issues,
+            *(f"figure not rendered: {d.figure_id or d.source_id}: {d.summary} {d.stderr_excerpt}" for d in degraded),
+        ])
     qa_path = out / "qa_report.json"
     qa_path.write_text(json.dumps(dataclasses.asdict(report), indent=2, default=str), encoding="utf-8")
     print(f"QA passed={report.passed} pages={report.page_count} "

@@ -1,0 +1,3503 @@
+[
+ {
+  "id": "C001",
+  "cat": "Diagram",
+  "name": "spacing (single length)",
+  "a": "diagram(spacing:2cm, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:5mm, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "check": "measure(diagram(spacing:2cm, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width > measure(diagram(spacing:5mm, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C002",
+  "cat": "Diagram",
+  "name": "spacing (column, row) pair",
+  "a": "diagram(spacing:(3cm,3mm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:(3mm,3cm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "check": "measure(diagram(spacing:(3cm,3mm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width > measure(diagram(spacing:(3mm,3cm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width and measure(diagram(spacing:(3mm,3cm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).height > measure(diagram(spacing:(3cm,3mm), node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).height",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C003",
+  "cat": "Diagram",
+  "name": "spacing (bare number)",
+  "a": "diagram(spacing:2, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:.3, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))",
+  "check": "measure(diagram(spacing:2, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width > measure(diagram(spacing:.3, node((0,0),[A]), node((1,1),[B]), edge((0,0),(1,1),\"->\"))).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C004",
+  "cat": "Diagram",
+  "name": "axes: (ltr,btt)",
+  "a": "diagram(axes:(ltr,btt), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C005",
+  "cat": "Diagram",
+  "name": "axes: (rtl,ttb)",
+  "a": "diagram(axes:(rtl,ttb), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C006",
+  "cat": "Diagram",
+  "name": "axes: (rtl,btt)",
+  "a": "diagram(axes:(rtl,btt), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C007",
+  "cat": "Diagram",
+  "name": "axes: (ttb,ltr)",
+  "a": "diagram(axes:(ttb,ltr), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C008",
+  "cat": "Diagram",
+  "name": "axes: (ttb,rtl)",
+  "a": "diagram(axes:(ttb,rtl), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C009",
+  "cat": "Diagram",
+  "name": "axes: (btt,ltr)",
+  "a": "diagram(axes:(btt,ltr), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C010",
+  "cat": "Diagram",
+  "name": "axes: (btt,rtl)",
+  "a": "diagram(axes:(btt,rtl), spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "b": "diagram( spacing:1cm, node((0,0),[O]), node((1,0),[u]), node((0,2),[v]), edge((0,0),(1,0),\"->\"), edge((0,0),(0,2),\"=>\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C011",
+  "cat": "Diagram",
+  "name": "flexigrid: columns grow to widest node",
+  "a": "diagram(spacing:4mm, node((0,0),[a very wide node body]), node((1,0),[B]))",
+  "b": "diagram(spacing:4mm, node((0,0),[a]), node((1,0),[B]))",
+  "check": "measure(diagram(spacing:4mm, node((0,0),[a very wide node body]), node((1,0),[B]))).width > measure(diagram(spacing:4mm, node((0,0),[a]), node((1,0),[B]))).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C012",
+  "cat": "Diagram",
+  "name": "fractional coordinates",
+  "a": "diagram(spacing:1cm, node((0,0),[0]), node((2,0),[2]), node((0.5,1),[0.5]), edge((0,0),(0.5,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[0]), node((2,0),[2]), node((1,1),[0.5]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C013",
+  "cat": "Diagram",
+  "name": "negative coordinates",
+  "a": "diagram(spacing:1cm, node((-1,-1),[-1,-1]), node((1,1),[1,1]), edge((-1,-1),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[-1,-1]), node((1,1),[1,1]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C014",
+  "cat": "Diagram",
+  "name": "physical (length) coordinates",
+  "a": "diagram(node((0mm,0mm),[A]), node((30mm,10mm),[B]), edge((0mm,0mm),(30mm,10mm),\"->\"))",
+  "b": "diagram(node((0mm,0mm),[A]), node((12mm,0mm),[B]), edge((0mm,0mm),(12mm,0mm),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C015",
+  "cat": "Diagram",
+  "name": "polar (angle, length) coordinates",
+  "a": "diagram({node((0,0),[O],name:<o>); for i in range(6) { node((rel:(i*60deg,12mm),to:\"o\"),[#i]) }})",
+  "b": "diagram(node((0,0),[O]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C016",
+  "cat": "Diagram",
+  "name": "relative coordinate (rel:, to:)",
+  "a": "diagram(node((0,0),[O],name:<o>), node((rel:(2cm,1cm),to:<o>),[R]))",
+  "b": "diagram(node((0,0),[O],name:<o>), node((rel:(1cm,0cm),to:<o>),[R]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C017",
+  "cat": "Diagram",
+  "name": "interpolating coordinate (a, 50%, b)",
+  "a": "diagram(spacing:2cm, node((0,0),[A],name:<a>), node((2,1),[B],name:<b>), node((<a>,30%,<b>),[m]))",
+  "b": "diagram(spacing:2cm, node((0,0),[A],name:<a>), node((2,1),[B],name:<b>), node((<a>,70%,<b>),[m]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C018",
+  "cat": "Diagram",
+  "name": "named nodes referenced by label",
+  "a": "diagram(spacing:1cm, node((0,0),[A],<a>), node((1,1),[B],<b>), edge(<a>,\"->\",<b>))",
+  "b": "diagram(spacing:1cm, node((0,0),[A],<a>), node((1,1),[B],<b>))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C019",
+  "cat": "Diagram",
+  "name": "anchor coordinates (name.east)",
+  "a": "diagram(spacing:2cm, node((0,0),[AAAA],<a>,stroke:.5pt), node((1,1),[B],<b>), edge(<a.north-east>,\"->\",<b.south-west>, snap-to:none))",
+  "b": "diagram(spacing:2cm, node((0,0),[AAAA],<a>,stroke:.5pt), node((1,1),[B],<b>), edge(<a>,\"->\",<b>))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C020",
+  "cat": "Diagram",
+  "name": "math mode (& and line breaks)",
+  "a": "diagram(spacing:1cm, $ A & B \\ C & D $)",
+  "b": "diagram(spacing:1cm, $ A $)",
+  "check": "measure(diagram(spacing:1cm, $ A & B \\ C & D $)).width > measure(diagram(spacing:1cm, $ A $)).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C021",
+  "cat": "Diagram",
+  "name": "math mode with in-math edges",
+  "a": "{ let hom = edge.with(in-math:true); diagram(spacing:1.5cm, $ G hom(f,->) hom(\"d\",pi,->>) & H \\ K $) }",
+  "b": "diagram(spacing:1.5cm, $ G & H \\ K $)",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C022",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-fill",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-fill:blue.lighten(60%), node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C023",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-stroke",
+  "a": "diagram(spacing:2cm,node-stroke:1.5pt+red, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C024",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-inset",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-inset:14pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C025",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-outset",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-outset:6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C026",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-corner-radius",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-corner-radius:8pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C027",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-shape",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-shape:\"diamond\", node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C028",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-extrude",
+  "a": "diagram(spacing:2cm,node-stroke:.6pt,node-extrude:(0,3), node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2cm,node-stroke:.6pt, node((0,0),[Wide body]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C029",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-stroke",
+  "a": "diagram(spacing:2cm,edge-stroke:2pt+red, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C030",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-stroke-thickness",
+  "a": "diagram(spacing:2cm,edge-stroke-thickness:3pt, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C031",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-corner-radius",
+  "a": "diagram(spacing:2cm,edge-corner-radius:8pt, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C032",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-extrude",
+  "a": "diagram(spacing:2cm,edge-extrude:(-3,3), edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C033",
+  "cat": "Diagram defaults",
+  "name": "diagram default mark-scale",
+  "a": "diagram(spacing:2cm,mark-scale:220%, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C034",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-mark-scale",
+  "a": "diagram(spacing:2cm,edge-mark-scale:220%, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "NO_EFFECT",
+  "note": "output identical to the control"
+ },
+ {
+  "id": "C035",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-label-sep",
+  "a": "diagram(spacing:2cm,edge-label-sep:14pt, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),(1,1),\"->\",[x]))",
+  "check": null,
+  "status": "NO_EFFECT",
+  "note": "output identical to the control"
+ },
+ {
+  "id": "C036",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-crossing-thickness",
+  "a": "diagram(spacing:1.6cm,edge-crossing-thickness:12, edge((0,0),(1,1),stroke:3pt), edge((0,1),(1,0),\"crossing\"))",
+  "b": "diagram(spacing:1.6cm, edge((0,0),(1,1),stroke:3pt), edge((0,1),(1,0),\"crossing\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C037",
+  "cat": "Diagram defaults",
+  "name": "diagram default edge-miter-limit",
+  "a": "diagram(spacing:1.6cm, edge-join:\"miter\",edge-miter-limit:1, edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt))",
+  "b": "diagram(spacing:1.6cm, edge-join:\"miter\", edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt))",
+  "check": null,
+  "status": "NO_EFFECT",
+  "note": "output identical to the control"
+ },
+ {
+  "id": "C038",
+  "cat": "Diagram defaults",
+  "name": "diagram default node-fit-cell",
+  "a": "diagram(spacing:1mm,node-fit-cell:0, node((0,0),[Zero],shape:\"triangle\",stroke:.6pt), node((1,0),[B]))",
+  "b": "diagram(spacing:1mm, node((0,0),[Zero],shape:\"triangle\",stroke:.6pt), node((1,0),[B]))",
+  "check": null,
+  "status": "NO_EFFECT",
+  "note": "output identical to the control"
+ },
+ {
+  "id": "C039",
+  "cat": "Diagram",
+  "name": "max-layout-iterations accepted",
+  "a": "diagram(max-layout-iterations:40, spacing:1cm, node((0,0),[A]), node((0.5,1),[B]), node((1,0),[C]))",
+  "b": "diagram(node((0,0),[A]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C040",
+  "cat": "Debug",
+  "name": "debug: true",
+  "a": "diagram(debug:true, spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C041",
+  "cat": "Debug",
+  "name": "debug: \"grid\"",
+  "a": "diagram(debug:\"grid\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C042",
+  "cat": "Debug",
+  "name": "debug: \"grid.coords\"",
+  "a": "diagram(debug:\"grid.coords\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C043",
+  "cat": "Debug",
+  "name": "debug: \"grid.cells\"",
+  "a": "diagram(debug:\"grid.cells\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C044",
+  "cat": "Debug",
+  "name": "debug: \"grid.lines\"",
+  "a": "diagram(debug:\"grid.lines\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C045",
+  "cat": "Debug",
+  "name": "debug: \"grid.xy\"",
+  "a": "diagram(debug:\"grid.xy\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C046",
+  "cat": "Debug",
+  "name": "debug: \"grid.iters\"",
+  "a": "diagram(debug:\"grid.iters\", spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C047",
+  "cat": "Debug",
+  "name": "debug: 2",
+  "a": "diagram(debug:2, spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,1),[BB]), edge((0,0),(1,1),\"->\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C048",
+  "cat": "Debug",
+  "name": "debug: \"node.origin\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.origin\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C049",
+  "cat": "Debug",
+  "name": "debug: \"node.inset\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.inset\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C050",
+  "cat": "Debug",
+  "name": "debug: \"node.body\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.body\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C051",
+  "cat": "Debug",
+  "name": "debug: \"node.outset\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.outset\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C052",
+  "cat": "Debug",
+  "name": "debug: \"node.bounds\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.bounds\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C053",
+  "cat": "Debug",
+  "name": "debug: \"node.cell\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],debug:\"node.cell\", outset:4pt, shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],outset:4pt, shape:\"hexagon\"))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C054",
+  "cat": "Debug",
+  "name": "debug: \"edge.label\"",
+  "a": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f],debug:\"edge.label\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C055",
+  "cat": "Debug",
+  "name": "debug: \"edge.snap\"",
+  "a": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f],debug:\"edge.snap\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C056",
+  "cat": "Debug",
+  "name": "debug: \"edge.snap.from\"",
+  "a": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f],debug:\"edge.snap.from\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C057",
+  "cat": "Debug",
+  "name": "debug: \"edge.snap.to\"",
+  "a": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f],debug:\"edge.snap.to\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.5pt, node-outset:5pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "margin": "30pt",
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C058",
+  "cat": "Node",
+  "name": "content body",
+  "a": "diagram(node((0,0),[*Bold* _text_ $x^2$]))",
+  "b": "diagram(node((0,0),[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C059",
+  "cat": "Node",
+  "name": "Telugu / Unicode body",
+  "a": "diagram(node((0,0),[\u0c27\u0c43\u0c35\u0c40\u0c15\u0c30\u0c23 \u2192 \u03b1\u03b2\u03b3]))",
+  "b": "diagram(node((0,0),[x]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C060",
+  "cat": "Node",
+  "name": "fill",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],fill:yellow))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C061",
+  "cat": "Node",
+  "name": "gradient fill",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],fill:gradient.linear(red,blue)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],fill:red))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C062",
+  "cat": "Node",
+  "name": "stroke (paint, thickness, dash)",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],stroke:(paint:blue,thickness:2pt,dash:\"dashed\")))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C063",
+  "cat": "Node",
+  "name": "stroke: none",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],stroke:none))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C064",
+  "cat": "Node",
+  "name": "inset",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],inset:20pt))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": "measure(diagram(node-stroke:.6pt, node((0,0),[Node],inset:20pt))).width > measure(diagram(node-stroke:.6pt, node((0,0),[Node],))).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C065",
+  "cat": "Node",
+  "name": "outset (edge stops short of node)",
+  "a": "diagram(spacing:2.6cm,node-stroke:.6pt, node-outset:14pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.6pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C066",
+  "cat": "Node",
+  "name": "extrude (double stroke)",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],extrude:(0,4)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C067",
+  "cat": "Node",
+  "name": "explicit width and height",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],width:4cm, height:2cm))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": "measure(diagram(node-stroke:.6pt, node((0,0),[Node],width:4cm, height:2cm))).width > measure(diagram(node-stroke:.6pt, node((0,0),[Node],))).width and measure(diagram(node-stroke:.6pt, node((0,0),[Node],width:4cm, height:2cm))).height > measure(diagram(node-stroke:.6pt, node((0,0),[Node],))).height",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C068",
+  "cat": "Node",
+  "name": "width: \"body\" inside spanned cell",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[wwwwwwwwwwww]), node((0,1),[s], width:\"body\", colspan:1))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[wwwwwwwwwwww]), node((0,1),[s], width:\"cell\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C069",
+  "cat": "Node",
+  "name": "height: \"cell\" fills the row",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[a\\ b\\ c\\ d]), node((1,0),[s], height:\"cell\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[a\\ b\\ c\\ d]), node((1,0),[s]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C070",
+  "cat": "Node",
+  "name": "radius (circle inferred)",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],radius:1.5cm))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": "measure(diagram(node-stroke:.6pt, node((0,0),[Node],radius:1.5cm))).height > measure(diagram(node-stroke:.6pt, node((0,0),[Node],))).height",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C071",
+  "cat": "Node",
+  "name": "corner-radius",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Node],corner-radius:9pt))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Node],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C072",
+  "cat": "Node",
+  "name": "automatic shape: short body = circle, long = rectangle",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[A],))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[A],shape:\"rect\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C073",
+  "cat": "Shape",
+  "name": "shapes.rect",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"pill\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C074",
+  "cat": "Shape",
+  "name": "shapes.circle",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"circle\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C075",
+  "cat": "Shape",
+  "name": "shapes.ellipse",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"ellipse\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C076",
+  "cat": "Shape",
+  "name": "shapes.pill",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"pill\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C077",
+  "cat": "Shape",
+  "name": "shapes.parallelogram",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"parallelogram\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C078",
+  "cat": "Shape",
+  "name": "shapes.keystone",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"keystone\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C079",
+  "cat": "Shape",
+  "name": "shapes.diamond",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"diamond\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C080",
+  "cat": "Shape",
+  "name": "shapes.triangle",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C081",
+  "cat": "Shape",
+  "name": "shapes.house",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"house\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C082",
+  "cat": "Shape",
+  "name": "shapes.chevron",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"chevron\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C083",
+  "cat": "Shape",
+  "name": "shapes.hexagon",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"hexagon\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C084",
+  "cat": "Shape",
+  "name": "shapes.octagon",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"octagon\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C085",
+  "cat": "Shape",
+  "name": "shapes.cylinder",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"cylinder\", fill:aqua.lighten(60%)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\", fill:aqua.lighten(60%)))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C086",
+  "cat": "Shape",
+  "name": "shape given as string \"rect\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"pill\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C087",
+  "cat": "Shape",
+  "name": "shape given as string \"diamond\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"diamond\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C088",
+  "cat": "Shape",
+  "name": "shape given as string \"pill\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"pill\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C089",
+  "cat": "Shape",
+  "name": "shape given as string \"hexagon\"",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"hexagon\"))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"rect\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C090",
+  "cat": "Shape option",
+  "name": "parallelogram flip:true",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"parallelogram\", flip:true))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"parallelogram\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C091",
+  "cat": "Shape option",
+  "name": "parallelogram angle:40deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"parallelogram\", angle:40deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"parallelogram\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C092",
+  "cat": "Shape option",
+  "name": "keystone dir:bottom",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"keystone\", dir:bottom))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"keystone\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C093",
+  "cat": "Shape option",
+  "name": "keystone angle:35deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"keystone\", angle:35deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"keystone\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C094",
+  "cat": "Shape option",
+  "name": "triangle dir:bottom",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\", dir:bottom))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C095",
+  "cat": "Shape option",
+  "name": "triangle angle:40deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\", angle:40deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C096",
+  "cat": "Shape option",
+  "name": "triangle aspect:3",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\", aspect:3))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"triangle\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C097",
+  "cat": "Shape option",
+  "name": "house dir:left",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"house\", dir:left))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"house\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C098",
+  "cat": "Shape option",
+  "name": "house angle:30deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"house\", angle:30deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"house\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C099",
+  "cat": "Shape option",
+  "name": "chevron dir:left",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"chevron\", dir:left))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"chevron\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C100",
+  "cat": "Shape option",
+  "name": "chevron angle:30deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"chevron\", angle:30deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"chevron\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C101",
+  "cat": "Shape option",
+  "name": "hexagon angle:45deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"hexagon\", angle:45deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"hexagon\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C102",
+  "cat": "Shape option",
+  "name": "octagon truncate:12pt",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"octagon\", truncate:12pt))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"octagon\"))",
+  "check": null,
+  "status": "FAILS",
+  "note": "compile error: cannot add length and float"
+ },
+ {
+  "id": "C103",
+  "cat": "Shape option",
+  "name": "octagon truncate:1",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"octagon\", truncate:1))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"octagon\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C104",
+  "cat": "Shape option",
+  "name": "cylinder tilt:20deg",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"cylinder\", tilt:20deg))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"cylinder\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C105",
+  "cat": "Shape option",
+  "name": "cylinder rings:(0pt,6pt)",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"cylinder\", rings:(0pt,6pt)))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Shape],shape:\"cylinder\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C106",
+  "cat": "Node",
+  "name": "fit (tightness of shape around body)",
+  "a": "diagram(node-stroke:.6pt, node((0,0),[Wide body text],shape:\"diamond\", fit:1))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Wide body text],shape:\"diamond\", fit:0))",
+  "check": "measure(diagram(node-stroke:.6pt, node((0,0),[Wide body text],shape:\"diamond\", fit:1))).width > measure(diagram(node-stroke:.6pt, node((0,0),[Wide body text],shape:\"diamond\", fit:0))).width",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C107",
+  "cat": "Node",
+  "name": "fit-cell (shape size used by layout)",
+  "a": "diagram(spacing:2mm, node-stroke:.6pt, node((0,0),[Zero],shape:\"triangle\",fit-cell:0), node((1,0),[B]))",
+  "b": "diagram(spacing:2mm, node-stroke:.6pt, node((0,0),[Zero],shape:\"triangle\",fit-cell:1), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C108",
+  "cat": "Node",
+  "name": "body align() inside large node",
+  "a": "diagram(node-stroke:.6pt, node((0,0),align(top+left)[TL],width:4cm,height:2cm))",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[TL],width:4cm,height:2cm))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C109",
+  "cat": "Node",
+  "name": "align: node position within its cell",
+  "a": "diagram(node-stroke:.6pt, spacing:2mm, node((0,0),[wwwwwwwwwwwwww\\ \\ \\ ]), node((0,1),[x],align:left))",
+  "b": "diagram(node-stroke:.6pt, spacing:2mm, node((0,0),[wwwwwwwwwwwwww\\ \\ \\ ]), node((0,1),[x],align:right))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C110",
+  "cat": "Node",
+  "name": "name: argument",
+  "a": "diagram(spacing:1cm, node((0,0),[A],name:<q>), node((1,0),[B]), edge(<q>,\"->\",(1,0)))",
+  "b": "diagram(spacing:1cm, node((0,0),[A],name:<q>), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C111",
+  "cat": "Node",
+  "name": "weight (influence on cell sizing)",
+  "a": "diagram(debug:\"grid.cells\", spacing:0pt, node((0,0),[a]), node((1,0),[b]), node((0.5,1),[wwwwwwwwwwwwwwww],weight:0))",
+  "b": "diagram(debug:\"grid.cells\", spacing:0pt, node((0,0),[a]), node((1,0),[b]), node((0.5,1),[wwwwwwwwwwwwwwww],weight:1))",
+  "check": null,
+  "status": "NO_EFFECT",
+  "note": "output identical to the control"
+ },
+ {
+  "id": "C112",
+  "cat": "Node",
+  "name": "enclose other nodes",
+  "a": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), node(enclose:(<a>,<b>), stroke:teal, fill:teal.transparentize(85%), inset:8pt))",
+  "b": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), )",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C113",
+  "cat": "Node",
+  "name": "enclose with a label body",
+  "a": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), node(enclose:(<a>,<b>), align(top+right)[group], stroke:teal, inset:12pt))",
+  "b": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), node(enclose:(<a>,<b>), stroke:teal, inset:12pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C114",
+  "cat": "Node",
+  "name": "nested enclose",
+  "a": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), node(enclose:(<a>,<b>), stroke:red, inset:4pt, name:<g>), node(enclose:(<g>,), stroke:blue, inset:8pt))",
+  "b": "diagram(node-stroke:.6pt, spacing:8mm, node((0,0),[a],<a>), node((1,1),[b],<b>), node(enclose:(<a>,<b>), stroke:red, inset:4pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C115",
+  "cat": "Node",
+  "name": "snap: false (edge ignores node)",
+  "a": "diagram(node-stroke:.6pt, spacing:2cm, node((0,0),[AAAA],snap:false), edge(\"->\"), node((1,0),[BBBB]))",
+  "b": "diagram(node-stroke:.6pt, spacing:2cm, node((0,0),[AAAA]), edge(\"->\"), node((1,0),[BBBB]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C116",
+  "cat": "Node",
+  "name": "layer (draw order)",
+  "a": "diagram(node((0,0),[1111],fill:red,radius:9mm,layer:1), node((0.3,0),[2222],fill:aqua,radius:9mm,layer:0))",
+  "b": "diagram(node((0,0),[1111],fill:red,radius:9mm,layer:0), node((0.3,0),[2222],fill:aqua,radius:9mm,layer:1))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C117",
+  "cat": "Node",
+  "name": "colspan",
+  "a": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[span],colspan:3))",
+  "b": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[span]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C118",
+  "cat": "Node",
+  "name": "rowspan",
+  "a": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[x]), node((0,2),[y]), node((1,1),[tall],rowspan:2))",
+  "b": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[x]), node((0,2),[y]), node((1,1),[tall]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C119",
+  "cat": "Node",
+  "name": "fractional colspan",
+  "a": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[span],colspan:2.5))",
+  "b": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((0,1),[span],colspan:2))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C120",
+  "cat": "Node",
+  "name": "negative colspan (span leftwards)",
+  "a": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((2,1),[span],colspan:-3))",
+  "b": "diagram(node-stroke:.6pt, spacing:3mm, node((0,0),[aaaa]), node((1,0),[bbbb]), node((2,0),[cccc]), node((2,1),[span],colspan:3))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C121",
+  "cat": "Edge",
+  "name": "straight edge between nodes",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C122",
+  "cat": "Edge",
+  "name": "multi-vertex polyline",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge((0,0),(0.5,0.6),(1,0),\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C123",
+  "cat": "Edge",
+  "name": "vertices: argument",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(vertices:((0,0),(0.5,0.6),(1,0))), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C124",
+  "cat": "Edge",
+  "name": "relative strings \"d,r,u\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"d,r,u\",\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C125",
+  "cat": "Edge",
+  "name": "direction shorthand \"u\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"u\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C126",
+  "cat": "Edge",
+  "name": "direction shorthand \"n\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"n\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C127",
+  "cat": "Edge",
+  "name": "direction shorthand \"t\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"t\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C128",
+  "cat": "Edge",
+  "name": "direction shorthand \"d\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"d\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C129",
+  "cat": "Edge",
+  "name": "direction shorthand \"s\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"s\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C130",
+  "cat": "Edge",
+  "name": "direction shorthand \"b\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"b\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C131",
+  "cat": "Edge",
+  "name": "direction shorthand \"l\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"l\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C132",
+  "cat": "Edge",
+  "name": "direction shorthand \"w\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"w\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C133",
+  "cat": "Edge",
+  "name": "direction shorthand \"r\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"r\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C134",
+  "cat": "Edge",
+  "name": "direction shorthand \"e\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"e\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C135",
+  "cat": "Edge",
+  "name": "direction shorthand \"ne\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"ne\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C136",
+  "cat": "Edge",
+  "name": "direction shorthand \"sw\"",
+  "a": "diagram(spacing:1cm, node((0,0),[o]), edge((0,0),\"sw\",\"->\"), node((2,2),[z]), node((-2,-2),[y]))",
+  "b": "diagram(spacing:1cm, node((0,0),[o]), node((2,2),[z]), node((-2,-2),[y]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C137",
+  "cat": "Edge",
+  "name": "implicit / auto endpoints",
+  "a": "diagram(spacing:1cm, edge((-1,0),\"~>\"), node((0,0),[A]), edge(\"->\"), node((1,0),[B]), edge(\"->\",(2,0)))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C138",
+  "cat": "Edge",
+  "name": "arc: bend angle",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",bend:45deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C139",
+  "cat": "Edge",
+  "name": "arc: negative bend angle",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",bend:-45deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",bend:45deg), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C140",
+  "cat": "Edge",
+  "name": "arc: bend as length (sagitta)",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",bend:8mm), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C141",
+  "cat": "Edge",
+  "name": "loop: right",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:right))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C142",
+  "cat": "Edge",
+  "name": "loop: -45deg",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:-45deg))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C143",
+  "cat": "Edge",
+  "name": "loop: 90deg",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:90deg))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C144",
+  "cat": "Edge",
+  "name": "loop: top",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:top))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C145",
+  "cat": "Edge",
+  "name": "loop: bottom",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:bottom))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C146",
+  "cat": "Edge",
+  "name": "loop: left",
+  "a": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt), edge((0,0),\"->\",loop:left))",
+  "b": "diagram(node((0,0),[A],radius:4mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C147",
+  "cat": "Edge",
+  "name": "loop size",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top,size:14mm))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top))",
+  "check": "measure(diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top,size:14mm))).height > measure(diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top))).height",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C148",
+  "cat": "Edge",
+  "name": "loop fit",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top,fit:1.4))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",loop:top,fit:0.6))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C149",
+  "cat": "Edge",
+  "name": "bow: top",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C150",
+  "cat": "Edge",
+  "name": "bow: bottom+right",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:bottom+right))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C151",
+  "cat": "Edge",
+  "name": "bow size",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top,size:16mm))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top))",
+  "check": "measure(diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top,size:16mm))).height > measure(diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top))).height",
+  "status": "WORKS",
+  "note": "measured assertion passed"
+ },
+ {
+  "id": "C152",
+  "cat": "Edge",
+  "name": "bow angle",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top,angle:110deg))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C153",
+  "cat": "Edge",
+  "name": "bow fit",
+  "a": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top,fit:1.6))",
+  "b": "diagram(node((0,0),[A],radius:5mm,stroke:.5pt), edge((0,0),\"->\",bow:top,fit:0.7))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C154",
+  "cat": "Edge",
+  "name": "Bezier from:90deg",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",from:90deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C155",
+  "cat": "Edge",
+  "name": "Bezier to:-90deg",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",to:-90deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C156",
+  "cat": "Edge",
+  "name": "Bezier to:(45deg,60pt)",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",to:(45deg,60pt)), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C157",
+  "cat": "Edge",
+  "name": "Bezier from:90deg,to:-90deg",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",from:90deg,to:-90deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C158",
+  "cat": "Edge",
+  "name": "Bezier through a point",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\",through:(0.5,0.6)), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C159",
+  "cat": "Edge",
+  "name": "corner: \"|-\"",
+  "a": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\",corner:\"|-\"), node((1,1),[B]))",
+  "b": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\"), node((1,1),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C160",
+  "cat": "Edge",
+  "name": "corner: \"-|\"",
+  "a": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\",corner:\"-|\"), node((1,1),[B]))",
+  "b": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\"), node((1,1),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C161",
+  "cat": "Edge",
+  "name": "corner: \"|-|\"",
+  "a": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\",corner:\"|-|\"), node((1,1),[B]))",
+  "b": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\"), node((1,1),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C162",
+  "cat": "Edge",
+  "name": "corner: \"-|-\"",
+  "a": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\",corner:\"-|-\"), node((1,1),[B]))",
+  "b": "diagram(spacing:(2.4cm,1.4cm), node((0,0),[A]), edge((0,0),(1,1),\"->\"), node((1,1),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C163",
+  "cat": "Edge",
+  "name": "custom path: function",
+  "a": "diagram(spacing:1cm, edge((0,0),(1,1),(2,0),(3,1),\"->\",path: v => cetz.draw.hobby(..v)))",
+  "b": "diagram(spacing:1cm, edge((0,0),(1,1),(2,0),(3,1),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C164",
+  "cat": "Edge style",
+  "name": "corner-radius on polyline",
+  "a": "diagram(spacing:1.4cm, edge((0,0),(1,0),(1,1),(2,1),\"->\",corner-radius:12pt))",
+  "b": "diagram(spacing:1.4cm, edge((0,0),(1,0),(1,1),(2,1),\"->\",corner-radius:0pt))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C165",
+  "cat": "Edge style",
+  "name": "join: \"miter\"",
+  "a": "diagram(spacing:1.6cm, { cetz.draw.set-style(edge:(join:\"miter\")); edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt) })",
+  "b": "diagram(spacing:1.6cm, { cetz.draw.set-style(edge:(join:\"round\")); edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C166",
+  "cat": "Edge style",
+  "name": "bevel join (miter join + miter-limit)",
+  "a": "diagram(spacing:1.6cm, { cetz.draw.set-style(edge:(join:\"miter\",miter-limit:1)); edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt) })",
+  "b": "diagram(spacing:1.6cm, { cetz.draw.set-style(edge:(join:\"miter\",miter-limit:30)); edge((0,0),(2,0),(0,1),stroke:10pt,corner-radius:5pt) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C167",
+  "cat": "Edge style",
+  "name": "stroke colour and thickness",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",stroke:2pt+red), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C168",
+  "cat": "Edge style",
+  "name": "dash: \"dashed\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(dash:\"dashed\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C169",
+  "cat": "Edge style",
+  "name": "dash: \"dotted\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(dash:\"dotted\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C170",
+  "cat": "Edge style",
+  "name": "dash: \"densely-dashed\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(dash:\"densely-dashed\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C171",
+  "cat": "Edge style",
+  "name": "dash: \"loosely-dotted\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(dash:\"loosely-dotted\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C172",
+  "cat": "Edge style",
+  "name": "dash: \"dash-dotted\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(dash:\"dash-dotted\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C173",
+  "cat": "Edge style",
+  "name": "extrude (double line)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(extrude:(-3,3)), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C174",
+  "cat": "Edge style",
+  "name": "shift (parallel offset)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",shift:6pt), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C175",
+  "cat": "Edge style",
+  "name": "mark-scale",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",mark-scale:250%), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C176",
+  "cat": "Edge style",
+  "name": "decorate: \"wave\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:\"wave\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C177",
+  "cat": "Edge style",
+  "name": "decorate: \"zigzag\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:\"zigzag\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C178",
+  "cat": "Edge style",
+  "name": "decorate: \"square\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:\"square\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C179",
+  "cat": "Edge style",
+  "name": "decorate: \"coil\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:\"coil\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C180",
+  "cat": "Edge style",
+  "name": "decorate with amplitude/wavelength",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:(kind:\"wave\",amplitude:12,wavelength:20)), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(decorate:\"wave\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C181",
+  "cat": "Edge style",
+  "name": "shorten (number)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",shorten:20), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C182",
+  "cat": "Edge style",
+  "name": "shorten (length, one end)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",shorten:(6mm,0)), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C183",
+  "cat": "Edge style",
+  "name": "snap-to: none",
+  "a": "diagram(node-stroke:.6pt, spacing:2cm, node((0,0),[AAAA]), edge((0,0),(1,0),\"->\",snap-to:(none,none)), node((1,0),[BBBB]))",
+  "b": "diagram(node-stroke:.6pt, spacing:2cm, node((0,0),[AAAA]), edge((0,0),(1,0),\"->\"), node((1,0),[BBBB]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C184",
+  "cat": "Edge style",
+  "name": "snap-to a named node",
+  "a": "diagram(node-stroke:.6pt, spacing:1.5cm, node((0,0),[A]), node((1,0),[BBBB],<big>,radius:9mm), edge((0,0),(1,0),\"->\",snap-to:(auto,none)))",
+  "b": "diagram(node-stroke:.6pt, spacing:1.5cm, node((0,0),[A]), node((1,0),[BBBB],<big>,radius:9mm), edge((0,0),(1,0),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C185",
+  "cat": "Edge style",
+  "name": "snap-method: \"move\" vs \"trim\"",
+  "a": "diagram(spacing:2.6cm, node-stroke:.4pt,node-outset:8pt, node((0,0),[A]), edge(\"->\",bend:80deg,snap-method:\"move\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node-stroke:.4pt,node-outset:8pt, node((0,0),[A]), edge(\"->\",bend:80deg,snap-method:\"trim\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C186",
+  "cat": "Edge style",
+  "name": "outset",
+  "a": "diagram(spacing:2.6cm,node-stroke:.6pt, node((0,0),[A]), edge(\"->\",outset:10pt), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.6pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C187",
+  "cat": "Edge style",
+  "name": "layer (draw order of edges)",
+  "a": "diagram(spacing:1cm, edge((0,0),(1,1),stroke:5pt+red,layer:1), edge((0,1),(1,0),stroke:5pt+aqua,layer:0))",
+  "b": "diagram(spacing:1cm, edge((0,0),(1,1),stroke:5pt+red,layer:0), edge((0,1),(1,0),stroke:5pt+aqua,layer:1))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C188",
+  "cat": "Edge style",
+  "name": "crossing: true",
+  "a": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:true))",
+  "b": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:false))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C189",
+  "cat": "Edge style",
+  "name": "\"crossing\" shorthand",
+  "a": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",\"crossing\"))",
+  "b": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:false))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C190",
+  "cat": "Edge style",
+  "name": "crossing-fill",
+  "a": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:true,crossing-fill:yellow))",
+  "b": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:true))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C191",
+  "cat": "Edge style",
+  "name": "crossing-thickness",
+  "a": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:true,crossing-thickness:14))",
+  "b": "diagram(spacing:1.6cm, edge((0,0),(1,1),\"->\"), edge((0,1),(1,0),\"->\",crossing:true))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C192",
+  "cat": "Edge",
+  "name": "name: and reference to the edge path",
+  "a": "diagram(spacing:2cm, edge((0,0),(1,0),\"->\",name:<e>), node((0.5,1),[n],<n>), edge(<n>,\"->\",<e>))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,0),\"->\",name:<e>), node((0.5,1),[n],<n>))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C193",
+  "cat": "Edge",
+  "name": "edge between two edges (2-cell)",
+  "a": "diagram(spacing:2.4cm, node((0,0),[A]), node((1,0),[B]), edge((0,0),(1,0),\"->\",bend:40deg,name:<f>), edge((0,0),(1,0),\"->\",bend:-40deg,name:<g>), edge(<f>,\"=>\",<g>))",
+  "b": "diagram(spacing:2.4cm, node((0,0),[A]), node((1,0),[B]), edge((0,0),(1,0),\"->\",bend:40deg), edge((0,0),(1,0),\"->\",bend:-40deg))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C194",
+  "cat": "Label",
+  "name": "positional content label",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C195",
+  "cat": "Label",
+  "name": "label: argument",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",label:$g$), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C196",
+  "cat": "Label",
+  "name": "label-pos: 0.2",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-pos:0.2), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C197",
+  "cat": "Label",
+  "name": "label-pos: 80%",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-pos:80%), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C198",
+  "cat": "Label",
+  "name": "label-pos: 5mm",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-pos:5mm), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C199",
+  "cat": "Label",
+  "name": "label-pos (segment.fraction)",
+  "a": "diagram(spacing:1.4cm, edge((0,0),(1,0),(1,1),(2,1),\"->\",[f],label-pos:1.5))",
+  "b": "diagram(spacing:1.4cm, edge((0,0),(1,0),(1,1),(2,1),\"->\",[f]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C200",
+  "cat": "Label",
+  "name": "label-side: left",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:left), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:right), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C201",
+  "cat": "Label",
+  "name": "label-side: right",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:right), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:left), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C202",
+  "cat": "Label",
+  "name": "label-side: center",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:center), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:left), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C203",
+  "cat": "Label",
+  "name": "label-side: top",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:top), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:bottom), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C204",
+  "cat": "Label",
+  "name": "label-side: bottom",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:bottom), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:top), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C205",
+  "cat": "Label",
+  "name": "label-side as positional argument",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],right), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],left), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C206",
+  "cat": "Label",
+  "name": "label-sep",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-sep:14pt), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C207",
+  "cat": "Label",
+  "name": "label-fill",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:center,label-fill:yellow), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-side:center), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C208",
+  "cat": "Label",
+  "name": "label-angle: fixed",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[rotated],label-angle:45deg), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[rotated]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C209",
+  "cat": "Label",
+  "name": "label-angle: auto (follow edge)",
+  "a": "diagram(spacing:2cm, edge((0,0),(1,1),\"->\",[along edge],label-angle:auto))",
+  "b": "diagram(spacing:2cm, edge((0,0),(1,1),\"->\",[along edge]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C210",
+  "cat": "Label",
+  "name": "label-anchor",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-anchor:\"west\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[f],label-anchor:\"east\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C211",
+  "cat": "Label",
+  "name": "multiple labels per edge",
+  "a": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",label:((body:[one],pos:30%),(body:[two],pos:70%,side:right))), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm,node-stroke:.4pt, node((0,0),[A]), edge(\"->\",[one]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C212",
+  "cat": "CeTZ",
+  "name": "node/edge directly in cetz.canvas",
+  "a": "cetz.canvas({ import cetz.draw: *\n node((0,0),[A],stroke:.5pt); node((2,0),[B]); edge((0,0),\"->\",(2,0)) })",
+  "b": "cetz.canvas({ import cetz.draw: *\n node((0,0),[A]) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C213",
+  "cat": "CeTZ",
+  "name": "flexigrid() inside a canvas",
+  "a": "cetz.canvas({ import cetz.draw: *\n fletcher.flexigrid({node((0,0),[Hello]); edge(\"->\"); node((2,1),[There])}) })",
+  "b": "cetz.canvas({ import cetz.draw: *\n node((0,0),[Hello]) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C214",
+  "cat": "CeTZ",
+  "name": "set-style(node:, edge:)",
+  "a": "cetz.canvas({ import cetz.draw: *\n set-style(node:(fill:teal,stroke:1pt), edge:(stroke:2pt+red)); node((0,0),[A]); edge((0,0),\"->\",(2,0)) })",
+  "b": "cetz.canvas({ import cetz.draw: *\n node((0,0),[A]); edge((0,0),\"->\",(2,0)) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C215",
+  "cat": "CeTZ",
+  "name": "edge snaps to plain CeTZ objects",
+  "a": "cetz.canvas({ import cetz.draw: *\n circle((0,0),radius:.5,name:\"c\"); rect((2,-.4),(3,.4),name:\"r\"); edge((0,0),\"->\",(2.5,0),snap-to:(\"c\",\"r\")) })",
+  "b": "cetz.canvas({ import cetz.draw: *\n circle((0,0),radius:.5); rect((2,-.4),(3,.4)); edge((0,0),\"->\",(2.5,0),snap-to:(none,none)) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C216",
+  "cat": "CeTZ",
+  "name": "wrap an existing CeTZ path with edge()",
+  "a": "cetz.canvas({ import cetz.draw: *\n edge(line((0,0),(1,1),(2,0)), \")==>\", [wrapped]) })",
+  "b": "cetz.canvas({ import cetz.draw: *\n line((0,0),(1,1),(2,0)) })",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C217",
+  "cat": "CeTZ",
+  "name": "plain CeTZ object inside a diagram",
+  "a": "diagram(spacing:1cm, node((0,0),[A],name:\"a\"), node((1,0),[B]), cetz.draw.polygon(\"a.north\",6,radius:4pt,fill:red))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C218",
+  "cat": "CeTZ",
+  "name": "(uv:) and (xy:) coordinate systems",
+  "a": "diagram(spacing:1cm, node((0,0),[A]), node((2,1),[B]), cetz.draw.line((uv:(0,0)),(uv:(2,1)),stroke:red))",
+  "b": "diagram(spacing:1cm, node((0,0),[A]), node((2,1),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C219",
+  "cat": "CeTZ",
+  "name": "cetz.draw.floating() excludes from bounds",
+  "a": "diagram(node((0,0),[A]), cetz.draw.floating(edge((0,0),(2,0),\"->\")))",
+  "b": "diagram(node((0,0),[A]), edge((0,0),(2,0),\"->\"))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C220",
+  "cat": "Extension",
+  "name": "custom node shape",
+  "a": "{ let star = cetz.draw.set-style(node:(star:(sides:5,spike-size:.4,draw: node => { let r = calc.max(..node.size)/2; cetz.draw.n-star((0,0), node.style.sides, angle:-90deg, inner-radius:r, radius:r+node.style.spike-size, name:\"node\") }))); diagram(node-stroke:1pt, star, node((0,0),[Star],shape:\"star\")) }",
+  "b": "diagram(node-stroke:.6pt, node((0,0),[Star],))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C221",
+  "cat": "Extension",
+  "name": "custom mark (dictionary)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,(size:5, draw: mark => cetz.draw.rect((-mark.size,-mark.size),(0,mark.size),fill:red)))), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C222",
+  "cat": "Extension",
+  "name": "inherit and modify a mark",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,(inherit:\"solid\",size:14,fill:red))), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,(inherit:\"solid\"))), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C223",
+  "cat": "Extension",
+  "name": "fletcher.marks.test() debug helper",
+  "a": "fletcher.marks.test((size:3, draw: mark => cetz.draw.circle((0,0),radius:mark.size)))",
+  "b": "[x]",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C224",
+  "cat": "Arrow shorthand",
+  "name": "\"->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C225",
+  "cat": "Arrow shorthand",
+  "name": "\"<-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C226",
+  "cat": "Arrow shorthand",
+  "name": "\"<->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C227",
+  "cat": "Arrow shorthand",
+  "name": "\"=>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"=>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C228",
+  "cat": "Arrow shorthand",
+  "name": "\"<=\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<=\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C229",
+  "cat": "Arrow shorthand",
+  "name": "\"<=>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<=>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C230",
+  "cat": "Arrow shorthand",
+  "name": "\"==>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"==>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C231",
+  "cat": "Arrow shorthand",
+  "name": "\"|->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"|->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C232",
+  "cat": "Arrow shorthand",
+  "name": "\"|=>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"|=>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C233",
+  "cat": "Arrow shorthand",
+  "name": "\">->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\">->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C234",
+  "cat": "Arrow shorthand",
+  "name": "\"->>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C235",
+  "cat": "Arrow shorthand",
+  "name": "\"<<->>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<<->>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C236",
+  "cat": "Arrow shorthand",
+  "name": "\">>>-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\">>>-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C237",
+  "cat": "Arrow shorthand",
+  "name": "\"hook->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"hook->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C238",
+  "cat": "Arrow shorthand",
+  "name": "\"hook'->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"hook'->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C239",
+  "cat": "Arrow shorthand",
+  "name": "\"<-hook\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<-hook\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C240",
+  "cat": "Arrow shorthand",
+  "name": "\"-harpoon\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-harpoon\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C241",
+  "cat": "Arrow shorthand",
+  "name": "\"harpoon'-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"harpoon'-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C242",
+  "cat": "Arrow shorthand",
+  "name": "\"-harpoons\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-harpoons\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C243",
+  "cat": "Arrow shorthand",
+  "name": "\"-|>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-|>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C244",
+  "cat": "Arrow shorthand",
+  "name": "\"<|-|>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<|-|>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C245",
+  "cat": "Arrow shorthand",
+  "name": "\"-}>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-}>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C246",
+  "cat": "Arrow shorthand",
+  "name": "\"|-|\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"|-|\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C247",
+  "cat": "Arrow shorthand",
+  "name": "\"||-||\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"||-||\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C248",
+  "cat": "Arrow shorthand",
+  "name": "\"|||-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"|||-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C249",
+  "cat": "Arrow shorthand",
+  "name": "\"-o\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-o\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C250",
+  "cat": "Arrow shorthand",
+  "name": "\"O-*\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"O-*\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C251",
+  "cat": "Arrow shorthand",
+  "name": "\"@->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"@->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C252",
+  "cat": "Arrow shorthand",
+  "name": "\"x-X\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"x-X\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C253",
+  "cat": "Arrow shorthand",
+  "name": "\"<>-<>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<>-<>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C254",
+  "cat": "Arrow shorthand",
+  "name": "\"[]-[]\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"[]-[]\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C255",
+  "cat": "Arrow shorthand",
+  "name": "\"]-[\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"]-[\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C256",
+  "cat": "Arrow shorthand",
+  "name": "\"(-)\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"(-)\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C257",
+  "cat": "Arrow shorthand",
+  "name": "\"->-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C258",
+  "cat": "Arrow shorthand",
+  "name": "\"-<-\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-<-\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C259",
+  "cat": "Arrow shorthand",
+  "name": "\"|->-|\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"|->-|\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C260",
+  "cat": "Arrow shorthand",
+  "name": "\"hook-/->>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"hook-/->>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C261",
+  "cat": "Arrow shorthand",
+  "name": "\"-->\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-->\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C262",
+  "cat": "Arrow shorthand",
+  "name": "\"<..>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"<..>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C263",
+  "cat": "Arrow shorthand",
+  "name": "\"~>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"~>\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C264",
+  "cat": "Arrow shorthand",
+  "name": "\"-n\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-n\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C265",
+  "cat": "Arrow shorthand",
+  "name": "\"n!-n?\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"n!-n?\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C266",
+  "cat": "Arrow shorthand",
+  "name": "\"1-1!\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"1-1!\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C267",
+  "cat": "Arrow shorthand",
+  "name": "\"1?-n\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"1?-n\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C268",
+  "cat": "Line shorthand",
+  "name": "\"- -\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"- -\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C269",
+  "cat": "Line shorthand",
+  "name": "\"--\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"--\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C270",
+  "cat": "Line shorthand",
+  "name": "\"---\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"---\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C271",
+  "cat": "Line shorthand",
+  "name": "\". .\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\". .\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C272",
+  "cat": "Line shorthand",
+  "name": "\"..\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"..\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C273",
+  "cat": "Line shorthand",
+  "name": "\"...\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"...\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C274",
+  "cat": "Line shorthand",
+  "name": "\"=\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"=\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C275",
+  "cat": "Line shorthand",
+  "name": "\"==\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"==\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C276",
+  "cat": "Line shorthand",
+  "name": "\"~\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"~\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"-\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C277",
+  "cat": "Line shorthand",
+  "name": "\" \" (no line, marks only)",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"> >\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\">->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C278",
+  "cat": "Line shorthand",
+  "name": "flag \"dashed\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",\"dashed\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C279",
+  "cat": "Line shorthand",
+  "name": "flag \"dotted\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",\"dotted\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C280",
+  "cat": "Line shorthand",
+  "name": "flag \"double\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",\"double\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C281",
+  "cat": "Line shorthand",
+  "name": "flag \"triple\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\",\"triple\"), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(\"->\"), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C282",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.r",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.r), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C283",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.l.r",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.l.r), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C284",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.double.r",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.double.r), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C285",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.r.hook",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.r.hook), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C286",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.r.bar",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.r.bar), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C287",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.r.twohead",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.r.twohead), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C288",
+  "cat": "Symbol alias",
+  "name": "sym.arrow.r.tail",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(sym.arrow.r.tail), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C289",
+  "cat": "Error reporting",
+  "name": "unknown edge() argument is rejected",
+  "a": "diagram(node((0,0),[A]), edge(\"->\", colour: red))",
+  "b": null,
+  "check": null,
+  "expect_error": true,
+  "status": "WORKS",
+  "note": "rejected with: assertion failed: Unknown edge argument \"colour\"."
+ },
+ {
+  "id": "C290",
+  "cat": "Error reporting",
+  "name": "unknown node shape is rejected",
+  "a": "diagram(node((0,0),[A]), node((0,0),[a], shape:\"blob\"))",
+  "b": null,
+  "check": null,
+  "expect_error": true,
+  "status": "WORKS",
+  "note": "rejected with: assertion failed: Unknown node shape \"blob\". Try: \"none\", \"rect\", \"circle\", \"ellipse\", \"pill\", \"parallelogram\", \"keystone\", \"diamond\", \"triangle\", \"house\", \"chevron\", \"hexagon\", \"octagon\", \"cylinder\""
+ },
+ {
+  "id": "C291",
+  "cat": "Error reporting",
+  "name": "unknown mark shorthand is rejected",
+  "a": "diagram(node((0,0),[A]), edge(\"-?>\"))",
+  "b": null,
+  "check": null,
+  "expect_error": true,
+  "status": "WORKS",
+  "note": "rejected with: assertion failed: Unknown mark \"?>\""
+ },
+ {
+  "id": "C292",
+  "cat": "Mark (by name)",
+  "name": "mark \"head\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"head\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C293",
+  "cat": "Mark (by name)",
+  "name": "mark \"flexihead\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"flexihead\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C294",
+  "cat": "Mark (by name)",
+  "name": "mark \"harpoon\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"harpoon\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C295",
+  "cat": "Mark (by name)",
+  "name": "mark \"harpoons\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"harpoons\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C296",
+  "cat": "Mark (by name)",
+  "name": "mark \"straight\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"straight\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C297",
+  "cat": "Mark (by name)",
+  "name": "mark \"corner\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"corner\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C298",
+  "cat": "Mark (by name)",
+  "name": "mark \"solid\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"solid\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C299",
+  "cat": "Mark (by name)",
+  "name": "mark \"stealth\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"stealth\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C300",
+  "cat": "Mark (by name)",
+  "name": "mark \"latex\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"latex\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C301",
+  "cat": "Mark (by name)",
+  "name": "mark \"cone\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"cone\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C302",
+  "cat": "Mark (by name)",
+  "name": "mark \"hollow\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"hollow\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C303",
+  "cat": "Mark (by name)",
+  "name": "mark \"circle\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"circle\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C304",
+  "cat": "Mark (by name)",
+  "name": "mark \"square\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"square\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C305",
+  "cat": "Mark (by name)",
+  "name": "mark \"diamond\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"diamond\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C306",
+  "cat": "Mark (by name)",
+  "name": "mark \"bar\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"bar\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C307",
+  "cat": "Mark (by name)",
+  "name": "mark \"cross\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"cross\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C308",
+  "cat": "Mark (by name)",
+  "name": "mark \"bracket\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"bracket\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C309",
+  "cat": "Mark (by name)",
+  "name": "mark \"parenthesis\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"parenthesis\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C310",
+  "cat": "Mark (by name)",
+  "name": "mark \"hook\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"hook\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C311",
+  "cat": "Mark (by name)",
+  "name": "mark \"hooks\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"hooks\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C312",
+  "cat": "Mark (by name)",
+  "name": "mark \"loop\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"loop\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C313",
+  "cat": "Mark (by name)",
+  "name": "mark \">\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\">\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C314",
+  "cat": "Mark (by name)",
+  "name": "mark \"<\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C315",
+  "cat": "Mark (by name)",
+  "name": "mark \">>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\">>\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C316",
+  "cat": "Mark (by name)",
+  "name": "mark \"<<\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<<\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C317",
+  "cat": "Mark (by name)",
+  "name": "mark \">>>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\">>>\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C318",
+  "cat": "Mark (by name)",
+  "name": "mark \"<<<\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<<<\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C319",
+  "cat": "Mark (by name)",
+  "name": "mark \"|>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"|>\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C320",
+  "cat": "Mark (by name)",
+  "name": "mark \"<|\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<|\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C321",
+  "cat": "Mark (by name)",
+  "name": "mark \"}>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"}>\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C322",
+  "cat": "Mark (by name)",
+  "name": "mark \"<{\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<{\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C323",
+  "cat": "Mark (by name)",
+  "name": "mark \"|\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"|\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C324",
+  "cat": "Mark (by name)",
+  "name": "mark \"||\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"||\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C325",
+  "cat": "Mark (by name)",
+  "name": "mark \"|||\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"|||\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C326",
+  "cat": "Mark (by name)",
+  "name": "mark \"/\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"/\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C327",
+  "cat": "Mark (by name)",
+  "name": "mark \"\\\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"\\\\\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C328",
+  "cat": "Mark (by name)",
+  "name": "mark \"x\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"x\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C329",
+  "cat": "Mark (by name)",
+  "name": "mark \"X\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"X\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C330",
+  "cat": "Mark (by name)",
+  "name": "mark \"o\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"o\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C331",
+  "cat": "Mark (by name)",
+  "name": "mark \"O\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"O\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C332",
+  "cat": "Mark (by name)",
+  "name": "mark \"*\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"*\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C333",
+  "cat": "Mark (by name)",
+  "name": "mark \"@\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"@\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C334",
+  "cat": "Mark (by name)",
+  "name": "mark \"[]\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"[]\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C335",
+  "cat": "Mark (by name)",
+  "name": "mark \"<>\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"<>\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C336",
+  "cat": "Mark (by name)",
+  "name": "mark \"]\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"]\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C337",
+  "cat": "Mark (by name)",
+  "name": "mark \"[\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"[\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C338",
+  "cat": "Mark (by name)",
+  "name": "mark \")\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\")\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C339",
+  "cat": "Mark (by name)",
+  "name": "mark \"(\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"(\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C340",
+  "cat": "Mark (by name)",
+  "name": "mark \"crowfoot\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"crowfoot\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C341",
+  "cat": "Mark (by name)",
+  "name": "mark \"n\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"n\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C342",
+  "cat": "Mark (by name)",
+  "name": "mark \"n!\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"n!\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C343",
+  "cat": "Mark (by name)",
+  "name": "mark \"n?\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"n?\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C344",
+  "cat": "Mark (by name)",
+  "name": "mark \"1\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"1\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C345",
+  "cat": "Mark (by name)",
+  "name": "mark \"1!\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"1!\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C346",
+  "cat": "Mark (by name)",
+  "name": "mark \"1?\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"1?\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C347",
+  "cat": "Mark (by name)",
+  "name": "mark \"glyph\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"glyph\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ },
+ {
+  "id": "C348",
+  "cat": "Mark (by name)",
+  "name": "mark \"tilde\"",
+  "a": "diagram(spacing:2.6cm, node((0,0),[A]), edge(marks:(none,\"tilde\")), node((1,0),[B]))",
+  "b": "diagram(spacing:2.6cm, node((0,0),[A]), edge(), node((1,0),[B]))",
+  "check": null,
+  "status": "WORKS",
+  "note": ""
+ }
+]

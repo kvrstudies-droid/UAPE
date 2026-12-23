@@ -320,6 +320,8 @@ class SyllogismIR(FigureIR):
                 raise ValueError(
                     "premise must use a syllogistic form (All/No/Some <term> are [not] <term>.)"
                 )
+            if re.match(r"^no\s.*\s(are|is)\s+not\s", text, re.IGNORECASE):
+                raise ValueError("double negative ('No ... are not ...'): write it as 'All ... are ...'")
             cleaned.append(text)
         return cleaned
 

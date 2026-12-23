@@ -394,7 +394,7 @@ def audit_diagram_geometry(geometry: DiagramGeometry) -> None:
             raise FigureLayoutError(f"Fletcher arrowhead {route.source!r} -> {route.target!r} is detached.")
         for a, b in zip(route.points, route.points[1:]):
             for node_id, box in geometry.nodes.items():
-                if _segment_hits_box(a, b, box):
+                if _segment_hits_box(a, b, box, 0.01):
                     raise FigureLayoutError(f"Fletcher edge {route.source!r} -> {route.target!r} crosses node {node_id!r}.")
         if route.label_box:
             box = route.label_box
@@ -528,9 +528,100 @@ def build_fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
     return geometry
 
 
+def _crop_vertically(geometry: DiagramGeometry, margin: float = 8.0) -> DiagramGeometry:
+    """Trim the unused bands above and below the drawn content."""
+    boxes = list(geometry.nodes.values()) + [r.label_box for r in geometry.routes if r.label_box]
+    ys = [y for route in geometry.routes for _, y in [*route.points, *route.arrow]]
+    top = min([b.y for b in boxes] + ys) - margin
+    bottom = max([b.y + b.height for b in boxes] + ys) + margin
+
+    def box(b: Box) -> Box:
+        return Box(b.x, b.y - top, b.width, b.height)
+
+    def path(points):
+        return type(points)((x, y - top) for x, y in points)
+
+    routes = [
+        EdgeRoute(r.source, r.target, r.label, path(r.points), path(r.arrow), box(r.label_box) if r.label_box else None)
+        for r in geometry.routes
+    ]
+    nodes = {node_id: box(b) for node_id, b in geometry.nodes.items()}
+    return DiagramGeometry(geometry.width, bottom - top, nodes, routes)
+
+
+def _route_distance(box: Box, points: Sequence[Tuple[float, float]]) -> float:
+    return min(
+        math.hypot(
+            max(min(x0, x1) - (box.x + box.width), 0.0, box.x - max(x0, x1)),
+            max(min(y0, y1) - (box.y + box.height), 0.0, box.y - max(y0, y1)),
+        )
+        for (x0, y0), (x1, y1) in zip(points, points[1:])
+    )
+
+
+def _has_detached_label(geometry: DiagramGeometry) -> bool:
+    """True when a reader could not tell which edge a label belongs to."""
+    for route in geometry.routes:
+        if route.label_box is None:
+            continue
+        own = _route_distance(route.label_box, route.points)
+        others = [_route_distance(route.label_box, o.points) for o in geometry.routes if o is not route]
+        if own > 40 or (own > 8 and others and min(others) <= own + 2):
+            return True
+    return False
+
+
+def _count_crossings(geometry: DiagramGeometry) -> int:
+    """Places where one connector passes through another."""
+    def straightened(points: Sequence[Tuple[float, float]]):
+        kept = [points[0]]
+        for here, after in zip(points[1:], list(points[2:]) + [None]):
+            if after is None or not (kept[-1][0] == here[0] == after[0] or kept[-1][1] == here[1] == after[1]):
+                kept.append(here)
+        return list(zip(kept, kept[1:]))
+
+    paths = [straightened(route.points) for route in geometry.routes]
+    total = 0
+    for i, first in enumerate(paths):
+        for second in paths[i + 1:]:
+            for one in first:
+                for two in second:
+                    for (h0, h1), (v0, v1) in ((one, two), (two, one)):
+                        total += bool(
+                            h0[1] == h1[1] and v0[0] == v1[0]
+                            and min(h0[0], h1[0]) < v0[0] < max(h0[0], h1[0])
+                            and min(v0[1], v1[1]) < h0[1] < max(v0[1], v1[1])
+                        )
+    return total
+
+
+def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
+    """Direct routing where it reads well, layered routing otherwise."""
+    from .fletcher_routing import build_layered_geometry
+
+    try:
+        direct = build_fletcher_geometry(spec)
+    except FigureLayoutError as refusal:
+        try:
+            return build_layered_geometry(spec)
+        except FigureLayoutError:
+            raise refusal
+    detached = _has_detached_label(direct)
+    crossings = _count_crossings(direct)
+    if detached or crossings:
+        try:
+            layered = build_layered_geometry(spec)
+        except FigureLayoutError:
+            return direct
+        if detached or _count_crossings(layered) < crossings:
+            return layered
+    return direct
+
+
 def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_fletcher(code)
-    geometry = build_fletcher_geometry(spec)
+    geometry = _crop_vertically(_fletcher_geometry(spec))
+    audit_diagram_geometry(geometry)
     elements: List[str] = []
     placements: List[Tuple[str, float, float, float]] = []
     for route in geometry.routes:
@@ -767,7 +858,6 @@ def figure_expected_labels(language: str, code: str) -> List[str]:
     from uape_layout.plugin_pipeline import plugin_expected_labels
 
     return plugin_expected_labels(language, code)
-    return []
 
 
 def fallback_markdown_figure(

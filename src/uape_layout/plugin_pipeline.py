@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+import textwrap
 import os
 import re
 import shutil
@@ -304,7 +305,9 @@ def _lilaq_source(ir: PlotIR) -> str:
     title = f"  title: [{_typst_content_escape(ir.title)}],\n" if ir.title else ""
     return (
         '#import "@preview/lilaq:0.6.0" as lq\n'
-        f"#set page(width: {ir.width_pt + 12:g}pt, height: {ir.height_pt + 12:g}pt, margin: 2pt)\n"
+        # width/height size the plot AREA; ticks, labels and legend sit outside
+        # it, so the page must size itself to the content or they are clipped.
+        "#set page(width: auto, height: auto, margin: 2pt)\n"
         "#lq.diagram(\n"
         f"  width: {ir.width_pt:g}pt,\n  height: {ir.height_pt:g}pt,\n"
         f"{title}"
@@ -656,6 +659,31 @@ def _geometry_code(ir: GeometryIR) -> str:
     return _BACKEND_HEADER + "\n".join(lines) + "\n" + _BACKEND_FOOTER
 
 
+_LAYOUT_GAP = 5  # tenths of a layout unit left clear between two boxes
+
+# An edge that would run behind a third box is bent around it, so it cannot be
+# read as two other edges. If no bend clears, it is drawn over the boxes.
+_LAYOUT_EDGE_HELPER = """
+def _edge_path(source, target):
+    (x1, y1), (x2, y2) = _pos[source], _pos[target]
+    length = math.hypot(x2 - x1, y2 - y1) or 1.0
+    nx, ny = (y1 - y2) / length, (x2 - x1) / length
+    for bend in [0] + [sign * step for step in range(1, 17) for sign in (1, -1)]:
+        cx, cy = (x1 + x2) / 2 + nx * bend, (y1 + y2) / 2 + ny * bend
+        ts = [t / 100 for t in range(101)]
+        xs = [(1 - t) ** 2 * x1 + 2 * t * (1 - t) * cx + t * t * x2 for t in ts]
+        ys = [(1 - t) ** 2 * y1 + 2 * t * (1 - t) * cy + t * t * y2 for t in ts]
+        if not any(
+            abs(x - _pos[other][0]) <= _size[other][0] / 2 + 0.1
+            and abs(y - _pos[other][1]) <= _size[other][1] / 2 + 0.1
+            for other in _pos if other not in (source, target)
+            for x, y in zip(xs, ys)
+        ):
+            return xs, ys, 2
+    return [x1, x2], [y1, y2], 3.5
+"""
+
+
 def _layout_code(ir: LayoutIR) -> str:
     lines = [
         "from ortools.sat.python import cp_model",
@@ -692,13 +720,24 @@ def _layout_code(ir: LayoutIR) -> str:
             for i in range(len(members)):
                 for j in range(i + 1, len(members)):
                     a, b = members[i], members[j]
-                    lines.append(f"_b{idx}_{i}_{j} = model.NewBoolVar('sep_{idx}_{i}_{j}')")
-                    lines.append(f"model.Add(X[{a!r}] + _W[{a!r}] <= X[{b!r}]).OnlyEnforceIf(_b{idx}_{i}_{j})")
-                    lines.append(f"model.Add(X[{b!r}] + _W[{b!r}] <= X[{a!r}]).OnlyEnforceIf(_b{idx}_{i}_{j}.negated())")
-                    lines.append(f"_c{idx}_{i}_{j} = model.NewBoolVar('sepy_{idx}_{i}_{j}')")
-                    lines.append(f"model.Add(Y[{a!r}] + _H[{a!r}] <= Y[{b!r}]).OnlyEnforceIf(_c{idx}_{i}_{j})")
-                    lines.append(f"model.Add(Y[{b!r}] + _H[{b!r}] <= Y[{a!r}]).OnlyEnforceIf(_c{idx}_{i}_{j}.negated())")
-                    lines.append(f"model.AddBoolOr([_b{idx}_{i}_{j}, _b{idx}_{i}_{j}.negated(), _c{idx}_{i}_{j}, _c{idx}_{i}_{j}.negated()])")
+                    # Separation in ANY one direction is enough (left, right,
+                    # below or above); requiring both axes forces a staircase.
+                    # X/Y are box CENTRES, and the gap keeps the edge visible.
+                    sides = []
+                    for side, var, size, first, second in (
+                        ("l", "X", "_W", a, b),
+                        ("r", "X", "_W", b, a),
+                        ("d", "Y", "_H", a, b),
+                        ("u", "Y", "_H", b, a),
+                    ):
+                        name = f"_{side}{idx}_{i}_{j}"
+                        apart = f"({size}[{first!r}] + {size}[{second!r}] + 1) // 2 + {_LAYOUT_GAP}"
+                        lines.append(f"{name} = model.NewBoolVar('sep{name}')")
+                        lines.append(
+                            f"model.Add({var}[{first!r}] + {apart} <= {var}[{second!r}]).OnlyEnforceIf({name})"
+                        )
+                        sides.append(name)
+                    lines.append(f"model.AddBoolOr([{', '.join(sides)}])")
     # objective: weighted Manhattan edge length
     lines.append("_costs = []")
     for idx, edge in enumerate(ir.edges):
@@ -725,13 +764,17 @@ def _layout_code(ir: LayoutIR) -> str:
         lines.append(f"_pos[{node.id!r}] = (_px, _py)")
         lines.append(
             f"ax.add_patch(MplRectangle((_px - {node.width / 2!r}, _py - {node.height / 2!r}), "
-            f"{node.width!r}, {node.height!r}, fill=False, lw=1.2))"
+            f"{node.width!r}, {node.height!r}, facecolor='white', edgecolor='black', lw=1.2, zorder=3))"
         )
-        lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8)")
+        lines.append(f"ax.text(_px, _py, {node.label!r}, ha='center', va='center', fontsize=8, zorder=4)")
+    lines.append(_LAYOUT_EDGE_HELPER)
+    lines.append("_size = {" + ", ".join(f"{n.id!r}: ({n.width!r}, {n.height!r})" for n in ir.nodes) + "}")
     for edge in ir.edges:
         style = "dashed" if edge.style == "dashed" else ("dotted" if edge.style == "dotted" else "solid")
-        lines.append(f"(_x1, _y1), (_x2, _y2) = _pos[{edge.source!r}], _pos[{edge.target!r}]")
-        lines.append(f"ax.plot([_x1, _x2], [_y1, _y2], linestyle={style!r}, lw={0.6 + 0.4 * edge.weight!r}, color='0.3')")
+        lines.append(f"_xs, _ys, _top = _edge_path({edge.source!r}, {edge.target!r})")
+        lines.append(
+            f"ax.plot(_xs, _ys, linestyle={style!r}, lw={0.6 + 0.4 * edge.weight!r}, color='0.3', zorder=_top)"
+        )
     lines += [
         "ax.autoscale_view()",
         "ax.set_aspect('equal', adjustable='datalim')",
@@ -780,41 +823,88 @@ def _escape(text: str) -> str:
 
 def _venn_code(ir: VennIR) -> str:
     sets = ir.sets
-    angles = [90.0, 210.0, 330.0][: len(sets)]
-    lines = ["fig, ax = plt.subplots(figsize=(4.2, 3.4))"]
-    biggest = max(s.size for s in sets)
-    for s, angle in zip(sets, angles):
-        radius = max(0.35, min(1.0, math.sqrt(s.size / biggest)))
-        x = 0.9 * math.cos(math.radians(angle))
-        y = 0.9 * math.sin(math.radians(angle))
+    three = len(sets) == 3
+    angles = [90.0, 210.0, 330.0] if three else [180.0, 0.0]
+    # Equal radii and close centres guarantee every declared region exists;
+    # set sizes are therefore written as text rather than drawn to scale.
+    spread, radius = (0.75, 1.1) if three else (0.65, 1.1)
+
+    def polar(distance: float, angle: float) -> Tuple[float, float]:
+        return (distance * math.cos(math.radians(angle)), distance * math.sin(math.radians(angle)))
+
+    colours = ["#0072B2", "#D55E00", "#009E73"]
+    lines = ["fig, ax = plt.subplots(figsize=(4.6, 4.2))"]
+    centres = {}
+    for s, angle, colour in zip(sets, angles, colours):
+        x, y = polar(spread, angle)
+        centres[s.id] = angle
         lines.append(
-            f"ax.add_patch(plt.Circle(({x:.4f}, {y:.4f}), {radius:.4f}, alpha=0.35))"
+            f"ax.add_patch(plt.Circle(({x:.4f}, {y:.4f}), {radius}, alpha=0.22, color='{colour}'))"
         )
+        lx, ly = polar(spread + 0.5, angle)
+        label = f"{s.label}\n({s.size:g})"
+        lines.append(f"ax.text({lx:.4f}, {ly:.4f}, {label!r}, ha='center', va='center', fontsize=10)")
+    for key, value in sorted(ir.intersections.items()):
+        if len(key) == 3 or len(sets) == 2:
+            x, y = 0.0, 0.0
+        else:
+            # Bisector of the two sets, pushed away from the third one.
+            missing = next(angle for name, angle in centres.items() if name not in key)
+            x, y = polar(0.75, missing + 180.0)
         lines.append(
-            f"ax.text({x:.4f}, {y:.4f}, '{_escape(s.label)}', ha='center', va='center', fontsize=11)"
-        )
-    for index, (key, value) in enumerate(sorted(ir.intersections.items())):
-        lines.append(
-            f"ax.text(0, {-1.55 - 0.18 * index:.3f}, 'overlap {key} = {value:g}', ha='center', fontsize=9)"
+            f"ax.text({x:.4f}, {y:.4f}, '{value:g}', ha='center', va='center', fontsize=11, fontweight='bold')"
         )
     title = _escape(ir.title) if ir.title else "Set diagram"
     lines.append(f"ax.set_title('{title}')")
-    lines.append("ax.set_xlim(-2.1, 2.1); ax.set_ylim(-2.2, 1.9); ax.set_aspect('equal'); ax.axis('off')")
+    lines.append("ax.set_xlim(-2.1, 2.1); ax.set_ylim(-1.8, 2.1); ax.set_aspect('equal'); ax.axis('off')")
     lines.append("fig.tight_layout()")
     return "\n".join(lines) + "\n"
 
 
+_PREMISE = re.compile(r"^(All|No|Some)\s+((?:\w+\s+)?\S+)\s+(are not|is not|are|is)\s+(\S+?)\.?$", re.IGNORECASE)
+
+
 def _syllogism_code(ir: SyllogismIR) -> str:
-    lines = ["fig, ax = plt.subplots(figsize=(5.2, 2.2))"]
+    """Draw one Euler diagram per premise; never combine them into a conclusion."""
+    count = len(ir.premises)
+    lines = [f"fig, axes = plt.subplots(1, {count}, figsize=({2.4 * count:.1f}, 2.7), squeeze=False)"]
+
+    def circle(x: float, y: float, r: float) -> None:
+        lines.append(f"ax.add_patch(plt.Circle(({x}, {y}), {r}, fill=False, linewidth=1.3))")
+
+    def text(x: float, y: float, value: str, size: int = 9) -> None:
+        lines.append(f"ax.text({x}, {y}, '{_escape(value)}', ha='center', va='center', fontsize={size})")
+
     for index, premise in enumerate(ir.premises):
-        lines.append(
-            f"ax.text(0.5, {0.80 - 0.22 * index:.2f}, '{_escape(premise)}', "
-            "ha='center', va='center', fontsize=11, family='DejaVu Sans')"
-        )
-    lines.append(f"ax.text(0.5, 0.12, 'terms: {_escape(', '.join(ir.terms))}', ha='center', fontsize=9)")
-    title = _escape(ir.title) if ir.title else "Premises"
-    lines.append(f"ax.set_title('{title}')")
-    lines.append("ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis('off')")
+        match = _PREMISE.match(premise.strip())
+        if match is None:
+            raise FigureRenderError("premise cannot be drawn: use All/No/Some <term> are [not] <term>.")
+        quantifier, subject, verb, predicate = match.groups()
+        quantifier = quantifier.lower()
+        negated = verb.lower().endswith("not")
+        lines.append(f"ax = axes[0][{index}]")
+        if quantifier == "all" and not negated:
+            circle(0, 0, 1.15)
+            circle(0, -0.25, 0.7)
+            text(0, -0.25, subject)
+            text(0, 0.75, predicate)
+        elif quantifier == "no" or (quantifier == "all" and negated):
+            circle(-0.66, 0, 0.6)
+            circle(0.66, 0, 0.6)
+            text(-0.66, -0.85, subject)
+            text(0.66, -0.85, predicate)
+        else:
+            circle(-0.4, 0, 0.8)
+            circle(0.4, 0, 0.8)
+            text(-0.6, -1.05, subject)
+            text(0.6, -1.05, predicate)
+            # The cross marks the member that the premise says exists.
+            text(-0.8 if negated else 0, 0, "×", 15)
+        sentence = textwrap.fill(premise.strip(), 30)
+        lines.append(f"ax.set_title({sentence!r}, fontsize=9)")
+        lines.append("ax.set_xlim(-1.35, 1.35); ax.set_ylim(-1.3, 1.25); ax.set_aspect('equal'); ax.axis('off')")
+    if ir.title:
+        lines.append(f"fig.suptitle('{_escape(ir.title)}')")
     lines.append("fig.tight_layout()")
     return "\n".join(lines) + "\n"
 

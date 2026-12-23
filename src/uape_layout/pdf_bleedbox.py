@@ -26,14 +26,14 @@ Design constraints (repo rules):
 * **Deterministic** — a pure function of its input bytes; identical inputs
   produce identical outputs (existing determinism discipline extended).
 * **Fail closed** — any structural surprise (xref streams, object streams,
-  non-contiguous numbering, missing boxes) raises ``ValueError``; the module
+  non-consistent xref tables, missing boxes) raises ``ValueError``; the module
   never silently returns a corrupt or unmodified-for-the-wrong-reason PDF.
 
 Proven against Typst 0.15.2 output (plain AND ``pdf_standards=["a-2u"]``):
 classic cross-reference table, plain top-level objects (no ``/ObjStm``, no
-``/Type/XRef``), flat page dictionaries. The integrity check (``/Size`` ==
-highest object number + 1) guards the line-anchored object scan against
-false matches inside content streams. Page dictionaries living inside
+``/Type/XRef``), flat page dictionaries. Objects are located through the
+cross-reference table only, so text inside metadata or streams cannot be
+mistaken for one. Page dictionaries living inside
 compressed object streams are NOT supported and fail closed — revisit if a
 future Typst release switches writers (tracked in the module tests via the
 real-compiler fixtures; typst is pinned >=0.15.2,<0.16.0).
@@ -44,11 +44,13 @@ import re
 
 __all__ = ["insert_bleedbox"]
 
-# Line-anchored "N G obj" — Typst writes every top-level object on its own
-# line, which keeps this scan out of the content streams.
-_OBJ_RE = re.compile(rb"(?m)^(\d+) (\d+) obj\b")
+_OBJ_RE = re.compile(rb"(\d+) (\d+) obj\b")
+_STARTXREF_RE = re.compile(rb"startxref\s+(\d+)\s+%%EOF")
+# Classic xref syntax (PDF 32000-1 §7.5.4).
+_XREF_SUBSECTION_RE = re.compile(rb"\s*(\d+) (\d+)(?=\s)")
+_XREF_ENTRY_RE = re.compile(rb"\s*(\d{10}) (\d{5}) ([nf])")
 _DICT_RE = re.compile(rb"\s*(<<.*?>>)", re.S)
-_TRAILER_RE = re.compile(rb"trailer\s*(<<.*?>>)", re.S)
+_TRAILER_RE = re.compile(rb"\s*trailer\s*(<<.*?>>)", re.S)
 _KIDS_RE = re.compile(rb"/Kids\s*\[(.*?)\]", re.S)
 _REF_RE = re.compile(rb"(\d+) (\d+) R")
 _BOX_RE = {
@@ -79,6 +81,60 @@ def _dict_of(pdf: bytes, objects: dict[int, tuple[int, int]], ref: tuple[int, in
     return m.group(1)
 
 
+def _read_xref(pdf: bytes, start: int) -> tuple[dict[int, tuple[int, int]], bytes]:
+    """Return ``{number: (generation, offset after 'obj')}`` and the newest
+    trailer, following ``/Prev`` from the table at ``start``.
+
+    Objects are located ONLY through the file's own cross-reference tables:
+    searching the bytes for ``N G obj`` would also match user text (document
+    title, keywords, XMP metadata).
+    """
+    objects: dict[int, tuple[int, int]] = {}
+    newest_trailer: bytes | None = None
+    listed: set[int] = set()  # newest table wins, including "free" entries
+    visited: set[int] = set()
+    offset: int | None = start
+    while offset is not None:
+        if offset in visited or not pdf.startswith(b"xref", offset):
+            raise ValueError(f"offset {offset} is not a classic xref table (xref streams are unsupported)")
+        visited.add(offset)
+        pos = offset + len(b"xref")
+        while header := _XREF_SUBSECTION_RE.match(pdf, pos):
+            pos = header.end()
+            first = int(header.group(1))
+            for num in range(first, first + int(header.group(2))):
+                entry = _XREF_ENTRY_RE.match(pdf, pos)
+                if not entry:
+                    raise ValueError(f"malformed xref entry for object {num}")
+                pos = entry.end()
+                if num in listed:
+                    continue
+                listed.add(num)
+                if entry.group(3) == b"f":
+                    continue
+                obj = _OBJ_RE.match(pdf, int(entry.group(1)))
+                if not obj or int(obj.group(1)) != num:
+                    raise ValueError(f"xref offset for object {num} does not point at its header")
+                objects[num] = (int(obj.group(2)), obj.end())
+        trailer = _TRAILER_RE.match(pdf, pos)
+        if not trailer:
+            raise ValueError("no classic trailer follows the xref table")
+        newest_trailer = newest_trailer or trailer.group(1)
+        previous = re.search(rb"/Prev\s+(\d+)", trailer.group(1))
+        offset = int(previous.group(1)) if previous else None
+
+    if not objects or newest_trailer is None:
+        raise ValueError("the xref table lists no objects")
+    size = re.search(rb"/Size\s+(\d+)", newest_trailer)
+    if not size:
+        raise ValueError("trailer has no /Size entry")
+    if int(size.group(1)) != max(listed) + 1:
+        raise ValueError(
+            f"/Size {int(size.group(1))} disagrees with the highest xref object number {max(listed)}"
+        )
+    return objects, newest_trailer
+
+
 def _box_values(dictionary: bytes, name: bytes) -> bytes | None:
     m = _BOX_RE[name].search(dictionary)
     if not m:
@@ -101,34 +157,14 @@ def insert_bleedbox(pdf: bytes) -> bytes:
     if not pdf.startswith(b"%PDF"):
         raise ValueError("not a PDF document (missing %PDF header)")
 
-    # --- 1. top-level object map -------------------------------------------
-    # Last definition wins per object number — exactly how PDF readers resolve
-    # incremental updates (PDF 32000-1 §7.5.6). A file that already went
-    # through this module legitimately carries page objects twice: once in
-    # the original body and once in the appended update section.
-    objects: dict[int, tuple[int, int]] = {}
-    for m in _OBJ_RE.finditer(pdf):
-        objects[int(m.group(1))] = (int(m.group(2)), m.end())
-    if not objects:
-        raise ValueError("no top-level objects found (compressed object streams are unsupported)")
+    # --- 1. xref tables -> object map + trailer ----------------------------
+    startxrefs = _STARTXREF_RE.findall(pdf)
+    if not startxrefs:
+        raise ValueError("no startxref found (not a complete PDF)")
+    previous_xref = int(startxrefs[-1])
+    objects, trailer_dict = _read_xref(pdf, previous_xref)
 
     # --- 2. trailer -> catalog -> page tree --------------------------------
-    trailers = list(_TRAILER_RE.finditer(pdf))
-    if not trailers:
-        raise ValueError("no classic trailer found (cross-reference streams and encryption are unsupported)")
-    trailer_dict = trailers[-1].group(1)
-
-    size_m = re.search(rb"/Size\s+(\d+)", trailer_dict)
-    if not size_m:
-        raise ValueError("trailer has no /Size entry")
-    if int(size_m.group(1)) != max(objects) + 1:
-        # Guards the line-anchored scan: a false object match inside a content
-        # stream almost always breaks this contiguity invariant.
-        raise ValueError(
-            f"/Size {int(size_m.group(1))} disagrees with the highest object number {max(objects)}"
-            " (the object scan is untrustworthy; failing closed)"
-        )
-
     catalog_dict = _dict_of(pdf, objects, _ref_from(trailer_dict, b"/Root"))
     pages_dict = _dict_of(pdf, objects, _ref_from(catalog_dict, b"/Pages"))
     kids_m = _KIDS_RE.search(pages_dict)
@@ -146,6 +182,8 @@ def insert_bleedbox(pdf: bytes) -> bytes:
         if num not in objects:
             raise ValueError(f"page object {num} referenced by /Kids but not found among top-level objects")
         dict_bytes = _dict_of(pdf, objects, (num, gen))
+        if dict_bytes.count(b"<<") != 1:
+            raise ValueError(f"page object {num} holds a nested dictionary (unsupported)")
         if _BOX_RE[b"/BleedBox"].search(dict_bytes):
             continue  # already carries the primitive — idempotence
         media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
@@ -175,7 +213,8 @@ def insert_bleedbox(pdf: bytes) -> bytes:
         # 20-byte entries, generation preserved from the original definition.
         xref_lines.append(b"%d 1\n%010d %05d n \n" % (num, obj_offset, gen))
     parts.append(b"".join(xref_lines))
-    parts.append(b"trailer\n" + trailer_dict + b"\n")
+    base_trailer = re.sub(rb"/Prev\s+\d+", b"", trailer_dict)
+    parts.append(b"trailer\n" + base_trailer[:-2] + b"/Prev %d>>\n" % previous_xref)
     parts.append(b"startxref\n" + str(xref_start).encode("ascii") + b"\n%%EOF\n")
 
     return pdf + separator + b"".join(parts)

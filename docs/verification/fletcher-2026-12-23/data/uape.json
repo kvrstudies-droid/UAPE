@@ -1,0 +1,326 @@
+{
+ "cases": [
+  {
+   "id": "U01",
+   "claim": "YAML, direction LR",
+   "name": "two nodes, one edge",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U02",
+   "claim": "direction may be omitted",
+   "name": "no direction key",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "nodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U03",
+   "claim": "node labels",
+   "name": "custom labels",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"Given V and I\"}\n  - {id: B, label: \"Compute resistance\"}\nedges:\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U04",
+   "claim": "edge labels",
+   "name": "labelled edge",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B, label: \"R = V/I\"}\n"
+  },
+  {
+   "id": "U05",
+   "claim": "Telugu / Unicode labels",
+   "name": "Telugu node and edge",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"విద్యుత్ ప్రవాహం\"}\n  - {id: B, label: \"నిరోధం\"}\nedges:\n  - {from: A, to: B, label: \"ఓమ్\"}\n"
+  },
+  {
+   "id": "U06",
+   "claim": "branching and merging DAG",
+   "name": "diamond",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\n  - {id: C, label: \"C\"}\n  - {id: D, label: \"D\"}\nedges:\n  - {from: A, to: B, label: \"up\"}\n  - {from: A, to: C, label: \"down\"}\n  - {from: B, to: D, label: \"x\"}\n  - {from: C, to: D, label: \"y\"}\n"
+  },
+  {
+   "id": "U07",
+   "claim": "edges that skip layers",
+   "name": "skip edge",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\n  - {id: C, label: \"C\"}\nedges:\n  - {from: A, to: B}\n  - {from: B, to: C}\n  - {from: A, to: C, label: \"skip\"}\n"
+  },
+  {
+   "id": "U08",
+   "claim": "disconnected nodes allowed",
+   "name": "no edges",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\n  - {id: C, label: \"C\"}\n"
+  },
+  {
+   "id": "U09",
+   "claim": "single node",
+   "name": "one node",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n"
+  },
+  {
+   "id": "U10",
+   "claim": "long label",
+   "name": "wrapping",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A much longer node label that has to wrap inside its box\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U11",
+   "claim": "fan-out of 4",
+   "name": "one to four",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\n  - {id: C, label: \"C\"}\n  - {id: D, label: \"D\"}\n  - {id: E, label: \"E\"}\nedges:\n  - {from: A, to: B}\n  - {from: A, to: C}\n  - {from: A, to: D}\n  - {from: A, to: E}\n"
+  },
+  {
+   "id": "U12",
+   "claim": "fan-out of 4 with labels",
+   "name": "one to four, labelled",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\n  - {id: C, label: \"C\"}\n  - {id: D, label: \"D\"}\n  - {id: E, label: \"E\"}\nedges:\n  - {from: A, to: B, label: \"to B\"}\n  - {from: A, to: C, label: \"to C\"}\n  - {from: A, to: D, label: \"to D\"}\n  - {from: A, to: E, label: \"to E\"}\n"
+  },
+  {
+   "id": "U13",
+   "claim": "chain within canvas",
+   "name": "12-node chain",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\nedges:\n  - {from: n0, to: n1}\n  - {from: n1, to: n2}\n  - {from: n2, to: n3}\n  - {from: n3, to: n4}\n  - {from: n4, to: n5}\n  - {from: n5, to: n6}\n  - {from: n6, to: n7}\n  - {from: n7, to: n8}\n  - {from: n8, to: n9}\n  - {from: n9, to: n10}\n  - {from: n10, to: n11}\n"
+  },
+  {
+   "id": "U14",
+   "claim": "up to 60 nodes",
+   "name": "14-node chain",
+   "expect": "render",
+   "got": "reject",
+   "status": "FAILS",
+   "note": "RuntimeError: no figure: ['list', 'fletcher figure could not be rendered.']['', 'Fletcher graph exceeds safe canvas dimensions; reduce layers or split the graph.']",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\n  - {id: n12, label: \"n12\"}\n  - {id: n13, label: \"n13\"}\nedges:\n  - {from: n0, to: n1}\n  - {from: n1, to: n2}\n  - {from: n2, to: n3}\n  - {from: n3, to: n4}\n  - {from: n4, to: n5}\n  - {from: n5, to: n6}\n  - {from: n6, to: n7}\n  - {from: n7, to: n8}\n  - {from: n8, to: n9}\n  - {from: n9, to: n10}\n  - {from: n10, to: n11}\n  - {from: n11, to: n12}\n  - {from: n12, to: n13}\n"
+  },
+  {
+   "id": "U15",
+   "claim": "up to 60 nodes",
+   "name": "60-node chain",
+   "expect": "render",
+   "got": "reject",
+   "status": "FAILS",
+   "note": "RuntimeError: no figure: ['list', 'fletcher figure could not be rendered.']['', 'Fletcher graph exceeds safe canvas dimensions; reduce layers or split the graph.']",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\n  - {id: n12, label: \"n12\"}\n  - {id: n13, label: \"n13\"}\n  - {id: n14, label: \"n14\"}\n  - {id: n15, label: \"n15\"}\n  - {id: n16, label: \"n16\"}\n  - {id: n17, label: \"n17\"}\n  - {id: n18, label: \"n18\"}\n  - {id: n19, label: \"n19\"}\n  - {id: n20, label: \"n20\"}\n  - {id: n21, label: \"n21\"}\n  - {id: n22, label: \"n22\"}\n  - {id: n23, label: \"n23\"}\n  - {id: n24, label: \"n24\"}\n  - {id: n25, label: \"n25\"}\n  - {id: n26, label: \"n26\"}\n  - {id: n27, label: \"n27\"}\n  - {id: n28, label: \"n28\"}\n  - {id: n29, label: \"n29\"}\n  - {id: n30, label: \"n30\"}\n  - {id: n31, label: \"n31\"}\n  - {id: n32, label: \"n32\"}\n  - {id: n33, label: \"n33\"}\n  - {id: n34, label: \"n34\"}\n  - {id: n35, label: \"n35\"}\n  - {id: n36, label: \"n36\"}\n  - {id: n37, label: \"n37\"}\n  - {id: n38, label: \"n38\"}\n  - {id: n39, label: \"n39\"}\n  - {id: n40, label: \"n40\"}\n  - {id: n41, label: \"n41\"}\n  - {id: n42, label: \"n42\"}\n  - {id: n43, label: \"n43\"}\n  - {id: n44, label: \"n44\"}\n  - {id: n45, label: \"n45\"}\n  - {id: n46, label: \"n46\"}\n  - {id: n47, label: \"n47\"}\n  - {id: n48, label: \"n48\"}\n  - {id: n49, label: \"n49\"}\n  - {id: n50, label: \"n50\"}\n  - {id: n51, label: \"n51\"}\n  - {id: n52, label: \"n52\"}\n  - {id: n53, label: \"n53\"}\n  - {id: n54, label: \"n54\"}\n  - {id: n55, label: \"n55\"}\n  - {id: n56, label: \"n56\"}\n  - {id: n57, label: \"n57\"}\n  - {id: n58, label: \"n58\"}\n  - {id: n59, label: \"n59\"}\nedges:\n  - {from: n0, to: n1}\n  - {from: n1, to: n2}\n  - {from: n2, to: n3}\n  - {from: n3, to: n4}\n  - {from: n4, to: n5}\n  - {from: n5, to: n6}\n  - {from: n6, to: n7}\n  - {from: n7, to: n8}\n  - {from: n8, to: n9}\n  - {from: n9, to: n10}\n  - {from: n10, to: n11}\n  - {from: n11, to: n12}\n  - {from: n12, to: n13}\n  - {from: n13, to: n14}\n  - {from: n14, to: n15}\n  - {from: n15, to: n16}\n  - {from: n16, to: n17}\n  - {from: n17, to: n18}\n  - {from: n18, to: n19}\n  - {from: n19, to: n20}\n  - {from: n20, to: n21}\n  - {from: n21, to: n22}\n  - {from: n22, to: n23}\n  - {from: n23, to: n24}\n  - {from: n24, to: n25}\n  - {from: n25, to: n26}\n  - {from: n26, to: n27}\n  - {from: n27, to: n28}\n  - {from: n28, to: n29}\n  - {from: n29, to: n30}\n  - {from: n30, to: n31}\n  - {from: n31, to: n32}\n  - {from: n32, to: n33}\n  - {from: n33, to: n34}\n  - {from: n34, to: n35}\n  - {from: n35, to: n36}\n  - {from: n36, to: n37}\n  - {from: n37, to: n38}\n  - {from: n38, to: n39}\n  - {from: n39, to: n40}\n  - {from: n40, to: n41}\n  - {from: n41, to: n42}\n  - {from: n42, to: n43}\n  - {from: n43, to: n44}\n  - {from: n44, to: n45}\n  - {from: n45, to: n46}\n  - {from: n46, to: n47}\n  - {from: n47, to: n48}\n  - {from: n48, to: n49}\n  - {from: n49, to: n50}\n  - {from: n50, to: n51}\n  - {from: n51, to: n52}\n  - {from: n52, to: n53}\n  - {from: n53, to: n54}\n  - {from: n54, to: n55}\n  - {from: n55, to: n56}\n  - {from: n56, to: n57}\n  - {from: n57, to: n58}\n  - {from: n58, to: n59}\n"
+  },
+  {
+   "id": "U16",
+   "claim": "up to 60 nodes",
+   "name": "60 nodes in 3 layers",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\n  - {id: n12, label: \"n12\"}\n  - {id: n13, label: \"n13\"}\n  - {id: n14, label: \"n14\"}\n  - {id: n15, label: \"n15\"}\n  - {id: n16, label: \"n16\"}\n  - {id: n17, label: \"n17\"}\n  - {id: n18, label: \"n18\"}\n  - {id: n19, label: \"n19\"}\n  - {id: n20, label: \"n20\"}\n  - {id: n21, label: \"n21\"}\n  - {id: n22, label: \"n22\"}\n  - {id: n23, label: \"n23\"}\n  - {id: n24, label: \"n24\"}\n  - {id: n25, label: \"n25\"}\n  - {id: n26, label: \"n26\"}\n  - {id: n27, label: \"n27\"}\n  - {id: n28, label: \"n28\"}\n  - {id: n29, label: \"n29\"}\n  - {id: n30, label: \"n30\"}\n  - {id: n31, label: \"n31\"}\n  - {id: n32, label: \"n32\"}\n  - {id: n33, label: \"n33\"}\n  - {id: n34, label: \"n34\"}\n  - {id: n35, label: \"n35\"}\n  - {id: n36, label: \"n36\"}\n  - {id: n37, label: \"n37\"}\n  - {id: n38, label: \"n38\"}\n  - {id: n39, label: \"n39\"}\n  - {id: n40, label: \"n40\"}\n  - {id: n41, label: \"n41\"}\n  - {id: n42, label: \"n42\"}\n  - {id: n43, label: \"n43\"}\n  - {id: n44, label: \"n44\"}\n  - {id: n45, label: \"n45\"}\n  - {id: n46, label: \"n46\"}\n  - {id: n47, label: \"n47\"}\n  - {id: n48, label: \"n48\"}\n  - {id: n49, label: \"n49\"}\n  - {id: n50, label: \"n50\"}\n  - {id: n51, label: \"n51\"}\n  - {id: n52, label: \"n52\"}\n  - {id: n53, label: \"n53\"}\n  - {id: n54, label: \"n54\"}\n  - {id: n55, label: \"n55\"}\n  - {id: n56, label: \"n56\"}\n  - {id: n57, label: \"n57\"}\n  - {id: n58, label: \"n58\"}\n  - {id: n59, label: \"n59\"}\nedges:\n  - {from: n0, to: n20}\n  - {from: n1, to: n21}\n  - {from: n2, to: n22}\n  - {from: n3, to: n23}\n  - {from: n4, to: n24}\n  - {from: n5, to: n25}\n  - {from: n6, to: n26}\n  - {from: n7, to: n27}\n  - {from: n8, to: n28}\n  - {from: n9, to: n29}\n  - {from: n10, to: n30}\n  - {from: n11, to: n31}\n  - {from: n12, to: n32}\n  - {from: n13, to: n33}\n  - {from: n14, to: n34}\n  - {from: n15, to: n35}\n  - {from: n16, to: n36}\n  - {from: n17, to: n37}\n  - {from: n18, to: n38}\n  - {from: n19, to: n39}\n  - {from: n20, to: n40}\n  - {from: n21, to: n41}\n  - {from: n22, to: n42}\n  - {from: n23, to: n43}\n  - {from: n24, to: n44}\n  - {from: n25, to: n45}\n  - {from: n26, to: n46}\n  - {from: n27, to: n47}\n  - {from: n28, to: n48}\n  - {from: n29, to: n49}\n  - {from: n30, to: n50}\n  - {from: n31, to: n51}\n  - {from: n32, to: n52}\n  - {from: n33, to: n53}\n  - {from: n34, to: n54}\n  - {from: n35, to: n55}\n  - {from: n36, to: n56}\n  - {from: n37, to: n57}\n  - {from: n38, to: n58}\n  - {from: n39, to: n59}\n"
+  },
+  {
+   "id": "U17",
+   "claim": "over 60 nodes rejected",
+   "name": "61 nodes",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher figures support at most 60 nodes.",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\n  - {id: n12, label: \"n12\"}\n  - {id: n13, label: \"n13\"}\n  - {id: n14, label: \"n14\"}\n  - {id: n15, label: \"n15\"}\n  - {id: n16, label: \"n16\"}\n  - {id: n17, label: \"n17\"}\n  - {id: n18, label: \"n18\"}\n  - {id: n19, label: \"n19\"}\n  - {id: n20, label: \"n20\"}\n  - {id: n21, label: \"n21\"}\n  - {id: n22, label: \"n22\"}\n  - {id: n23, label: \"n23\"}\n  - {id: n24, label: \"n24\"}\n  - {id: n25, label: \"n25\"}\n  - {id: n26, label: \"n26\"}\n  - {id: n27, label: \"n27\"}\n  - {id: n28, label: \"n28\"}\n  - {id: n29, label: \"n29\"}\n  - {id: n30, label: \"n30\"}\n  - {id: n31, label: \"n31\"}\n  - {id: n32, label: \"n32\"}\n  - {id: n33, label: \"n33\"}\n  - {id: n34, label: \"n34\"}\n  - {id: n35, label: \"n35\"}\n  - {id: n36, label: \"n36\"}\n  - {id: n37, label: \"n37\"}\n  - {id: n38, label: \"n38\"}\n  - {id: n39, label: \"n39\"}\n  - {id: n40, label: \"n40\"}\n  - {id: n41, label: \"n41\"}\n  - {id: n42, label: \"n42\"}\n  - {id: n43, label: \"n43\"}\n  - {id: n44, label: \"n44\"}\n  - {id: n45, label: \"n45\"}\n  - {id: n46, label: \"n46\"}\n  - {id: n47, label: \"n47\"}\n  - {id: n48, label: \"n48\"}\n  - {id: n49, label: \"n49\"}\n  - {id: n50, label: \"n50\"}\n  - {id: n51, label: \"n51\"}\n  - {id: n52, label: \"n52\"}\n  - {id: n53, label: \"n53\"}\n  - {id: n54, label: \"n54\"}\n  - {id: n55, label: \"n55\"}\n  - {id: n56, label: \"n56\"}\n  - {id: n57, label: \"n57\"}\n  - {id: n58, label: \"n58\"}\n  - {id: n59, label: \"n59\"}\n  - {id: n60, label: \"n60\"}\n"
+  },
+  {
+   "id": "U18",
+   "claim": "over 120 edges rejected",
+   "name": "121 edges",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher figures support at most 120 edges.",
+   "code": "direction: LR\nnodes:\n  - {id: n0, label: \"n0\"}\n  - {id: n1, label: \"n1\"}\n  - {id: n2, label: \"n2\"}\n  - {id: n3, label: \"n3\"}\n  - {id: n4, label: \"n4\"}\n  - {id: n5, label: \"n5\"}\n  - {id: n6, label: \"n6\"}\n  - {id: n7, label: \"n7\"}\n  - {id: n8, label: \"n8\"}\n  - {id: n9, label: \"n9\"}\n  - {id: n10, label: \"n10\"}\n  - {id: n11, label: \"n11\"}\n  - {id: n12, label: \"n12\"}\n  - {id: n13, label: \"n13\"}\n  - {id: n14, label: \"n14\"}\n  - {id: n15, label: \"n15\"}\n  - {id: n16, label: \"n16\"}\n  - {id: n17, label: \"n17\"}\n  - {id: n18, label: \"n18\"}\n  - {id: n19, label: \"n19\"}\n  - {id: n20, label: \"n20\"}\n  - {id: n21, label: \"n21\"}\n  - {id: n22, label: \"n22\"}\n  - {id: n23, label: \"n23\"}\n  - {id: n24, label: \"n24\"}\n  - {id: n25, label: \"n25\"}\n  - {id: n26, label: \"n26\"}\n  - {id: n27, label: \"n27\"}\n  - {id: n28, label: \"n28\"}\n  - {id: n29, label: \"n29\"}\nedges:\n  - {from: n0, to: n10}\n  - {from: n0, to: n11}\n  - {from: n0, to: n12}\n  - {from: n0, to: n13}\n  - {from: n0, to: n14}\n  - {from: n0, to: n15}\n  - {from: n0, to: n16}\n  - {from: n0, to: n17}\n  - {from: n0, to: n18}\n  - {from: n0, to: n19}\n  - {from: n0, to: n20}\n  - {from: n0, to: n21}\n  - {from: n0, to: n22}\n  - {from: n1, to: n10}\n  - {from: n1, to: n11}\n  - {from: n1, to: n12}\n  - {from: n1, to: n13}\n  - {from: n1, to: n14}\n  - {from: n1, to: n15}\n  - {from: n1, to: n16}\n  - {from: n1, to: n17}\n  - {from: n1, to: n18}\n  - {from: n1, to: n19}\n  - {from: n1, to: n20}\n  - {from: n1, to: n21}\n  - {from: n1, to: n22}\n  - {from: n2, to: n10}\n  - {from: n2, to: n11}\n  - {from: n2, to: n12}\n  - {from: n2, to: n13}\n  - {from: n2, to: n14}\n  - {from: n2, to: n15}\n  - {from: n2, to: n16}\n  - {from: n2, to: n17}\n  - {from: n2, to: n18}\n  - {from: n2, to: n19}\n  - {from: n2, to: n20}\n  - {from: n2, to: n21}\n  - {from: n2, to: n22}\n  - {from: n3, to: n10}\n  - {from: n3, to: n11}\n  - {from: n3, to: n12}\n  - {from: n3, to: n13}\n  - {from: n3, to: n14}\n  - {from: n3, to: n15}\n  - {from: n3, to: n16}\n  - {from: n3, to: n17}\n  - {from: n3, to: n18}\n  - {from: n3, to: n19}\n  - {from: n3, to: n20}\n  - {from: n3, to: n21}\n  - {from: n3, to: n22}\n  - {from: n4, to: n10}\n  - {from: n4, to: n11}\n  - {from: n4, to: n12}\n  - {from: n4, to: n13}\n  - {from: n4, to: n14}\n  - {from: n4, to: n15}\n  - {from: n4, to: n16}\n  - {from: n4, to: n17}\n  - {from: n4, to: n18}\n  - {from: n4, to: n19}\n  - {from: n4, to: n20}\n  - {from: n4, to: n21}\n  - {from: n4, to: n22}\n  - {from: n5, to: n10}\n  - {from: n5, to: n11}\n  - {from: n5, to: n12}\n  - {from: n5, to: n13}\n  - {from: n5, to: n14}\n  - {from: n5, to: n15}\n  - {from: n5, to: n16}\n  - {from: n5, to: n17}\n  - {from: n5, to: n18}\n  - {from: n5, to: n19}\n  - {from: n5, to: n20}\n  - {from: n5, to: n21}\n  - {from: n5, to: n22}\n  - {from: n6, to: n10}\n  - {from: n6, to: n11}\n  - {from: n6, to: n12}\n  - {from: n6, to: n13}\n  - {from: n6, to: n14}\n  - {from: n6, to: n15}\n  - {from: n6, to: n16}\n  - {from: n6, to: n17}\n  - {from: n6, to: n18}\n  - {from: n6, to: n19}\n  - {from: n6, to: n20}\n  - {from: n6, to: n21}\n  - {from: n6, to: n22}\n  - {from: n7, to: n10}\n  - {from: n7, to: n11}\n  - {from: n7, to: n12}\n  - {from: n7, to: n13}\n  - {from: n7, to: n14}\n  - {from: n7, to: n15}\n  - {from: n7, to: n16}\n  - {from: n7, to: n17}\n  - {from: n7, to: n18}\n  - {from: n7, to: n19}\n  - {from: n7, to: n20}\n  - {from: n7, to: n21}\n  - {from: n7, to: n22}\n  - {from: n8, to: n10}\n  - {from: n8, to: n11}\n  - {from: n8, to: n12}\n  - {from: n8, to: n13}\n  - {from: n8, to: n14}\n  - {from: n8, to: n15}\n  - {from: n8, to: n16}\n  - {from: n8, to: n17}\n  - {from: n8, to: n18}\n  - {from: n8, to: n19}\n  - {from: n8, to: n20}\n  - {from: n8, to: n21}\n  - {from: n8, to: n22}\n  - {from: n9, to: n10}\n  - {from: n9, to: n11}\n  - {from: n9, to: n12}\n  - {from: n9, to: n13}\n"
+  },
+  {
+   "id": "U19",
+   "claim": "only LR",
+   "name": "direction TB",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher direction 'TB' is unsupported; supported direction: LR.",
+   "code": "direction: TB\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U20",
+   "claim": "no cycles",
+   "name": "A-B-A",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher figure contains a cycle; only directed acyclic graphs are supported.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n  - {from: B, to: A}\n"
+  },
+  {
+   "id": "U21",
+   "claim": "no cycles",
+   "name": "self loop",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher figure contains a cycle; only directed acyclic graphs are supported.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\nedges:\n  - {from: A, to: A}\n"
+  },
+  {
+   "id": "U22",
+   "claim": "no parallel edges",
+   "name": "duplicate edge",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Parallel Fletcher edge 'A' -> 'B' is unsupported; merge its labels or use distinct nodes.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\n  - {id: B, label: \"B\"}\nedges:\n  - {from: A, to: B}\n  - {from: A, to: B}\n"
+  },
+  {
+   "id": "U23",
+   "claim": "edges must reference declared nodes",
+   "name": "unknown target",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher edge 'A' -> 'Z' references an unknown node.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\nedges:\n  - {from: A, to: Z}\n"
+  },
+  {
+   "id": "U24",
+   "claim": "unique node ids",
+   "name": "duplicate id",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Duplicate Fletcher node id 'A'.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"x\"}\n  - {id: A, label: \"y\"}\n"
+  },
+  {
+   "id": "U25",
+   "claim": "strict schema",
+   "name": "unknown top-level key",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Unsupported Fletcher figure field(s): theme.",
+   "code": "direction: LR\nnodes:\n  - {id: A, label: \"A\"}\ntheme: dark\n"
+  },
+  {
+   "id": "U26",
+   "claim": "strict schema",
+   "name": "unknown node key",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Unsupported Fletcher node field(s): color.",
+   "code": "nodes:\n  - {id: A, label: A, color: red}\n"
+  },
+  {
+   "id": "U27",
+   "claim": "strict schema",
+   "name": "unknown edge key",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Unsupported Fletcher edge field(s): style.",
+   "code": "nodes:\n  - {id: A, label: A}\n  - {id: B, label: B}\nedges:\n  - {from: A, to: B, style: dashed}\n"
+  },
+  {
+   "id": "U28",
+   "claim": "label required",
+   "name": "missing label",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher node 'A' label must be a non-empty string.",
+   "code": "nodes:\n  - {id: A}\n"
+  },
+  {
+   "id": "U29",
+   "claim": "nodes required",
+   "name": "empty node list",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Fletcher figure requires a non-empty nodes list.",
+   "code": "nodes: []\n"
+  },
+  {
+   "id": "U30",
+   "claim": "safe YAML",
+   "name": "python object tag",
+   "expect": "reject",
+   "got": "reject",
+   "status": "WORKS",
+   "note": "FigureSpecError: Invalid Fletcher YAML: could not determine a constructor for the tag 'tag:yaml.org,2002:python/object/apply:os.system'\n  in \"<unicode string>\", line 1, column 8:\n    nodes: !!python/object/apply:os.sy",
+   "code": "nodes: !!python/object/apply:os.system ['id']\n"
+  },
+  {
+   "id": "U31",
+   "claim": "deterministic output",
+   "name": "same spec twice",
+   "expect": "render",
+   "got": "render",
+   "status": "WORKS",
+   "note": "byte-identical",
+   "code": ""
+  }
+ ],
+ "random": {
+  "without labels": {
+   "total": 300,
+   "rendered": 300,
+   "reasons": {}
+  },
+  "with labels": {
+   "total": 300,
+   "rendered": 300,
+   "reasons": {}
+  }
+ }
+}

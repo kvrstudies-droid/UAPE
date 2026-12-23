@@ -101,3 +101,21 @@ def test_typst_entries_carry_vendor_records() -> None:
         if entry.execution_mode == "typst-native" and entry.promotion_status in ("arena", "admitted", "promoted"):
             assert entry.typst_package is not None, entry.renderer_id
             assert entry.typst_package.vendor_path
+
+
+def test_admitted_entries_have_no_unverified_transitive_license_claims() -> None:
+    for entry in load_registry().entries:
+        if entry.promotion_status not in ("admitted", "promoted"):
+            continue
+        text = entry.transitive_license or ""
+        assert "UNVERIFIED" not in text.upper(), f"{entry.renderer_id}: stale UNVERIFIED marker in transitive_license"
+        assert "claim" not in text.lower(), f"{entry.renderer_id}: stale 'claim' marker in transitive_license"
+
+
+def test_ortools_transitive_license_matches_b1_b2_pins() -> None:
+    entry = load_registry().entry("ortools")
+    text = entry.transitive_license or ""
+    assert "EPL-2.0" in text
+    assert "SCIP 10.0.0" in text
+    assert "SoPlex 8.0.0" in text
+

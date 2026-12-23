@@ -1,0 +1,24 @@
+"""A figure that falls back to text must fail the import build's QA verdict (#47)."""
+
+import json
+import sys
+
+from scripts.build_from_import import main
+
+
+def test_unrendered_figure_fails_qa(tmp_path, monkeypatch):
+    source = tmp_path / "import" / "chapter.md"
+    source.parent.mkdir()
+    nodes = "".join(f"  - {{id: n{i}, label: N{i}}}\n" for i in range(14))
+    edges = "".join(f"  - {{from: n{i}, to: n{i + 1}}}\n" for i in range(13))
+    source.write_text(f"# Chapter\n\n```fletcher\nnodes:\n{nodes}edges:\n{edges}```\n", encoding="utf-8")
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", [
+        "build_from_import.py", "--import-dir", str(source.parent), "--output-dir", str(out), "--archive",
+    ])
+
+    assert main() == 2
+    report = json.loads((out / "qa_report.json").read_text(encoding="utf-8"))
+    assert report["passed"] is False
+    assert any(issue.startswith("figure not rendered") for issue in report["issues"])
+    assert source.exists()  # a failed build must not archive its sources

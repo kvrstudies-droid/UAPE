@@ -121,6 +121,8 @@
   }
 }
 
+#let max-figure-height = 250pt
+
 #let render-simple-block(block) = {
   let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
   let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
@@ -168,15 +170,22 @@
     let w-scale = float(get-override(block.id, "width_scale", 1.0))
     let inline-prefix = "data:image/svg+xml,"
     let inline-svg = block.asset_rel_path.starts-with(inline-prefix)
-    let asset = if inline-svg {
+    let draw(..size) = if inline-svg {
       image(
         bytes(block.asset_rel_path.slice(inline-prefix.len())),
         format: "svg",
-        width: (block.width_pt * w-scale) * 1pt,
         alt: block.alt_text,
+        ..size,
       )
     } else {
-      image(block.asset_rel_path, width: (block.width_pt * w-scale) * 1pt, alt: block.alt_text)
+      image(block.asset_rel_path, alt: block.alt_text, ..size)
+    }
+    // Scale tall generated figures down so they can share a page instead of
+    // leaving gaps. Imported images (page scans, photos) keep their size.
+    let asset = context {
+      let full = draw(width: (block.width_pt * w-scale) * 1pt)
+      let max-height = max-figure-height * w-scale
+      if inline-svg and measure(full).height > max-height { draw(height: max-height) } else { full }
     }
     if inline-svg {
       // Declarative fences already carry the manuscript's numbered caption.
@@ -274,7 +283,14 @@
       image(block.svg_rel_path, width: 100%, height: 100%, alt: block.alt_text),
     )
 
-    if block.wrap_mode == "contour" and block.occupancy_grid != none {
+    // Contour flow needs text to wrap. Without a following paragraph or list
+    // meander fills the rest of the page and can emit a blank one.
+    let has-flow = (
+      idx + 1 < ordered-blocks.len()
+      and ordered-blocks.at(idx + 1).type in ("paragraph", "list")
+    )
+
+    if block.wrap_mode == "contour" and block.occupancy_grid != none and has-flow {
       let flow-blocks = ()
       let lookahead = idx + 1
       while (

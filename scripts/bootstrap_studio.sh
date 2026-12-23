@@ -19,7 +19,7 @@
 # required for the requested exit criterion).
 #
 # Exit 0 on a healthy or freshly bootstrapped tree.  On success:
-#     .venv/bin/python -m pytest -q   ->  453 passed, 2 skipped (baseline)
+#     .venv/bin/python -m pytest -q   ->  all tests pass
 #     scripts/run_studio.sh           ->  http://localhost:8080 (ten tabs)
 set -euo pipefail
 
@@ -154,6 +154,19 @@ fetch_sources() {  # names...
   done
 }
 
+# pkg-config is needed by BOTH the cairo chain (step 4) and bwrap (step 7);
+# either may run without the other, so each calls this.
+build_pkgconf() {
+  if [ ! -x "$PREFIX/bin/pkgconf" ]; then
+    fetch_sources pkgconf.tgz
+    extract_into "$SRC/pkgconf.tgz"
+    ( cd "$SRC/$(top_dir "$SRC/pkgconf.tgz")" \
+      && meson setup build --prefix="$PREFIX" >/dev/null \
+      && ninja -C build >/dev/null && ninja -C build install >/dev/null )
+  fi
+  [ -e "$PREFIX/bin/pkg-config" ] || ln -sf pkgconf "$PREFIX/bin/pkg-config"
+}
+
 step_cairo_chain() {
   # Encapsulated recipe (MVP 01 toolchain rebuild): pkgconf -> zlib -> libpng
   # -> pixman -> cairo -> CPython headers + empty-Libs .pc files -> pycairo.
@@ -176,13 +189,7 @@ step_cairo_chain() {
   export PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1
   export LD_LIBRARY_PATH="$PREFIX/lib/x86_64-linux-gnu:$PREFIX/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
-  if [ ! -x "$PREFIX/bin/pkgconf" ]; then
-    extract_into "$SRC/pkgconf.tgz"
-    ( cd "$SRC/$(top_dir "$SRC/pkgconf.tgz")" \
-      && meson setup build --prefix="$PREFIX" >/dev/null \
-      && ninja -C build >/dev/null && ninja -C build install >/dev/null )
-  fi
-  [ -e "$PREFIX/bin/pkg-config" ] || ln -sf pkgconf "$PREFIX/bin/pkg-config"
+  build_pkgconf
 
   if [ ! -f "$PREFIX/lib/libz.a" ] && [ ! -f "$PREFIX/lib/libz.so" ]; then
     extract_into "$SRC/zlib.tgz"
@@ -304,7 +311,7 @@ PYEOF
 # --------------------------------------------------------------------------
 step_project() {
   local base_ok=1 plugins_ok=1
-  "$PY" -c "import pydantic, pytest, hypothesis, markdown_it, yaml, docx, polars, openpyxl, matplotlib, cv2, typst, uharfbuzz, fitz, kiwisolver, uape_layout" >/dev/null 2>&1 || base_ok=0
+  "$PY" -c "import pydantic, pytest, hypothesis, markdown_it, yaml, docx, polars, openpyxl, matplotlib, cv2, typst, uharfbuzz, fitz, kiwisolver, cairo, uape_layout" >/dev/null 2>&1 || base_ok=0
   "$PY" -c "import rdkit, ortools, shapely, schemdraw" >/dev/null 2>&1 || plugins_ok=0
 
   if [ "$base_ok" = 1 ] && [ "$plugins_ok" = 1 ]; then
@@ -432,6 +439,7 @@ step_bwrap() {
   command -v gcc >/dev/null || die "step 7: gcc required to build bwrap + libcap shim"
   pip_tools_ok || "$PY" -m pip install -q meson ninja build wheel
   fetch_sources bwrap.tgz
+  command -v pkg-config >/dev/null || build_pkgconf
   mkdir -p "$PREFIX/include/sys" "$PREFIX/lib/pkgconfig"
   export PATH="$PREFIX/bin:$PATH"
   export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig"
@@ -530,7 +538,7 @@ summary() {
   fi
   echo "next:"
   echo "  scripts/run_studio.sh                 # -> http://localhost:8080"
-  echo "  . $ENVFILE && .venv/bin/python -m pytest -q   # -> 453 passed, 2 skipped"
+  echo "  . $ENVFILE && .venv/bin/python -m pytest -q   # -> all tests pass"
 }
 
 # --------------------------------------------------------------------------

@@ -1,0 +1,351 @@
+[
+ {
+  "test": "bugs/arc-intersect",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ },
+ {
+  "test": "debug/annotations",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ },
+ {
+  "test": "debug/levels",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ },
+ {
+  "test": "diagram/inline",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "diagram/styles",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ },
+ {
+  "test": "edge/cetz",
+  "status": "DIFF",
+  "detail": "p1 14 px differ (0.014%)",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "edge/corners",
+  "status": "PASS",
+  "detail": "",
+  "pages": 3,
+  "refs": 3
+ },
+ {
+  "test": "edge/crossing",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "edge/decorations",
+  "status": "PASS",
+  "detail": "",
+  "pages": 5,
+  "refs": 5
+ },
+ {
+  "test": "edge/extrude",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "edge/kinds",
+  "status": "PASS",
+  "detail": "",
+  "pages": 7,
+  "refs": 7
+ },
+ {
+  "test": "edge/shift",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "edge/shorten",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "edge/snap-to",
+  "status": "DIFF",
+  "detail": "p2 105 px differ (0.030%)",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "edge/styles",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "flexigrid/axes",
+  "status": "PASS",
+  "detail": "",
+  "pages": 9,
+  "refs": 9
+ },
+ {
+  "test": "flexigrid/layout",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "flexigrid/self",
+  "status": "COMPILES_NO_REF",
+  "pages": 2,
+  "refs": 0
+ },
+ {
+  "test": "gallery",
+  "status": "COMPILES_NO_REF",
+  "pages": 10,
+  "refs": 0
+ },
+ {
+  "test": "interp",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ },
+ {
+  "test": "label/anchor",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "label/angle",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "label/pos",
+  "status": "PASS",
+  "detail": "",
+  "pages": 3,
+  "refs": 3
+ },
+ {
+  "test": "label/side",
+  "status": "DIFF",
+  "detail": "p2 1 px differ (0.000%); p4 9 px differ (0.006%)",
+  "pages": 8,
+  "refs": 8
+ },
+ {
+  "test": "layer",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "mark/adaptive",
+  "status": "DIFF",
+  "detail": "p1 161 px differ (0.099%)",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "mark/defaults",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "mark/gallery",
+  "status": "DIFF",
+  "detail": "p1 13 px differ (0.012%); p2 49 px differ (0.047%); p3 49 px differ (0.047%); p4 52 px differ (0.056%); p5 49 px differ (0.047%); p6 59 px differ (0.051%); p7 55 px differ (0.036%); p8 66 px differ (0.058%); p9 74 px differ (0.073%); p10 68 px differ (0.063%); p11 61 px differ (0.054%)",
+  "pages": 58,
+  "refs": 58
+ },
+ {
+  "test": "mark/glyph",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "mark/pos",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "mark/scale",
+  "status": "PASS",
+  "detail": "",
+  "pages": 4,
+  "refs": 4
+ },
+ {
+  "test": "node/align",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "node/align-body",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "node/args",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "node/cellspan",
+  "status": "DIFF",
+  "detail": "p1 61 px differ (0.131%)",
+  "pages": 3,
+  "refs": 3
+ },
+ {
+  "test": "node/cetz",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "node/enclose",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "node/styles",
+  "status": "PASS",
+  "detail": "",
+  "pages": 5,
+  "refs": 5
+ },
+ {
+  "test": "path/clamp",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "path/cutting",
+  "status": "DIFF",
+  "detail": "p1 6 px differ (0.003%)",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/interp",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/intersection",
+  "status": "DIFF",
+  "detail": "p1 2 px differ (0.005%); p2 2 px differ (0.001%)",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/path-effects/anchors",
+  "status": "DIFF",
+  "detail": "p1 223 px differ (0.082%); p2 287 px differ (0.102%)",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/path-effects/bezier",
+  "status": "DIFF",
+  "detail": "p1 45 px differ (0.014%); p2 2 px differ (0.002%)",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/path-effects/linear",
+  "status": "DIFF",
+  "detail": "p3 18 px differ (0.007%); p5 9 px differ (0.005%)",
+  "pages": 5,
+  "refs": 5
+ },
+ {
+  "test": "path/path-effects/shortening",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "path/point-on-path",
+  "status": "PASS",
+  "detail": "",
+  "pages": 2,
+  "refs": 2
+ },
+ {
+  "test": "path/trim-path",
+  "status": "DIFF",
+  "detail": "p1 6 px differ (0.003%)",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "shape/basic",
+  "status": "PASS",
+  "detail": "",
+  "pages": 1,
+  "refs": 1
+ },
+ {
+  "test": "shape/fit",
+  "status": "PASS",
+  "detail": "",
+  "pages": 14,
+  "refs": 14
+ },
+ {
+  "test": "utils",
+  "status": "COMPILES_NO_REF",
+  "pages": 1,
+  "refs": 0
+ }
+]
