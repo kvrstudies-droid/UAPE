@@ -27,7 +27,7 @@ EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
 CHART_MAX_WIDTH = 420.0
 CHART_MAX_HEIGHT = 250.0  # keep equal to max-figure-height in master.typ
 CHART_MIN_PRINTED_TEXT = 5.0
-CHART_LEADING = "0.55em"  # room for Telugu signs above and below the line
+CHART_LEADING = "0.75em"  # room for Telugu signs above and below the line
 
 
 @dataclass(frozen=True)
@@ -849,14 +849,18 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
                 "Vega-Lite categories would be too narrow to render legibly; use fewer categories or a wider chart."
             )
         titles = [(spec.title, 10.0, 18.0), (spec.y_title, 8.5, 18.0), (spec.x_title, 8.5, 15.0)]
-        wrapped = _measure_text(font, paths, CHART_LEADING, [(text, plot_w, size) for text, size, _ in titles])
+        wrapped = _measure_text(font, paths, CHART_LEADING, [
+            *((text, plot_w, size) for text, size, _ in titles),
+            *((category, slot - 4, 8.0) for category, _ in spec.rows),
+        ])
+        category_h = min(30.0, max(27.0, *(height for _, height in wrapped[len(titles):])))  # up to three lines
         title_h, y_title_h, x_title_h = (
-            max(least, height + 6) for (_, _, least), (_, height) in zip(titles, wrapped)
+            max(least, height + 8) for (_, _, least), (_, height) in zip(titles, wrapped)
         )
         if not spec.title:
             title_h = 0.0
         # Value labels extend past the bars: keep them clear of the y title and the categories.
-        top, bottom = 5.0 + title_h + y_title_h, 37.0 + x_title_h
+        top, bottom = 5.0 + title_h + y_title_h, 10.0 + category_h + x_title_h
         plot_h = min(spec.height, CHART_MAX_HEIGHT - top - bottom)
         if plot_h / (len(ticks) - 1) < 7:
             raise FigureLayoutError("Vega-Lite chart height is too small for its axis labels; use a taller chart or shorter titles.")
@@ -905,7 +909,7 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
                     f'fill: rgb("{spec.color}"), stroke: none)]'
                 )
             label(center - slot / 2 + 1, y_pos - 15 if value >= 0 else y_pos + bar_h + 2, slot - 2, 13, text, value_size)
-            label(center - slot / 2 + 2, plot_y + plot_h + footroom + 5, slot - 4, 27, category, 8.0)
+            label(center - slot / 2 + 2, plot_y + plot_h + footroom + 5, slot - 4, category_h, category, 8.0)
         label(plot_x, height - x_title_h - 2, plot_w, x_title_h, spec.x_title, 8.5)
         _preflight_text(font, paths, placements, CHART_LEADING)
         return _compile_svg(width, height, font, elements, paths, CHART_LEADING), printed_width
