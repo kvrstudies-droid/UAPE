@@ -846,7 +846,7 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         slot = plot_w / len(spec.rows)
         if slot < 24:
             raise FigureLayoutError(
-                "Vega-Lite categories would be too narrow to render legibly; use fewer categories or a wider chart."
+                "Vega-Lite categories would be too narrow to render legibly; use fewer categories or shorter names."
             )
         titles = [(spec.title, 10.0, 18.0), (spec.y_title, 8.5, 18.0), (spec.x_title, 8.5, 15.0)]
         wrapped = _measure_text(font, paths, CHART_LEADING, [
@@ -874,7 +874,7 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         value_size = min(8.5, 8.5 * (slot - 2) / value_width)
         if value_size * printed_scale < CHART_MIN_PRINTED_TEXT:
             raise FigureLayoutError(
-                "Vega-Lite value labels would overlap; use a wider chart, fewer categories or shorter values "
+                "Vega-Lite value labels would overlap; use fewer categories or shorter values "
                 "(put the unit in the axis title)."
             )
         baseline = plot_y + plot_h + low * unit
@@ -915,18 +915,30 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         return _compile_svg(width, height, font, elements, paths, CHART_LEADING), printed_width
 
     # The page fixes the printed size, so a larger chart only prints smaller
-    # text. Start at the page width and go wider only when labels need it, up
-    # to the width where the 7.5pt tick labels would print below the minimum.
+    # text. Stay within the requested width if possible. It is a preference,
+    # though: rather than refuse, widen to the page width and then, only when
+    # labels need it, to where the 7.5pt tick labels reach the minimum size.
     margins = tick_width + 31
-    narrowest = min(spec.width, CHART_MAX_WIDTH - margins)
-    widest = min(spec.width, CHART_MAX_WIDTH * 7.5 / CHART_MIN_PRINTED_TEXT - margins)
-    for share in (0, 1 / 3, 2 / 3, 1):
+    page = CHART_MAX_WIDTH - margins
+    limit = CHART_MAX_WIDTH * 7.5 / CHART_MIN_PRINTED_TEXT - margins
+
+    def steps(start: float, end: float, count: int = 3) -> List[float]:
+        return [start + (end - start) * step / count for step in range(1, count + 1)]
+
+    narrowest, widest = min(spec.width, page), min(spec.width, limit)
+    widths = [narrowest, *steps(narrowest, widest)]
+    if widest < page:
+        widths += steps(widest, page)
+    widths += steps(max(widest, page), limit, 8)  # text shrinks here, so take small steps
+    refusal: Optional[FigureLayoutError] = None
+    for plot_w in dict.fromkeys(widths):
         try:
-            svg, printed_width = draw(narrowest + (widest - narrowest) * share)
+            svg, printed_width = draw(plot_w)
             break
-        except FigureLayoutError:
-            if share == 1 or widest == narrowest:
-                raise
+        except FigureLayoutError as exc:
+            refusal = exc
+    else:
+        raise refusal
     default_alt = f"Bar chart: {spec.x_title or 'categories'} versus {spec.y_title or 'values'}; " + ", ".join(
         f"{category}: {text}" for (category, _), text in zip(spec.rows, value_labels)
     )
