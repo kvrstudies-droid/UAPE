@@ -1,0 +1,5 @@
+{
+  "summary": "STEM plotting worker failed; diagnostic block substituted.",
+  "stderr_excerpt": "Traceback (most recent call last):\n  File \"/work/render_job.py\", line 52, in <module>\n    raise RuntimeError(\nRuntimeError: STEM code creates more than one populated figure (2); only one populated figure renders per block.",
+  "reader_message": "Figure unavailable. The remaining content is retained."
+}

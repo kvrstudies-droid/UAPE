@@ -88,6 +88,46 @@ class Stage2BatchResult:
     diagnostics: List[DiagnosticCalloutNode]
 
 
+def _stem_font_files() -> List[Path]:
+    """Vendored font files the STEM worker registers (the assured stack)."""
+    from uape_layout.font_assurance import FONTS_DIR
+
+    try:
+        return sorted(
+            path for path in Path(FONTS_DIR).iterdir()
+            if path.is_file() and path.suffix.lower() in (".ttf", ".otf")
+        )
+    except OSError:
+        return []
+
+
+def _stem_font_fingerprint() -> str:
+    """Content hash of the injected font stack, so a font change (or its
+    absence) can never serve a stale cached rendering."""
+    digest = hashlib.sha256()
+    for path in _stem_font_files():
+        digest.update(path.name.encode("utf-8"))
+        digest.update(b"\0")
+        try:
+            digest.update(path.read_bytes())
+        except OSError:
+            pass
+        digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _inject_stem_fonts(sandbox_dir: Path) -> None:
+    """Copy the assured fonts into the job dir (readable as ``fonts/`` beside
+    the worker script in both sandbox layouts), mirroring the plugin
+    pipeline. DejaVu comes from Matplotlib itself, bound inside the sandbox."""
+    fonts_out = sandbox_dir / "fonts"
+    for path in _stem_font_files():
+        fonts_out.mkdir(exist_ok=True)
+        target = fonts_out / path.name
+        if not target.exists():
+            target.write_bytes(path.read_bytes())
+
+
 def compute_stem_cache_key(
     code: str,
     palette_override: Optional[str] = None,
@@ -100,6 +140,7 @@ def compute_stem_cache_key(
             np.__version__,
             str(dpi),
             palette_override or "default",
+            _stem_font_fingerprint(),
             code,
         ]
     )
@@ -137,7 +178,19 @@ import matplotlib.pyplot as plt
 
 random.seed(0)
 np.random.seed(0)
-matplotlib.rcParams["font.family"] = "DejaVu Sans"
+
+_FONTS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+_VENDORED_FONTS = []
+if os.path.isdir(_FONTS_DIR):
+    from matplotlib import font_manager as _fm
+    for _f in sorted(os.listdir(_FONTS_DIR)):
+        if _f.lower().endswith((".ttf", ".otf")):
+            _fm.fontManager.addfont(os.path.join(_FONTS_DIR, _f))
+            _VENDORED_FONTS.append(os.path.join(_FONTS_DIR, _f))
+
+matplotlib.rcParams["font.family"] = [
+    "DejaVu Sans", "Noto Sans Telugu", "Noto Serif Telugu", "Tiro Telugu"
+]
 matplotlib.rcParams["svg.fonttype"] = "path"
 matplotlib.rcParams["svg.hashsalt"] = "uape_static_v1"
 {palette_block}
@@ -151,15 +204,63 @@ fignums = plt.get_fignums()
 if not fignums:
     raise RuntimeError("STEM code did not create a Matplotlib figure.")
 
-target_fig = None
-for fnum in reversed(fignums):
-    candidate = plt.figure(fnum)
-    if any(ax.has_data() or ax.images or ax.collections or ax.patches or ax.texts or ax.tables or ax.artists for ax in candidate.get_axes()):
-        target_fig = candidate
-        break
+def _populated(_candidate):
+    return any(
+        ax.has_data() or ax.images or ax.collections or ax.patches or ax.texts or ax.tables or ax.artists
+        for ax in _candidate.get_axes()
+    )
 
-if target_fig is None:
+_populated = [_fnum for _fnum in fignums if _populated(plt.figure(_fnum))]
+if not _populated:
     raise RuntimeError("STEM figure contains zero populated axes or drawable artists.")
+if len(_populated) > 1:
+    raise RuntimeError(
+        f"STEM code creates more than one populated figure ({{len(_populated)}}); "
+        "only one populated figure renders per block."
+    )
+target_fig = plt.figure(_populated[-1])
+
+from matplotlib import font_manager as _cov_fm
+from matplotlib.ft2font import FT2Font as _FT2Font
+from matplotlib.text import Text as _Text
+
+_stack_files = list(_VENDORED_FONTS)
+for _fnt in _cov_fm.fontManager.ttflist:
+    if _fnt.name == "DejaVu Sans" and _fnt.fname and _fnt.fname not in _stack_files:
+        _stack_files.append(_fnt.fname)
+_coverage_fonts = []
+for _file in _stack_files:
+    try:
+        _coverage_fonts.append(_FT2Font(_file))
+    except Exception:
+        continue
+
+def _char_covered(_cp):
+    for _font in _coverage_fonts:
+        try:
+            if _font.get_char_index(_cp):
+                return True
+        except Exception:
+            pass
+    return False
+
+_uncovered = []
+_seen_uncovered = set()
+for _text in target_fig.findobj(_Text):
+    for _ch in _text.get_text():
+        _cp = ord(_ch)
+        if _cp <= 32 or _ch in ("$", chr(92)) or 0x200B <= _cp <= 0x200F or _cp == 0xFEFF:
+            continue
+        if not _char_covered(_cp) and _ch not in _seen_uncovered:
+            _seen_uncovered.add(_ch)
+            _uncovered.append(_ch)
+
+if _uncovered:
+    raise RuntimeError(
+        "STEM text contains characters no assured font covers: "
+        + " ".join(repr(_ch) for _ch in _uncovered)
+        + "; refusing to render them as boxes."
+    )
 
 target_fig.savefig(
     {json.dumps(svg_target)},
@@ -298,6 +399,7 @@ def _execute_worker(
     use_bwrap = (policy.mode == "strict_bwrap") or (policy.mode == "auto" and has_bwrap)
     sandbox_dir = Path(tempfile.mkdtemp(prefix="uape_stem_"))
     try:
+        _inject_stem_fonts(sandbox_dir)
         script_path = sandbox_dir / "render_job.py"
         if use_bwrap:
             harness = _build_harness_script(

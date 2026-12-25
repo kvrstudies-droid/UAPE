@@ -1,0 +1,5 @@
+{
+  "summary": "STEM plotting worker failed; diagnostic block substituted.",
+  "stderr_excerpt": "Traceback (most recent call last):\n  File \"/work/render_job.py\", line 94, in <module>\n    raise RuntimeError(\nRuntimeError: STEM text contains characters no assured font covers: 'த' 'ம' 'ி' 'ழ' '்'; refusing to render them as boxes.",
+  "reader_message": "Figure unavailable. The remaining content is retained."
+}
