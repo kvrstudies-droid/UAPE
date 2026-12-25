@@ -227,6 +227,7 @@ target_fig = plt.figure(_populated[-1])
 from matplotlib import font_manager as _cov_fm
 from matplotlib.ft2font import FT2Font as _FT2Font
 from matplotlib.text import Text as _Text
+import re as _re
 
 _stack_files = list(_VENDORED_FONTS)
 for _fnt in _cov_fm.fontManager.ttflist:
@@ -238,6 +239,14 @@ for _file in _stack_files:
         _coverage_fonts.append(_FT2Font(_file))
     except Exception:
         continue
+
+_dejavu_fonts = []
+for _fnt in _cov_fm.fontManager.ttflist:
+    if _fnt.name == "DejaVu Sans" and _fnt.fname:
+        try:
+            _dejavu_fonts.append(_FT2Font(_fnt.fname))
+        except Exception:
+            pass
 
 def _char_covered(_cp):
     for _font in _coverage_fonts:
@@ -251,11 +260,36 @@ def _char_covered(_cp):
 _uncovered = []
 _seen_uncovered = set()
 for _text in target_fig.findobj(_Text):
-    for _ch in _text.get_text():
+    if not _text.get_visible():
+        continue
+    _segment_ranges = []
+    for _m in _re.finditer(r"\$([^$]*)\$", _text.get_text()):
+        _segment_ranges.append((_m.start(), _m.end()))
+
+    def _in_mathtext(_i):
+        for _a, _b in _segment_ranges:
+            if _a <= _i < _b:
+                return True
+        return False
+
+    for _i, _ch in enumerate(_text.get_text()):
         _cp = ord(_ch)
         if _cp <= 32 or _ch in ("$", chr(92)) or 0x200B <= _cp <= 0x200F or _cp == 0xFEFF:
             continue
-        if not _char_covered(_cp) and _ch not in _seen_uncovered:
+        if _in_mathtext(_i):
+            # Mathtext renders with the DejaVu family, not the Telugu stack.
+            _ok = False
+            for _font in _dejavu_fonts:
+                try:
+                    if _font.get_char_index(_cp):
+                        _ok = True
+                        break
+                except Exception:
+                    pass
+            _covered = _ok
+        else:
+            _covered = _char_covered(_cp)
+        if not _covered and _ch not in _seen_uncovered:
             _seen_uncovered.add(_ch)
             _uncovered.append(_ch)
 

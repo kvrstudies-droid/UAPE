@@ -115,3 +115,28 @@ def test_cache_key_includes_the_injected_font_stack(tmp_path, monkeypatch):
     assert FONTS_DIR.is_dir()
     monkeypatch.setattr(font_assurance, "FONTS_DIR", tmp_path)
     assert compute_stem_cache_key(code) != with_vendored
+
+
+def test_telugu_inside_mathtext_is_refused_not_drawn_as_boxes(tmp_path):
+    """Mathtext renders with the DejaVu family, not the Telugu stack."""
+    code = (
+        "import matplotlib.pyplot as plt\n"
+        "plt.plot([0, 1], [0, 1])\n"
+        "plt.title('$ఆంధ్రప్రదేశ్$')\n"
+    )
+    _, result = _render(code, tmp_path, "telugumath")
+    assert result.artifacts == {}
+    assert "font" in result.diagnostics[0].stderr_excerpt.lower()
+
+
+def test_invisible_text_does_not_gate_the_render(tmp_path):
+    """A hidden label in an uncovered script must not block a good figure."""
+    code = (
+        "import matplotlib.pyplot as plt\n"
+        "plt.plot([0, 1], [0, 1])\n"
+        "plt.gca().text(0.5, 0.5, 'தமிழ்', visible=False)\n"
+        "plt.title('Visible')\n"
+    )
+    node, result = _render(code, tmp_path, "invisible")
+    assert result.diagnostics == []
+    assert node.id in result.artifacts
