@@ -1,0 +1,18 @@
+{
+  "corpus": {
+    "harsh": 500,
+    "ordinary": 460,
+    "short": 440
+  },
+  "total": 1400,
+  "branch": 1400,
+  "drawn_main": 1400,
+  "drawn_branch": 1400,
+  "png_or_svg_len_mismatch": 0,
+  "spot_check": {
+    "n": 100,
+    "mismatches": 0,
+    "comparison": "SVG+PNG byte-identical"
+  },
+  "note": "Main = git archive a57461c (PR #58 merge). Branch = current arena/a4e387fd-uape head. Both rendered in the same venv; Latin corpus, single-figure python-stem blocks."
+}
