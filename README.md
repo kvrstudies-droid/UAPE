@@ -1,6 +1,6 @@
 # UAPE Deterministic Programmatic Typesetting & Layout Engine (`uape-layout-engine`)
 
-> **STATUS: CHECKED IN THIS CHECKOUT.** The repository uses a hybrid `src/` package, root-level Stage 4–6 modules, and a separate `tests/` directory. Commands below use the actual paths; external-tool and platform limitations are listed in Section 13.
+> **STATUS: RELEASE-READY (MVP 01, 2026-12-25).** The engine is complete and machine-gated: release gate **43 checks, OVERALL PASS** (INV-001..010 + INV-017..042-studio), full suite **688 passed / 3 skipped**, CI six-stage gate + Studio smoke green on `main`. The repository uses a hybrid `src/` package, root-level Stage 4–6 modules, and a separate `tests/` directory. The ten-tab **Operator Studio** (MVP 01) ships on top of this engine — see Section 15. External-tool and platform limitations are listed in Section 13.
 
 ---
 
@@ -60,9 +60,14 @@ The repository root contains configuration, the Typst template, and Stage 4–6 
 
 ```text
 main-project-dir/
-├── .github/workflows/ci.yml        # CI verifies all six stages and the wheel install
+├── .github/workflows/ci.yml        # CI verifies all six stages, studio smoke, and the wheel install
 ├── .gitignore                       # Ignores environments, caches, build metadata and generated artifacts
 ├── pyproject.toml                   # Dependency ranges, package layout and pytest paths
+├── studio_app.py                    # MVP 01 Operator Studio (NiceGUI launcher: 10 tabs)
+├── scripts/bootstrap_studio.sh      # One-command offline Studio setup (venv, cairo, typst vendors, bwrap)
+├── scripts/run_studio.sh            # One-command Studio launcher (opens the browser)
+├── src/uape_layout/studio/          # MVP 01 state layer: state, adapter, registry, controls, i18n,
+│                                     # validation, units, migration, render, metadata, checks, import
 ├── master.typ                       # Stage 4A Typst v0.15 template
 ├── typst_renderer.py                # Stage 4A compiler wrapper
 ├── vector_card.py                   # Stage 4B HarfBuzz + Cairo single-page renderer
@@ -400,3 +405,71 @@ No upstream checksum or signature was fetched or verified in this sandbox; `gpg`
 - **Do NOT assume any stage has passed tests or syntax/type checks.** Re-run checks on each host and dependency combination.
 - **Do NOT assume `bwrap` or `verapdf` / `pdffonts` are installed on the test machine.** Check host OS capabilities first (`shutil.which("bwrap")`, `shutil.which("verapdf")`, `shutil.which("pdffonts")`).
 - **Do NOT assume Typst Universe packages are pre-cached offline** unless a prior online Typst run or `vendored_packages/` directory already exists on the host.
+
+---
+
+## 15. Operator Studio (MVP 01)
+
+The engine in Sections 1–14 is the compilation core. **MVP 01 ships on top of it: the Operator
+Studio** — a ten-tab, NiceGUI-based local operator interface for configuring, importing, arranging,
+formatting, previewing, and publishing document metadata before anything is rendered. Every control
+is bound 1:1 to a persisted state field; every change is audited with before/after values; reload
+restores the exact operator configuration. No hidden defaults, no UI-state bypass, no unreviewed
+links, no auto-merge, no auto-rename.
+
+### Tabs (in dependency order)
+
+| # | Tab | What it does |
+|---|-----|--------------|
+| 1 | **Page Setup** | paper/orientation/margins/bleed/columns/facing/numbering/template, typography; live read-only SVG page diagram |
+| 2 | **Import** | file picker (HTML/Markdown/text), link-extraction policies, dedupe/collision handling, run report with recorded removals |
+| 3 | **Arrange** | TOC + navigation, link-candidate accept/reject/reorder, duplicate resolutions (recorded, never silent) |
+| 4 | **Header** | full formatting surface + segment editor + live SVG strip + accepted-only link picker |
+| 5 | **Footer** | same surface for the footer (descent, per-segment typography) |
+| 6 | **Marketing** | link funneling (stage, platform hint, UTM builder + final-URL preview) |
+| 7 | **Community** | community destinations (platform, icon, label, accepted summary) |
+| 8 | **SEO & Metadata** | Search / Social / Structured Data / Document Metadata panels, authoring-time validation, SERP + social-card previews of the *resolved* values |
+| 9 | **Preview** | read-only: header/footer strips, page diagram, resolved previews, audit status + degraded banner, live compiled PDF |
+| 10 | **Publish** | export (PDF / PDF/A-2u / HTML) + evidence panel (idempotency key, artifact hash, resolved metadata, fallback records); publication state is backend-owned (UI never advances it) |
+
+### Quick start
+
+```bash
+scripts/bootstrap_studio.sh     # once per fresh checkout (idempotent)
+scripts/run_studio.sh           # http://localhost:8080 (opens the browser)
+```
+
+`run_studio.sh` forwards flags to `studio_app.py` (`--host`, `--port`, `--show` / `--no-show`,
+`--reload`, `--no-reload`). Hot-reload is **off by default** — stray `build/` and `dist-release/`
+trees at the repo root used to trigger reload storms that took the preview down; opt in with
+`--reload` if you want it (the excludes are always applied). The studio binds `127.0.0.1` by
+default; there is no authentication layer — pass `--host 0.0.0.0` only on a trusted network
+(the launcher logs an authn warning in that case).
+
+### Release gate and evidence
+
+```bash
+. .cache/studio-env.sh          # venv, toolchain libs, paths
+.venv/bin/python -m pytest -q                                # full suite
+PYTHONPATH=src:.:. .venv/bin/python scripts/build_release_manifest.py --outdir dist-release
+                                                        # -> 43 checks, OVERALL PASS
+```
+
+The gate machine-checks the release end to end: wheel + sdist build, required licensing/audit
+files in the wheel, entry points, a clean install in a fresh venv, core fixtures, INV-001..010
+(compiler isolation, degradation, arena default-off, import integrity, deterministic ids,
+finalization), and INV-017..042-studio (reload round-trip, state/control/i18n/validation/
+accessibility coverage, audit round-trips, import pipeline, injection fixtures, render-trace,
+evidence recording, pickers, reset-to-template audit). It fails closed: any non-PASS blocks the
+release.
+Fresh numbers (2026-12-25, main `75abcae`): full suite 688 passed / 3 skipped (environment-gated:
+veraPDF absent locally; two bwrap fail-closed paths with bwrap present); gate 43/43 PASS; CI green
+(six-stage verification gate + Studio smoke, 10-tab render) on the merge commit.
+
+The studio is a **local operator tool**, not a hosted service: no cloud URL, no login, no live
+data (extraction and classification are fetch-free by INV-008/INV-023), no autonomous publication.
+Its dated evidence and design rationale are recorded in
+[`docs/fde-report-mvp01-operator-studio.md`](docs/fde-report-mvp01-operator-studio.md), the runbook
+is [`docs/runbook-operator-studio.md`](docs/runbook-operator-studio.md), the authoritative spec is
+[`docs/mvp01-operator-studio-spec.md`](docs/mvp01-operator-studio-spec.md), and the Page Setup
+audit is [`docs/audit-page-setup-tab.md`](docs/audit-page-setup-tab.md).
