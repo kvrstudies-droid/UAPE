@@ -1,0 +1,15 @@
+{
+  "command": "python -m pytest tests/test_python_stem_rendering.py tests/test_stage2_stem.py tests/test_sandbox_policy.py tests/test_rendering_harness.py tests/test_stage3_geometry.py -q",
+  "exit_code": 0,
+  "summary": "57 passed, 1 skipped in 19.18s",
+  "timestamp": "2026-12-25 (local UTC)",
+  "environment": {
+    "python": "venv 3.11",
+    "matplotlib": "3.11.2",
+    "numpy": "2.4.6",
+    "Pillow": "13.0.0",
+    "typst wheel": "0.15.2 (library/wheel import path, no typst executable on PATH)",
+    "bwrap": ".cache/rendering-deps/prefix/bin/bwrap (reachable via sourced studio env)",
+    "prlimit": "/usr/bin/prlimit"
+  }
+}

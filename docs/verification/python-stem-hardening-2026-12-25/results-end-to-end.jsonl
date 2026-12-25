@@ -1,0 +1,7 @@
+{"id": "E2E-01", "name": "full pipeline: stem render -> geometry enrich -> typst PDF", "status": "PASS", "evidence": {"pdf_bytes": 11220, "probes": 2, "stem_probe_id": "stm_e2e", "diagnostics": 0}}
+{"id": "E2E-02", "name": "10-STEM document renders all (complex/large)", "status": "PASS", "evidence": {"artifacts": 10, "diagnostics": 0, "elapsed_ms": 7572.6, "per_block_ms": 757.3}}
+{"id": "E2E-03", "name": "cross-process determinism (PNG bytes identical)", "status": "PASS", "evidence": {"hashes": ["4436e200f881b18c0c5ee04286502ead2748be98ea0f0117dd4644b0f2a1b8e3", "4436e200f881b18c0c5ee04286502ead2748be98ea0f0117dd4644b0f2a1b8e3"]}}
+{"id": "E2E-04", "name": "environment independence (different HOME/XDG_CACHE_HOME/TMPDIR -> identical PNG)", "status": "PASS", "evidence": {"hashes": ["7dd4ced66796bc77f99b574fc220dd3645dd5c70abc8b07ea1b632ee52b91341", "7dd4ced66796bc77f99b574fc220dd3645dd5c70abc8b07ea1b632ee52b91341"]}}
+{"id": "E2E-05", "name": "figure telemetry: shape + content-addressed cache reuse", "status": "PASS", "evidence": {"w": 1353, "h": 887, "has_alpha": true, "lab_centers": 3, "from_cache_second": true}}
+{"id": "E2E-06", "name": "manifest JSON round-trip preserves block content", "status": "PASS", "evidence": {"json_len": 5980, "blocks": 1}}
+{"id": "E2E-07", "name": "strict_bwrap + 50k-point 6x4 plot -> refused (bounded)", "status": "PASS", "evidence": {"artifacts": 0, "diagnostics": 1}}
