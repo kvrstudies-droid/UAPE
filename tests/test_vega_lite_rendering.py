@@ -392,3 +392,105 @@ def test_a_chart_that_was_already_clear_keeps_its_layout():
     assert [(round(b.x0, 1), round(b.y0, 1), round(b.x1, 1), round(b.y1, 1)) for b in bars] == [
         (56.7, 45.4, 97.3, 183), (126.7, 56.6, 167.3, 183), (196.7, 67.8, 237.3, 183), (266.7, 74.2, 307.3, 183),
     ]
+
+
+def _hchart(rows, x_title="Pass", y_title="Branch", mark=None, **extra):
+    """The usual Vega-Lite horizontal form: quantitative x, nominal y."""
+    return json.dumps({
+        "data": {"values": [{"k": k, "v": v} for k, v in rows]},
+        "mark": mark or "bar",
+        "encoding": {
+            "x": {"field": "v", "type": "quantitative", "title": x_title},
+            "y": {"field": "k", "type": "nominal", "title": y_title},
+        },
+        **extra,
+    }, ensure_ascii=False)
+
+
+def _render_h(rows, **options):
+    svg, printed_width, alt = render_markdown_figure("vega-lite", _hchart(rows, **options))
+    lines, bars, width, height = _drawn(svg)
+    scale = min(printed_width / width, MAX_HEIGHT / height)
+    return lines, bars, scale, alt, (width, height)
+
+
+def test_a_horizontal_chart_draws_bars_for_its_names():
+    """Quantitative x with nominal y: names down the left, bars running right."""
+    lines, bars, *_ = _render_h([("CSE", 80), ("ECE", 40)])
+    assert {"Branch", "Pass", "CSE", "ECE", "40", "80"} <= {line.text for line in lines}
+    assert len(bars) == 2
+    assert bars[0].y0 < bars[1].y0  # data order runs down the page
+    assert bars[0].x1 - bars[0].x0 == pytest.approx(2 * (bars[1].x1 - bars[1].x0), abs=0.01)
+
+
+def test_seven_horizontal_rows_fit_the_figure_height():
+    """The requested height is a preference: rows grow it up to the page cap."""
+    rows = [(f"Category {i}", 100 - i * 9) for i in range(7)]
+    lines, bars, scale, _, (width, height) = _render_h(rows)
+    assert len(bars) == 7
+    assert _overlapping(lines) == []
+    assert min(line.size for line in lines if line.size) * scale >= 5
+    assert height <= MAX_HEIGHT
+
+
+@pytest.mark.parametrize("rows, options, message", [
+    ([(f"C{i}", 10 + i) for i in range(20)], {"height": 300}, "too short"),
+    ([(f"C{i}", 10 + i) for i in range(8)], {"height": 2000}, "too short"),
+])
+def test_a_horizontal_chart_that_cannot_fit_its_rows_is_refused(rows, options, message):
+    with pytest.raises(FigureLayoutError, match=message):
+        _render_h(rows, **options)
+
+
+def test_negative_horizontal_bars_run_left_from_zero():
+    lines, bars, *_ = _render_h([("A", -30), ("B", 50), ("C", -10)])
+    assert len(bars) == 3
+    assert bars[0].x1 <= bars[1].x0 and bars[2].x1 <= bars[1].x0  # negatives end at the zero line
+    assert bars[1].x1 - bars[1].x0 == pytest.approx(5 * (bars[2].x1 - bars[2].x0), abs=0.01)
+    assert _overlapping(lines) == []
+
+
+def test_horizontal_semantic_summary_and_labels_name_the_axes():
+    code = _hchart([("CSE", 86), ("ECE", 79)])
+    assert figure_semantic_summary("vega-lite", code) == "Branch / Pass: CSE: 86; ECE: 79"
+    assert figure_expected_labels("vega-lite", code) == ["Branch", "Pass", "CSE", "ECE", "86", "79"]
+    _, _, _, alt, _ = _render_h([("CSE", 86), ("ECE", 79)])
+    assert alt == "Bar chart: Branch versus Pass; CSE: 86, ECE: 79"
+
+
+@pytest.mark.parametrize("x_type, y_type", [("quantitative", "quantitative"), ("nominal", "nominal"), ("ordinal", "quantitative")])
+def test_mismatched_encodings_are_a_spec_error(x_type, y_type):
+    code = json.dumps({
+        "data": {"values": [{"k": "A", "v": 1}]}, "mark": "bar",
+        "encoding": {"x": {"field": "v", "type": x_type}, "y": {"field": "k", "type": y_type}},
+    })
+    with pytest.raises(FigureSpecError, match="requires nominal x"):
+        render_markdown_figure("vega-lite", code)
+
+
+def test_telugu_horizontal_names_do_not_touch():
+    svg, _, _ = render_markdown_figure("vega-lite", _hchart(TELUGU))
+    assert _touching(svg) == []
+
+
+def test_random_horizontal_charts_stay_readable():
+    rng = random.Random(20261223)
+    drawn = 0
+    for _ in range(40):
+        magnitude = 10 ** rng.randint(0, 6)
+        low = rng.choice([0, -1])
+        rows = [(f"C{i}", round(rng.uniform(low, 1) * magnitude, rng.choice([0, 1]))) for i in range(rng.randint(1, 7))]
+        options = {"width": rng.randint(120, 700), "height": rng.randint(80, 400), "title": rng.choice(["", "Results"])}
+        try:
+            lines, bars, scale, _, _ = _render_h(rows, **options)
+        except FigureLayoutError:
+            continue
+        drawn += 1
+        assert _overlapping(lines) == [], (rows, options)
+        assert 5 <= min(line.size for line in lines if line.size) * scale, (rows, options)
+        tallest = max(rows, key=lambda row: abs(row[1]))[1]
+        if tallest:
+            lengths = sorted(bar.x1 - bar.x0 for bar in bars)
+            expected = sorted(abs(v / tallest) * lengths[-1] for _, v in rows if v)
+            assert lengths == pytest.approx(expected, abs=0.05), (rows, options)
+    assert drawn >= 30

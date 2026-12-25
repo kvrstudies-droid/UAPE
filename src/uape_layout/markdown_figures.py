@@ -1,8 +1,9 @@
 """Deterministic SVG rendering for the declarative Markdown figure fences.
 
 The supported subset is intentionally explicit: left-to-right Fletcher DAGs and
-Vega-Lite bar charts with nominal x and quantitative y encodings. Typst performs
-all text shaping so Telugu labels remain real, correctly shaped vector glyphs.
+Vega-Lite bar charts - nominal x with quantitative y (bars up the page) or
+quantitative x with nominal y (bars across the page). Typst performs all text
+shaping so Telugu labels remain real, correctly shaped vector glyphs.
 """
 
 import json
@@ -48,6 +49,7 @@ class VegaSpec:
     color: str
     title: str
     description: str
+    horizontal: bool = False
 
 
 @dataclass(frozen=True)
@@ -750,17 +752,24 @@ def parse_vega_lite(code: str) -> VegaSpec:
     y = _mapping(encoding.get("y"), "Vega-Lite y encoding")
     _allowed(x, {"field", "type", "title"}, "Vega-Lite x encoding")
     _allowed(y, {"field", "type", "title"}, "Vega-Lite y encoding")
-    if x.get("type") != "nominal" or y.get("type") != "quantitative":
-        raise FigureSpecError("Vega-Lite bar chart requires nominal x and quantitative y encodings.")
+    if x.get("type") == "nominal" and y.get("type") == "quantitative":
+        horizontal = False
+    elif x.get("type") == "quantitative" and y.get("type") == "nominal":
+        horizontal = True
+    else:
+        raise FigureSpecError(
+            "Vega-Lite bar chart requires nominal x with quantitative y, or quantitative x with nominal y encodings."
+        )
     x_field = _nonempty_string(x.get("field"), "Vega-Lite x field")
     y_field = _nonempty_string(y.get("field"), "Vega-Lite y field")
     x_title = _axis_title(x.get("title", x_field), "Vega-Lite x title")
     y_title = _axis_title(y.get("title", y_field), "Vega-Lite y title")
+    label_field, value_field = (y_field, x_field) if horizontal else (x_field, y_field)
     rows: List[Tuple[str, float]] = []
     for row in values:
         row = _mapping(row, "Vega-Lite data row")
-        label = _nonempty_string(row.get(x_field), f"Vega-Lite row {x_field!r}")
-        value = row.get(y_field)
+        label = _nonempty_string(row.get(label_field), f"Vega-Lite row {label_field!r}")
+        value = row.get(value_field)
         # Outside this range the axis arithmetic itself overflows or underflows.
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not (value == 0 or 1e-300 <= abs(value) <= 1e300):
             raise FigureSpecError(f"Vega-Lite value for {label!r} must be a finite number between 1e-300 and 1e300 in size.")
@@ -784,7 +793,7 @@ def parse_vega_lite(code: str) -> VegaSpec:
     description = spec.get("description", "")
     if not isinstance(title, str) or not isinstance(description, str):
         raise FigureSpecError("Vega-Lite title and description must be strings.")
-    return VegaSpec(x_title, y_title, rows, float(spec.get("width", 240)), float(spec.get("height", 150)), radii, color, title.strip(), description.strip())
+    return VegaSpec(x_title, y_title, rows, float(spec.get("width", 240)), float(spec.get("height", 150)), radii, color, title.strip(), description.strip(), horizontal)
 
 
 def _axis_title(value: Any, label: str) -> str:
@@ -795,15 +804,21 @@ def _axis_title(value: Any, label: str) -> str:
     return value
 
 
-def _corner_radii(spec: VegaSpec, value: float, bar_w: float, bar_h: float) -> Dict[str, float]:
+def _corner_radii(spec: VegaSpec, value: float, bar_w: float, bar_h: float, horizontal: bool = False) -> Dict[str, float]:
     base = spec.radii.get("cornerRadius", 0.0)
     end = spec.radii.get("cornerRadiusEnd", base)
     top = ("cornerRadiusTopLeft", "cornerRadiusTopRight")
     bottom = ("cornerRadiusBottomLeft", "cornerRadiusBottomRight")
+    right = ("cornerRadiusTopRight", "cornerRadiusBottomRight")
+    left = ("cornerRadiusTopLeft", "cornerRadiusBottomLeft")
     cap = min(bar_w / 2, bar_h / 2)
     result = {}
     for key in top + bottom:
-        default = end if (key in top and value >= 0) or (key in bottom and value < 0) else base
+        if horizontal:
+            finished = (key in right) if value >= 0 else (key in left)
+        else:
+            finished = (key in top and value >= 0) or (key in bottom and value < 0)
+        default = end if finished else base
         result[key] = min(cap, spec.radii.get(key, default))
     return result
 
@@ -841,6 +856,15 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
     )]
     tick_width = max(29.0, *widths[:len(ticks)])
     value_width = max(widths[len(ticks):])
+    if spec.horizontal:
+        value_widths = widths[len(ticks):]
+        # Names wrap at a fixed width so the gutter is known before the width
+        # loop; a name taller than its row is refused instead of overflowing.
+        cat_sizes = _measure_text(font, paths, CHART_LEADING, [(label, 100.0, 8.0) for label, _ in spec.rows])
+        cat_width = max(size[0] for size in cat_sizes) + 4
+        cat_heights = [size[1] for size in cat_sizes]
+        # Negative bars reach left, so their labels need a band beside the names.
+        plot_x_h = max(cat_width + 13, tick_width / 2 + 3) + (value_width + 3 if minimum < 0 else 0.0)
 
     def draw(plot_w: float) -> Tuple[str, float]:
         slot = plot_w / len(spec.rows)
@@ -914,11 +938,88 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         _preflight_text(font, paths, placements, CHART_LEADING)
         return _compile_svg(width, height, font, elements, paths, CHART_LEADING), printed_width
 
+    def draw_horizontal(plot_w: float) -> Tuple[str, float]:
+        count = len(spec.rows)
+        content_w = plot_x_h + plot_w - 4
+        titles = [(spec.title, 10.0, 18.0), (spec.y_title, 8.5, 18.0), (spec.x_title, 8.5, 15.0)]
+        wrapped = _measure_text(font, paths, CHART_LEADING, [
+            (spec.title, content_w, 10.0), (spec.y_title, content_w, 8.5), (spec.x_title, plot_w, 8.5),
+        ])
+        title_h, y_title_h, x_title_h = (
+            max(least, height + 8) for (_, _, least), (_, height) in zip(titles, wrapped)
+        )
+        if not spec.title:
+            title_h = 0.0
+        top, bottom = 5.0 + title_h + y_title_h, 24.0 + x_title_h
+        # Like the width, the requested height is a preference: grow the plot
+        # just enough to give every row its 24 pt, up to the figure cap.
+        plot_h = min(max(spec.height, count * 24.0), CHART_MAX_HEIGHT - top - bottom)
+        pitch = plot_h / count
+        if pitch < 24:
+            raise FigureLayoutError(
+                "Vega-Lite chart is too short for its rows; use fewer categories or a taller chart."
+            )
+        if max(cat_heights) > pitch:
+            raise FigureLayoutError(
+                "Vega-Lite category names are too tall for their rows; use shorter names, "
+                "fewer categories or a taller chart."
+            )
+        if len(ticks) > 1 and plot_w / (len(ticks) - 1) < tick_width:
+            raise FigureLayoutError(
+                "Vega-Lite chart cannot fit its axis labels; use fewer ticks or shorter numbers."
+            )
+        unit = plot_w / (high - low)
+        plot_y = top
+        zero_x = plot_x_h + (0 - low) * unit
+        width, height = plot_x_h + plot_w + value_width + 18, top + plot_h + bottom
+        printed_width = min(CHART_MAX_WIDTH, width * 1.2)
+        printed_scale = min(printed_width / width, CHART_MAX_HEIGHT / height)
+        elements: List[str] = []
+        placements: List[Tuple[str, float, float, float]] = []
+
+        def label(x: float, y: float, box_w: float, box_h: float, text: str, size: float, **style: str) -> None:
+            if text:
+                elements.append(_text_at(x, y, box_w, box_h, text, size=size, **style))
+                placements.append((text, box_w, box_h, size))
+
+        label(4, 1, content_w, title_h, spec.title, 10.0)
+        label(4, 1 + title_h, content_w, y_title_h, spec.y_title, 8.5)
+        for tick, text in zip(ticks, tick_labels):
+            x_pos = plot_x_h + (tick - low) * unit
+            elements.append(_line(x_pos, plot_y, x_pos, plot_y + plot_h, color="#D8E1EA", width=0.45))
+            label(x_pos - tick_width / 2, plot_y + plot_h + 5, tick_width, 14, text, 7.5, fill="#34536E")
+        elements.append(_line(plot_x_h, plot_y, plot_x_h, plot_y + plot_h, color="#486982", width=0.8))
+        elements.append(_line(zero_x, plot_y, zero_x, plot_y + plot_h, color="#486982", width=0.8))
+        thickness = min(42.0, pitch * 0.58)
+        for idx, ((category, value), text) in enumerate(zip(spec.rows, value_labels)):
+            row_top = plot_y + pitch * idx
+            center = row_top + pitch / 2
+            bar_len = abs(value) * unit
+            x_pos = zero_x - bar_len if value < 0 else zero_x
+            y_pos = center - thickness / 2
+            radii = _corner_radii(spec, value, bar_len, thickness, horizontal=True)
+            if bar_len > 0:
+                elements.append(
+                    f'#place(top + left, dx: {_number(x_pos)}pt, dy: {_number(y_pos)}pt)['
+                    f'#rect(width: {_number(bar_len)}pt, height: {_number(thickness)}pt, '
+                    f'radius: (top-left: {_number(radii["cornerRadiusTopLeft"])}pt, top-right: {_number(radii["cornerRadiusTopRight"])}pt, '
+                    f'bottom-left: {_number(radii["cornerRadiusBottomLeft"])}pt, bottom-right: {_number(radii["cornerRadiusBottomRight"])}pt), '
+                    f'fill: rgb("{spec.color}"), stroke: none)]'
+                )
+            if value >= 0:
+                label(zero_x + bar_len + 3, center - 7, value_widths[idx], 13, text, 8.5)
+            else:
+                label(zero_x - bar_len - 3 - value_widths[idx], center - 7, value_widths[idx], 13, text, 8.5)
+            label(4, row_top, cat_width - 4, pitch, category, 8.0)
+        label(plot_x_h, height - x_title_h - 2, plot_w, x_title_h, spec.x_title, 8.5)
+        _preflight_text(font, paths, placements, CHART_LEADING)
+        return _compile_svg(width, height, font, elements, paths, CHART_LEADING), printed_width
+
     # The page fixes the printed size, so a larger chart only prints smaller
     # text. Stay within the requested width if possible. It is a preference,
     # though: rather than refuse, widen to the page width and then, only when
     # labels need it, to where the 7.5pt tick labels reach the minimum size.
-    margins = tick_width + 31
+    margins = plot_x_h + value_width + 18 if spec.horizontal else tick_width + 31
     page = CHART_MAX_WIDTH - margins
     limit = CHART_MAX_WIDTH * 7.5 / CHART_MIN_PRINTED_TEXT - margins
 
@@ -930,16 +1031,19 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
     if widest < page:
         widths += steps(widest, page)
     widths += steps(max(widest, page), limit, 8)  # text shrinks here, so take small steps
+    draw_chart = draw_horizontal if spec.horizontal else draw
     refusal: Optional[FigureLayoutError] = None
     for plot_w in dict.fromkeys(widths):
         try:
-            svg, printed_width = draw(plot_w)
+            svg, printed_width = draw_chart(plot_w)
             break
         except FigureLayoutError as exc:
             refusal = exc
     else:
         raise refusal
-    default_alt = f"Bar chart: {spec.x_title or 'categories'} versus {spec.y_title or 'values'}; " + ", ".join(
+    category_axis = spec.y_title if spec.horizontal else spec.x_title
+    value_axis = spec.x_title if spec.horizontal else spec.y_title
+    default_alt = f"Bar chart: {category_axis or 'categories'} versus {value_axis or 'values'}; " + ", ".join(
         f"{category}: {text}" for (category, _), text in zip(spec.rows, value_labels)
     )
     if spec.description:
@@ -961,7 +1065,8 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
             return ". ".join(parts)
         if language == "vega-lite":
             chart = parse_vega_lite(code)
-            return f"{chart.x_title or 'Category'} / {chart.y_title or 'Value'}: " + "; ".join(
+            category, value = (chart.y_title, chart.x_title) if chart.horizontal else (chart.x_title, chart.y_title)
+            return f"{category or 'Category'} / {value or 'Value'}: " + "; ".join(
                 f"{label}: {_value_text(value)}" for label, value in chart.rows
             )
     except FigureSpecError:
@@ -986,7 +1091,8 @@ def figure_expected_labels(language: str, code: str) -> List[str]:
             return labels
         if language == "vega-lite":
             chart = parse_vega_lite(code)
-            labels = [item for item in (chart.title, chart.x_title, chart.y_title) if item]
+            axes = (chart.y_title, chart.x_title) if chart.horizontal else (chart.x_title, chart.y_title)
+            labels = [item for item in (chart.title, *axes) if item]
             labels.extend(label for label, _ in chart.rows)
             labels.extend(_value_text(value) for _, value in chart.rows)
             return labels
