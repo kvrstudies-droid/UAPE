@@ -494,3 +494,31 @@ def test_random_horizontal_charts_stay_readable():
             expected = sorted(abs(v / tallest) * lengths[-1] for _, v in rows if v)
             assert lengths == pytest.approx(expected, abs=0.05), (rows, options)
     assert drawn >= 30
+
+
+def test_value_labels_print_at_the_floor_after_rounding():
+    """The 5 pt guard is applied to the rounded size the reader will see.
+
+    Review follow-up of #56: the guard previously ran on the unrounded size,
+    so the floor could hold only to ~0.001 pt (closest observed: 5.0006 pt
+    for 9 bars with values 1234567.0005).
+    """
+    rows = [(f"Branch number {i} with a long name", 1234567.0005) for i in range(9)]
+    lines, _, scale, _, _ = _render(rows, width=240, height=150)
+    values = [line for line in lines if "1234567" in line.text]
+    assert values, "expected value labels to be printed"
+    assert min(line.size for line in values) * scale >= 5
+
+
+def test_a_final_refusal_does_not_suggest_enlarging_the_figure():
+    """Review follow-up of #56: the re-raised error is stale advice.
+
+    The width loop has already tried every width up to the page limit, so
+    the message must not tell the reader to "enlarge the figure".
+    """
+    rows = [(f"C{i}", 1234567 + i / 8) for i in range(20)]
+    with pytest.raises(FigureLayoutError) as exc:
+        _render(rows, width=240)
+    message = str(exc.value)
+    assert "enlarge the figure" not in message
+    assert "use fewer categories" in message

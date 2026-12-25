@@ -96,3 +96,13 @@ def test_dense_sample_from_issue_46_all_renders():
         pairs = [(i, j) for i in range(n) for j in range(i + 1, n)]
         edges = rng.sample(pairs, min(len(pairs), rng.randint(n - 1, n + 3)))
         audit_diagram_geometry(_crop_vertically(_fletcher_geometry(_spec(n, edges))))
+
+
+def test_straight_chain_labels_sit_beside_their_own_arrow():
+    """Issue #49: edge labels must not float in the margin away from the arrow."""
+    geometry = _fletcher_geometry(_spec(3, [(0, 1), (1, 2)], ["V, I", "R = V/I"]))
+    for route in geometry.routes:
+        own = _distance(route.label_box, route.points)
+        assert own <= 6, (route.label, own)
+        others = min(_distance(route.label_box, o.points) for o in geometry.routes if o is not route)
+        assert own < others, (route.label, own, others)

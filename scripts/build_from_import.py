@@ -40,11 +40,13 @@ from batch_orchestrator import build_archival_book, vendor_typst_packages
 from qa_gate import run_prepress_qa_gate
 from uape_layout.content_wrapping import validate_file
 from uape_layout.parsers import (
+    IngestionContractError,
     parse_csv_to_ir,
     parse_docx_to_ir,
     parse_markdown_to_ir,
     parse_xlsx_to_ir,
 )
+from uape_layout.rendering_harness import FigureSpecError
 from uape_layout.schema import DocumentManifest
 
 MD, DOCX, CSV, XLSX, JSON_ENVELOPE = ".md", ".docx", ".csv", ".xlsx", ".json"
@@ -81,16 +83,21 @@ def collect_blocks(import_dir: Path, assets_dir: Path) -> tuple[list, list]:
     for path in files:
         ext = path.suffix.lower()
         print(f"ingest {path.name}")
-        if ext == MD:
-            blocks.extend(parse_markdown_to_ir(path.read_text(encoding="utf-8")))
-        elif ext == DOCX:
-            blocks.extend(parse_docx_to_ir(path, assets_dir=assets_dir, rel_prefix="assets"))
-        elif ext == CSV:
-            blocks.extend(parse_csv_to_ir(path))
-        elif ext == XLSX:
-            blocks.extend(parse_xlsx_to_ir(path))
-        elif ext == JSON_ENVELOPE:
-            blocks.extend(_ingest_cwc_envelope(path))
+        try:
+            if ext == MD:
+                blocks.extend(parse_markdown_to_ir(path.read_text(encoding="utf-8")))
+            elif ext == DOCX:
+                blocks.extend(parse_docx_to_ir(path, assets_dir=assets_dir, rel_prefix="assets"))
+            elif ext == CSV:
+                blocks.extend(parse_csv_to_ir(path))
+            elif ext == XLSX:
+                blocks.extend(parse_xlsx_to_ir(path))
+            elif ext == JSON_ENVELOPE:
+                blocks.extend(_ingest_cwc_envelope(path))
+        except (IngestionContractError, FigureSpecError, ValueError) as exc:
+            # Designed rejection (ingestion contract), not an unexpected crash:
+            # exit 1 with the file named, per the documented exit-code contract.
+            raise SystemExit(f"{path.name}: ingestion rejected — {exc}")
         ingested.append(path)  # only files actually consumed (hot-folder race safety)
     return blocks, ingested
 

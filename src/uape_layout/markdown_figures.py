@@ -552,7 +552,9 @@ def build_fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
             upper = min(sy, ty) < height / 2
             label_y = 34.0 if upper else height - 58.0
             if min(sy, ty) == max(sy, ty):
-                label_y = 34.0 if sy >= height / 2 else height - 58.0
+                # Straight (port-level) arrow: keep the label beside the arrow,
+                # just above it — not in the far margin.
+                label_y = sy - 24.0 - 4.0
         else:
             side, lane = skip_side[idx]
             sx = skip_ports[(source, side, "source")][idx]
@@ -895,7 +897,7 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         width, height = plot_x + plot_w + 18, top + headroom + plot_h + footroom + bottom
         printed_width = min(CHART_MAX_WIDTH, width * 1.2)
         printed_scale = min(printed_width / width, CHART_MAX_HEIGHT / height)
-        value_size = min(8.5, 8.5 * (slot - 2) / value_width)
+        value_size = float(_number(min(8.5, 8.5 * (slot - 2) / value_width)))
         if value_size * printed_scale < CHART_MIN_PRINTED_TEXT:
             raise FigureLayoutError(
                 "Vega-Lite value labels would overlap; use fewer categories or shorter values "
@@ -1040,7 +1042,14 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         except FigureLayoutError as exc:
             refusal = exc
     else:
-        raise refusal
+        # Every widening attempt has already failed: the final message must not
+        # suggest enlarging the figure (the loop already tried the page limit).
+        inner = re.sub(r"\s*or enlarge the figure\.?", "", str(refusal)).rstrip()
+        raise FigureLayoutError(
+            "Vega-Lite chart cannot be legibly rendered even at the page limit; "
+            "use fewer categories or shorter labels/values. "
+            f"({inner})"
+        ) from refusal
     category_axis = spec.y_title if spec.horizontal else spec.x_title
     value_axis = spec.x_title if spec.horizontal else spec.y_title
     default_alt = f"Bar chart: {category_axis or 'categories'} versus {value_axis or 'values'}; " + ", ".join(
