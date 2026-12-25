@@ -60,6 +60,14 @@ class SandboxEnvironmentError(RuntimeError):
     """Raised when strict OS containment is required but unavailable on the host."""
 
 
+# Soft cap on the number of data points drawn per STEM figure. Exceeding it is
+# an unsupported input: refusing it up front beats failing later with an opaque
+# ``MemoryError``/OpenBLAS crash deep inside ``savefig``. Chosen to sit above
+# legitimate dense-plot sizes (measured OK: 40k at 2x2, 50k in small figure)
+# while staying well clear of the bounded render ceiling.
+STEM_DATA_POINT_LIMIT: int = 100_000
+
+
 @dataclass(frozen=True)
 class SandboxPolicy:
     mode: Literal["strict_bwrap", "auto", "restricted_subprocess"] = "strict_bwrap"
@@ -153,6 +161,7 @@ def _build_harness_script(
     png_target: str,
     palette_override: Optional[str],
     dpi: int,
+    stem_data_point_limit: int = STEM_DATA_POINT_LIMIT,
 ) -> str:
     palette_colors = PALETTE_PRESETS.get(palette_override or "", None)
     palette_block = ""
@@ -223,6 +232,39 @@ if len(_populated) > 1:
         "only one populated figure renders per block."
     )
 target_fig = plt.figure(_populated[-1])
+
+_STEM_DATA_POINT_LIMIT = {stem_data_point_limit}
+
+_data_points = 0
+for _ax in target_fig.axes:
+    for _line in _ax.lines:
+        try:
+            _data_points += len(_line.get_xdata())
+        except Exception:
+            pass
+    for _coll in _ax.collections:
+        try:
+            _offsets = _coll.get_offsets()
+            if _offsets is not None:
+                _data_points += len(_offsets)
+            else:
+                _sz = _coll.get_sizes()
+                if _sz is not None and np.ndim(_sz) > 0:
+                    _data_points += len(_sz)
+        except Exception:
+            pass
+    _data_points += len(_ax.patches)
+    for _img in _ax.images:
+        try:
+            _arr = _img.get_array()
+            _data_points += int(np.prod(_arr.shape)) if _arr.shape else 0
+        except Exception:
+            pass
+if _data_points > _STEM_DATA_POINT_LIMIT:
+    raise RuntimeError(
+        "STEM plot carries %d data points (> %d limit); aggregate or reduce the data before rendering."
+        % (_data_points, _STEM_DATA_POINT_LIMIT)
+    )
 
 from matplotlib import font_manager as _cov_fm
 from matplotlib.ft2font import FT2Font as _FT2Font

@@ -140,3 +140,33 @@ def test_invisible_text_does_not_gate_the_render(tmp_path):
     node, result = _render(code, tmp_path, "invisible")
     assert result.diagnostics == []
     assert node.id in result.artifacts
+
+
+def test_oversized_data_plot_is_refused_before_draw(tmp_path):
+    """Plots carrying more than the data-point limit are refused with a clear
+    message instead of crashing deep inside savefig with MemoryError."""
+    code = (
+        "import matplotlib.pyplot as plt\n"
+        "import numpy as np\n"
+        "fig, ax = plt.subplots(figsize=(2, 2))\n"
+        "ax.plot(np.random.rand(150000), np.random.rand(150000))\n"
+        "ax.set_title('huge')\n"
+    )
+    _, result = _render(code, tmp_path, "huge")
+    assert result.artifacts == {}
+    assert "data points" in result.diagnostics[0].stderr_excerpt
+    assert "100000" in result.diagnostics[0].stderr_excerpt
+
+
+def test_scatter_oversized_data_plot_is_refused(tmp_path):
+    """Scatter is refused too: a PathCollection's point count lives in its offsets,
+    not in ``get_sizes()`` (which is a scalar when all sizes match)."""
+    code = (
+        "import matplotlib.pyplot as plt\n"
+        "import numpy as np\n"
+        "fig, ax = plt.subplots(figsize=(2, 2))\n"
+        "ax.scatter(np.random.rand(150000), np.random.rand(150000))\n"
+    )
+    _, result = _render(code, tmp_path, "huge_scatter")
+    assert result.artifacts == {}
+    assert "data points" in result.diagnostics[0].stderr_excerpt
