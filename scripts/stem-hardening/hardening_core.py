@@ -21,7 +21,9 @@ def run(id, name, code, mode="auto", palette=None, expect="artifact", timeout_ok
     """One render; verify expectations. expect: artifact|diagnostic."""
     t0 = time.perf_counter()
     try:
-        node, res, elapsed = render_code(code, TMP, name.replace(" ","_").lower()[:40], mode, palette)
+        import re as _re
+        slug = _re.sub(r"[^a-z0-9]", "_", name.lower())[:40]
+        node, res, elapsed = render_code(code, TMP, slug, mode, palette)
     except Exception as e:
         record(id, name, "FAIL", {"error": str(e)[:300]})
         return None

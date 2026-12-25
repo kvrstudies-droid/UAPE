@@ -1,6 +1,6 @@
 """Security + concurrency + resource probes for python-stem."""
 import concurrent.futures
-import json, os, sys, tempfile, time, threading
+import json, sys, tempfile, time
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from h_common import render_code
@@ -93,8 +93,6 @@ def concurrency():
         tdp = Path(td)
         results = []
         def task(i):
-            with tempfile.TemporaryDirectory(prefix="cfg-") as sub:
-                pass  # placate glob
             with tempfile.TemporaryDirectory() as sub:
                 node, res, _ = render_code("import matplotlib.pyplot as plt\nplt.plot([0,1],[0,1])\n", sub, f"conc{i}")
                 return res

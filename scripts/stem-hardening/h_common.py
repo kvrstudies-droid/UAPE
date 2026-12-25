@@ -1,11 +1,10 @@
 """Shared helpers for the python-stem hardening harness."""
-import json, math, sys, time
+import sys, time
 from pathlib import Path
-import shutil, tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 from uape_layout.schema import DocumentManifest, StemPlotNode
-from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks, compute_stem_cache_key
+from uape_layout.stem_runner import SandboxPolicy, render_stem_blocks
 
 REPO = Path(__file__).resolve().parents[2]
 EVID = REPO / "docs/verification/python-stem-hardening-2026-12-25"
@@ -45,6 +44,3 @@ def body_hash(svg_bytes, png_bytes):
     h = hashlib.sha256()
     h.update(svg_bytes); h.update(b"\0"); h.update(png_bytes)
     return h.hexdigest()
-
-def true_row_metrics(text=None):
-    pass

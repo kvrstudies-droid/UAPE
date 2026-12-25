@@ -10,5 +10,5 @@
 {"id": "S-03", "name": "worker env scrubbed (no secrets, only bounded keys)", "status": "PASS", "evidence": {"keys": ["MALLOC_ARENA_MAX", "MKL_NUM_THREADS", "MPLBACKEND", "MPLCONFIGDIR", "NUMEXPR_NUM_THREADS", "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "PATH", "PYTHONDONTWRITEBYTECODE", "PYTHONHASHSEED"]}}
 {"id": "S-04", "name": "diagnostic shape (severity, standard reader_message, bounded excerpt)", "status": "PASS", "evidence": {"reader_message": "Figure unavailable. The remaining content is retained.", "excerpt_len": 297, "severity": "error"}}
 {"id": "S-05", "name": "clean render produces no stray diagnostics", "status": "PASS", "evidence": {"diagnostics": 0}}
-{"id": "C-01", "name": "8 parallel threads render independently", "status": "PASS", "evidence": {"elapsed_ms": 2912.8, "artifacts": 8}}
+{"id": "C-01", "name": "8 parallel threads render independently", "status": "PASS", "evidence": {"elapsed_ms": 2863.0, "artifacts": 8}}
 {"id": "C-02", "name": "4 threads share one content-addressed cache dir", "status": "PASS", "evidence": {"artifacts": 4, "diagnostics": 0}}

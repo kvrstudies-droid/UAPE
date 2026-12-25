@@ -44,13 +44,21 @@ with tempfile.TemporaryDirectory() as td:
     s2 = render_stem_blocks(manifest, Path(td)/"root", Path(td)/"cache", policy=SandboxPolicy(mode="auto"))
     elapsed = (_t.perf_counter() - t0) * 1000.0
     s3 = enrich_manifest_geometry(s2, Path(td)/"root", Path(td)/"cache")
+    stem_ids = [b.id for b in stem_nodes]
     artifacts_ok = bool(s2.artifacts) and len(s2.artifacts) == len(stem_nodes)
     no_diag = not s2.diagnostics
+    enrich_ok = (
+        all(sid in s3.figure_telemetry for sid in stem_ids)
+        and len(s3.diagnostics) == 0
+        and len(s3.manifest.blocks) == len(manifest_blocks)
+    )
     elapsed_r = round(elapsed, 1)
-    record("I-01", "fence -> manifest -> render -> enrich (artifact + no diagnostics)", 
-           "PASS" if (artifacts_ok and no_diag) else "FAIL",
+    record("I-01", "fence -> manifest -> render -> enrich (artifact + no diagnostics)",
+           "PASS" if (artifacts_ok and no_diag and enrich_ok) else "FAIL",
            {"stem_blocks": len(stem_nodes), "artifacts": len(s2.artifacts),
-            "diagnostics": len(s2.diagnostics), "enrich_ok": bool(s3),
+            "diagnostics": len(s2.diagnostics),
+            "enrich_ok": enrich_ok,
+            "figure_telemetry_blocks": list(s3.figure_telemetry.keys()),
             "elapsed_ms": elapsed_r})
 
 # I-02: 3 fence-bearing document, all render
@@ -161,6 +169,7 @@ def perf_timing():
     import random
     r = random.Random(11)
     durations = []
+    n_ok = 0
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
         for i in range(10):
@@ -168,10 +177,16 @@ def perf_timing():
                     f"ax = plt.subplot()\n"
                     f"ax.bar(['A','B','C'], [{r.randint(1,100)}, {r.randint(1,100)}, {r.randint(1,100)}])\n"
                     f"ax.set_title('Chart {i}')\n")
-            _, res, elapsed = render_code(code, tdp, f"timing{i}")
-            durations.append(elapsed)
-    record("P-01", "render timing distribution (10 charts)", "PASS",
-           {"p50_ms": sorted(durations)[len(durations)//2], "min_ms": min(durations), "max_ms": max(durations), "n": len(durations)})
+            node, res, elapsed = render_code(code, tdp, f"timing{i}")
+            if node.id in res.artifacts and not res.diagnostics:
+                durations.append(elapsed)
+                n_ok += 1
+    ok = n_ok == 10
+    record("P-01", "render timing distribution (10 charts)", "PASS" if ok else "FAIL",
+           {"p50_ms": sorted(durations)[len(durations)//2] if durations else None,
+            "min_ms": min(durations) if durations else None,
+            "max_ms": max(durations) if durations else None,
+            "n": len(durations), "n_ok": n_ok})
 perf_timing()
 
 # P-02: peak RSS during a render, measured inside a fresh child process
