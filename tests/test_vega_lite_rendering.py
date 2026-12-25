@@ -331,9 +331,29 @@ def test_a_wide_chart_keeps_the_width_its_labels_need():
     assert min(line.size for line in lines) * scale >= 5
 
 
+def test_a_narrow_chart_with_long_headings_is_widened_instead_of_refused():
+    title = "ఆంధ్రప్రదేశ్ మరియు తెలంగాణ రాష్ట్రాల వారీగా పదో తరగతి విద్యార్థుల ఉత్తీర్ణత శాతం వివరాలు"
+    options = {"title": title, "y_title": title, "width": 60, "height": 100}
+    svg, _, _ = render_markdown_figure("vega-lite", _chart([("A", 40), ("B", 55)], **options))
+    lines, _, scale, _, (width, _) = _render([("A", 40), ("B", 55)], **options)
+    assert _touching(svg) == []
+    assert _overlapping(lines) == []
+    assert min(line.size for line in lines if line.size) * scale >= 5  # size is read from ASCII ticks and values
+    assert width < PAGE_WIDTH  # only as wide as it needs
+
+
+def test_long_category_names_widen_the_chart_instead_of_refusing_it():
+    names = ["Visakhapatnam", "Vizianagaram", "Srikakulam", "Anantapuramu",
+             "Mahabubnagar", "Sangareddy", "Kothagudem", "Peddapalli"]
+    lines, _, scale, _, _ = _render([(name, 60 + i) for i, name in enumerate(names)], width=150)
+    assert set(names) <= {line.text for line in lines}
+    assert _overlapping(lines) == []
+    assert min(line.size for line in lines) * scale >= 5
+
+
 @pytest.mark.parametrize("rows, options, message", [
     ([(f"C{i}", 10 + i) for i in range(40)], {"width": 1000}, "too narrow"),
-    ([(f"C{i}", 1234567 + i / 8) for i in range(10)], {"width": 240}, "value labels"),
+    ([(f"C{i}", 1234567 + i / 8) for i in range(20)], {"width": 240}, "value labels"),
     ([("A", 3), ("B", 5)], {"height": 12}, "height"),
 ])
 def test_a_chart_that_cannot_be_read_is_refused(rows, options, message):
