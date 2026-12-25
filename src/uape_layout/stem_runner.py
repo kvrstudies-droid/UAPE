@@ -285,6 +285,10 @@ def _scrubbed_worker_env(mpl_config_dir: str) -> Dict[str, str]:
     env: Dict[str, str] = {
         "MPLBACKEND": "Agg",
         "MPLCONFIGDIR": mpl_config_dir,
+        # Fontconfig needs a writable HOME/cache; without this the worker
+        # prints "No writable cache directories" noise before its real output.
+        "HOME": mpl_config_dir,
+        "XDG_CACHE_HOME": mpl_config_dir,
         "PYTHONHASHSEED": "0",
         "PYTHONDONTWRITEBYTECODE": "1",
         "MALLOC_ARENA_MAX": "2",
