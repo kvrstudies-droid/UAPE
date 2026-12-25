@@ -1,0 +1,183 @@
+{
+  "report": "UAPE renderer admission harness",
+  "generated_by": "scripts/admission_harness.py",
+  "platform": {
+    "python": "3.11.2",
+    "uname": "Linux e2b.local 6.1.158+ #1 SMP PREEMPT_DYNAMIC Mon May 11 18:48:24 UTC 2026 x86_64 "
+  },
+  "policy_note": "runs under SandboxPolicy(mode='auto')/restricted fallback where bwrap is absent; strict mode fails closed",
+  "candidates": {
+    "ortools": {
+      "checks": {
+        "domain": {
+          "pass": true,
+          "detail": "27632 bytes, width 380.0pt"
+        },
+        "determinism": {
+          "pass": true,
+          "detail": "10 runs, unique payloads=1"
+        },
+        "offline": {
+          "pass": true,
+          "detail": "pinned wheel (sha256 in licensing/WHEELHOUSE.sha256) from local mirror; no network at render time"
+        },
+        "fonts": {
+          "pass": true,
+          "detail": "probe 'అంశం' shaped; cmap+measure preflight passed"
+        },
+        "asset-quality": {
+          "pass": "98b604fa7458eeadf7ed8d45f8faead9e17a151d8db42ef27417dc0373539a2a",
+          "detail": "audit_svg pass; manifest hashed"
+        },
+        "security": {
+          "pass": true,
+          "detail": "ast_guard rejects escapes; worker env scrubbed"
+        },
+        "failure-semantics": {
+          "pass": true,
+          "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['paragraph', 'table']"
+        },
+        "licensing": {
+          "pass": true,
+          "detail": "license='Apache-2.0'; attribution shipped=True"
+        },
+        "operator-finalization": {
+          "pass": true,
+          "detail": "persists=True; legacy-candidate=True"
+        },
+        "re-import-determinism": {
+          "pass": true,
+          "detail": "operator state + derived layer byte-identical across re-import"
+        }
+      },
+      "overall": true
+    },
+    "schemdraw-circuit": {
+      "checks": {
+        "domain": {
+          "pass": true,
+          "detail": "5351 bytes, width 340.0pt"
+        },
+        "determinism": {
+          "pass": true,
+          "detail": "sha256 4063cb97f45cef14"
+        },
+        "offline": {
+          "pass": true,
+          "detail": "pinned wheel from local mirror; no network at render time"
+        },
+        "fonts": {
+          "pass": true,
+          "detail": "Latin-only labels; DejaVu 2.37 chain assured by audit"
+        },
+        "asset-quality": {
+          "pass": "283d15cc780b881ba1cc6a32d32ddb179a4319c3be390287b1705de1a1b8d995",
+          "detail": "audit_svg pass; manifest hashed"
+        },
+        "security": {
+          "pass": true,
+          "detail": "ast_guard rejects escapes; worker env scrubbed"
+        },
+        "failure-semantics": {
+          "pass": true,
+          "detail": "bounded FigureSpecError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['table']"
+        },
+        "licensing": {
+          "pass": true,
+          "detail": "license='MIT'; attribution shipped=True"
+        },
+        "operator-finalization": {
+          "pass": true,
+          "detail": "persists=True; legacy-candidate=True"
+        },
+        "re-import-determinism": {
+          "pass": true,
+          "detail": "operator state + derived layer byte-identical across re-import"
+        }
+      },
+      "overall": true
+    },
+    "rdkit-depict": {
+      "checks": {
+        "domain": {
+          "pass": true,
+          "detail": "8749 bytes, width 260.0pt"
+        },
+        "determinism": {
+          "pass": true,
+          "detail": "sha256 d16d335a676b39c5"
+        },
+        "offline": {
+          "pass": true,
+          "detail": "pinned wheel from local mirror; no network at render time"
+        },
+        "fonts": {
+          "pass": true,
+          "detail": "Latin-only labels; DejaVu 2.37 chain assured by audit"
+        },
+        "asset-quality": {
+          "pass": "4c164d6e030e5129f356a73cc13aa4b1e461683299fcef492459205f967cea01",
+          "detail": "audit_svg pass; manifest hashed"
+        },
+        "security": {
+          "pass": true,
+          "detail": "ast_guard rejects escapes; worker env scrubbed"
+        },
+        "failure-semantics": {
+          "pass": true,
+          "detail": "bounded FigureRenderError"
+        },
+        "platform-matrix": {
+          "pass": true,
+          "detail": "host=linux-x86_64; supported=['linux-x86_64']; others fail with 'unsupported platform' FigureRenderError"
+        },
+        "resource-exhaustion": {
+          "pass": true,
+          "detail": "disk cap -> FigureRenderError (fail-closed); scratch cleaned up"
+        },
+        "semantic-fallback": {
+          "pass": true,
+          "detail": "degrade blocks=['list']"
+        },
+        "licensing": {
+          "pass": true,
+          "detail": "license='BSD-3-Clause'; attribution shipped=True"
+        },
+        "operator-finalization": {
+          "pass": true,
+          "detail": "persists=True; legacy-candidate=True"
+        },
+        "re-import-determinism": {
+          "pass": true,
+          "detail": "operator state + derived layer byte-identical across re-import"
+        }
+      },
+      "overall": true
+    }
+  },
+  "overall": true
+}
