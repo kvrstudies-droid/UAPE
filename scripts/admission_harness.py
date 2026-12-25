@@ -394,6 +394,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Admission harness for renderer candidates")
     parser.add_argument("--out", default="evidence/adr-0013/admission-report.json")
     parser.add_argument("--only", nargs="*", default=None, help="renderer ids to admit")
+    parser.add_argument("--no-report", action="store_true",
+                        help="skip emit_report(): do not overwrite admission/<renderer>-REPORT.md. Use for "
+                             "fresh-evidence runs under docs/verification/ — re-audits must not clobber the "
+                             "dated, kept-as-record admission reports (which hard-code a 2026-12-19 date).")
     args = parser.parse_args()
 
     report = {
@@ -407,7 +411,8 @@ def main() -> int:
         if args.only and renderer_id not in args.only:
             continue
         report["candidates"][renderer_id] = admit(renderer_id, fence, body, needs_deps)
-        emit_report(renderer_id, report["candidates"][renderer_id])
+        if not args.no_report:
+            emit_report(renderer_id, report["candidates"][renderer_id])
 
     overall = all(c["overall"] for c in report["candidates"].values())
     report["overall"] = overall
