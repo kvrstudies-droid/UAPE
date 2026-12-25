@@ -164,6 +164,22 @@ with tempfile.TemporaryDirectory() as td:
     record("X-04", "corrupt cache revalidated and re-rendered", "PASS" if ok else "FAIL",
            {"from_cache": res2.artifacts[node2.id].from_cache if node2.id in res2.artifacts else None})
 
+# X-05: >100k data points refused fast and clean (guard, not MemoryError crash)
+with tempfile.TemporaryDirectory() as td:
+    code = ("import matplotlib.pyplot as plt\nimport numpy as np\n"
+            "fig, ax = plt.subplots(figsize=(2, 2))\n"
+            "ax.plot(np.random.rand(150000), np.random.rand(150000))\n"
+            "ax.set_title('huge')\n")
+    t0_x5 = time.perf_counter()
+    node, res, elapsed_x5 = render_code(code, td, "huge")
+    diag_x5 = res.diagnostics[0] if res.diagnostics else None
+    ok_x5 = (not res.artifacts) and "data points" in ((diag_x5.stderr_excerpt if diag_x5 else "") or "")
+    record("X-05", ">100k data points refused cleanly (guard, not MemoryError)",
+           "PASS" if ok_x5 else "FAIL",
+           {"elapsed_ms": round(elapsed_x5, 1),
+            "excerpt_tail": ((diag_x5.stderr_excerpt if diag_x5 else "") or "")[-160:],
+            "diagnostics": len(res.diagnostics)})
+
 # P-01: timing across corpus (repeat of the "short" corpus shapes)
 def perf_timing():
     import random

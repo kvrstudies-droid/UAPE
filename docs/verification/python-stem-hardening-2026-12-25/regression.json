@@ -1,8 +1,9 @@
 {
   "command": "python -m pytest tests/test_python_stem_rendering.py tests/test_stage2_stem.py tests/test_sandbox_policy.py tests/test_rendering_harness.py tests/test_stage3_geometry.py -q",
   "exit_code": 0,
-  "summary": "57 passed, 1 skipped in 19.18s",
+  "summary": "59 passed, 1 skipped in 21.11s",
   "timestamp": "2026-12-25 (local UTC)",
+  "guard": "STEM_DATA_POINT_LIMIT 100000 enforced in src/uape_layout/stem_runner.py (2 new tests)",
   "environment": {
     "python": "venv 3.11",
     "matplotlib": "3.11.2",

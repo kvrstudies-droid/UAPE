@@ -1,9 +1,8 @@
 # python-stem × integration hardening/render-testing — 2026-12-25
 
 Round: python-stem × Typst integration hardening and render testing (owner-
-directed next round after the merged PR #60). 63 probes across 17 required
-dimensions — 63/63 PASS. No source defect was found in this round; the only
-fixes made were harness-side (see "Harness notes"). See `report.md` for the full
+directed next round after the merged PR #60). 64 probes across 17 required
+dimensions — 64/64 PASS. One hardening change landed: a `STEM_DATA_POINT_LIMIT` guard in `stem_runner.py` (refuse >100k data points cleanly before draw). The only other fixes were harness-side. See `report.md` for the full
 report.
 
 ## Evidence files
@@ -11,7 +10,7 @@ report.
 - `results-core.jsonl` — F-01…F-17: functional correctness, rendering accuracy, determinism.
 - `results-unicode.jsonl` — U-01…U-10 (unicode/font/layout) + E-01…E-06 (edge cases).
 - `results-security.jsonl` — S-01a ×7 (AST) + S-02 ×2 (host-file font reads) + S-03 (env scrub) + S-04/S-05 (diagnostics) + C-01/C-02 (concurrency).
-- `results-integration.jsonl` — I-01…I-03 (integration boundaries) + X-01…X-04 (edge/error) + P-01/P-02 (performance/memory).
+- `results-integration.jsonl` — I-01…I-03 (integration boundaries) + X-01…X-05 (edge/error/guard) + P-01/P-02 (performance/memory).
 - `results-end-to-end.jsonl` — E2E-01…E2E-07 (full pipeline to PDF, large docs, cross-process determinism, env independence, telemetry, JSON round-trip, strict-mode memory bound).
 - `regression.json` — exit code + summary of the focused regression suite.
 - `regression-focused.txt` — raw tail of the same run.
