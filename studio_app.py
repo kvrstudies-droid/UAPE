@@ -1720,12 +1720,20 @@ def main() -> None:
     ap.add_argument("--port", type=int, default=8080, help="port (default 8080)")
     ap.add_argument("--show", action=argparse.BooleanOptionalAction, default=False,
                     help="open the browser (disable in headless environments)")
+    ap.add_argument("--reload", action=argparse.BooleanOptionalAction, default=False,
+                    help="hot-reload on source edits (default off: stray build/sdist trees "
+                         "at the repo root caused reload storms that took the preview down)")
     args, _extra = ap.parse_known_args()  # tolerate foreign argv (test harness runs this file as __main__)
     if __name__ == "__main__":
         if is_non_loopback_host(args.host):
             log_event("studio_authn_warning", level="WARNING", host=args.host, notice=AUTHN_NOTICE)
         log_event("studio_startup", host=args.host, port=args.port)
-    ui.run(host=args.host, port=args.port, title="UAPE Operator Studio", show=args.show)
+    # Preview stability: no hot-reload by default. Opt-in --reload still excludes the
+    # known artifact trees (bare dir names become uvicorn exclude_dirs, the only filter
+    # mechanism robust to uvicorn's right-anchored Path.match).
+    ui.run(host=args.host, port=args.port, title="UAPE Operator Studio", show=args.show,
+           reload=args.reload,
+           uvicorn_reload_excludes=".*, .py[cod], .sw.*, ~*, build, dist-release")
 
 
 if __name__ in {"__main__", "__mp_main__"}:
