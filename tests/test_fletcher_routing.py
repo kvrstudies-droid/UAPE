@@ -10,7 +10,7 @@ import random
 import pytest
 
 from uape_layout.markdown_figures import (
-    _crop_vertically, _fletcher_geometry, audit_diagram_geometry, parse_fletcher,
+    _crop_vertically, _fletcher, _fletcher_geometry, _font_paths, audit_diagram_geometry, parse_fletcher,
 )
 
 
@@ -106,3 +106,40 @@ def test_straight_chain_labels_sit_beside_their_own_arrow():
         assert own <= 6, (route.label, own)
         others = min(_distance(route.label_box, o.points) for o in geometry.routes if o is not route)
         assert own < others, (route.label, own, others)
+
+
+def test_labels_below_the_printed_text_floor_refuse():
+    """#53: a wide canvas placed at the book page width prints labels below the
+    readable minimum — refuse rather than print illegibly."""
+    pytest.importorskip("typst")
+    n = 10
+    nodes = ([{"id": f"a{i}", "label": f"Alpha{i}"} for i in range(n)]
+             + [{"id": f"b{i}", "label": f"Beta{i}"} for i in range(n)]
+             + [{"id": f"c{i}", "label": f"Gamma{i}"} for i in range(n)])
+    edges = []
+    for i in range(n):
+        for j in range(3):
+            if i != (i + j) % n:
+                edges.append({"from": f"a{i}", "to": f"b{(i + j) % n}"})
+    for i in range(n):
+        for j in range(3):
+            if i != (i + j) % n:
+                edges.append({"from": f"b{i}", "to": f"c{(i + j) % n}"})
+    code = json.dumps({"direction": "LR", "nodes": nodes, "edges": edges})
+
+    from uape_layout.rendering_harness import FigureLayoutError
+    with pytest.raises(FigureLayoutError, match="below the readable minimum"):
+        _fletcher(code, [])
+
+
+def test_small_figure_stays_above_the_printed_text_floor():
+    """The same guard must not refuse ordinary figures (its scale stays ~1.0)."""
+    pytest.importorskip("typst")
+    code = json.dumps({
+        "direction": "LR",
+        "nodes": [{"id": "A", "label": "One"}, {"id": "B", "label": "Two"}],
+        "edges": [{"from": "A", "to": "B", "label": "go"}],
+    })
+    paths = _font_paths(None)
+    svg, _, _ = _fletcher(code, paths)
+    assert svg

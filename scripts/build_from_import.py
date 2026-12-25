@@ -68,9 +68,12 @@ def _ingest_cwc_envelope(path: Path):
     return parse_markdown_to_ir(content)
 
 
-def collect_blocks(import_dir: Path, assets_dir: Path) -> tuple[list, list]:
+def collect_blocks(import_dir: Path, assets_dir: Path) -> tuple[list, list, dict]:
     blocks: list = []
     ingested: list = []
+    # block id -> set of import-source filenames it came from; diagnostics are
+    # matched by id so QA issues can name the file a figure came from.
+    block_files: dict[str, set] = {}
     files = sorted(
         p for p in import_dir.iterdir()
         if p.is_file()
@@ -85,21 +88,46 @@ def collect_blocks(import_dir: Path, assets_dir: Path) -> tuple[list, list]:
         print(f"ingest {path.name}")
         try:
             if ext == MD:
-                blocks.extend(parse_markdown_to_ir(path.read_text(encoding="utf-8")))
+                file_blocks = parse_markdown_to_ir(path.read_text(encoding="utf-8"))
             elif ext == DOCX:
-                blocks.extend(parse_docx_to_ir(path, assets_dir=assets_dir, rel_prefix="assets"))
+                file_blocks = parse_docx_to_ir(path, assets_dir=assets_dir, rel_prefix="assets")
             elif ext == CSV:
-                blocks.extend(parse_csv_to_ir(path))
+                file_blocks = parse_csv_to_ir(path)
             elif ext == XLSX:
-                blocks.extend(parse_xlsx_to_ir(path))
+                file_blocks = parse_xlsx_to_ir(path)
             elif ext == JSON_ENVELOPE:
-                blocks.extend(_ingest_cwc_envelope(path))
+                file_blocks = _ingest_cwc_envelope(path)
         except (IngestionContractError, FigureSpecError, ValueError) as exc:
             # Designed rejection (ingestion contract), not an unexpected crash:
             # exit 1 with the file named, per the documented exit-code contract.
             raise SystemExit(f"{path.name}: ingestion rejected — {exc}")
+        for block in file_blocks:
+            block_files.setdefault(block.id, set()).add(path.name)
+        blocks.extend(file_blocks)
         ingested.append(path)  # only files actually consumed (hot-folder race safety)
-    return blocks, ingested
+    return blocks, ingested, block_files
+
+
+def _diagnostic_file_names(d, block_files: dict) -> list[str]:
+    """Best-effort association of a diagnostic to its import source file."""
+    for key in (d.id, d.source_id, d.figure_id):
+        if key is None:
+            continue
+        names = block_files.get(key)
+        # Stage 3/stemming diagnostics carry the figure's id, not the block id
+        # (diag_<figure_id>); accept the wrapped id when its core is mapped.
+        if not names and isinstance(key, str) and key.startswith("diag_"):
+            names = block_files.get(key[len("diag_"):])
+        if names:
+            return sorted(names)
+    return []
+
+
+def _figure_issue(d, file_names: list[str]) -> str:
+    figure = d.figure_id or d.source_id or d.id
+    if file_names:
+        return f"figure not rendered: {', '.join(file_names)} :: figure {figure}: {d.summary} {d.stderr_excerpt}"
+    return f"figure not rendered: figure {figure}: {d.summary} {d.stderr_excerpt}"
 
 
 def archive_ingested(ingested: list[Path], done: Path) -> None:
@@ -134,7 +162,7 @@ def main() -> int:
     assets_dir = typst_root / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
 
-    blocks, ingested = collect_blocks(args.import_dir, assets_dir)
+    blocks, ingested, block_files = collect_blocks(args.import_dir, assets_dir)
     manifest = DocumentManifest(doc_title=args.title, blocks=blocks)
     print(f"manifest: title={manifest.doc_title!r} blocks={len(manifest.blocks)}")
 
@@ -164,7 +192,7 @@ def main() -> int:
     if degraded:
         report = dataclasses.replace(report, passed=False, issues=[
             *report.issues,
-            *(f"figure not rendered: {d.figure_id or d.source_id}: {d.summary} {d.stderr_excerpt}" for d in degraded),
+            *(_figure_issue(d, _diagnostic_file_names(d, block_files)) for d in degraded),
         ])
     qa_path = out / "qa_report.json"
     qa_path.write_text(json.dumps(dataclasses.asdict(report), indent=2, default=str), encoding="utf-8")

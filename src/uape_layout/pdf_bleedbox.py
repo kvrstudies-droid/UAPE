@@ -33,10 +33,14 @@ Proven against Typst 0.15.2 output (plain AND ``pdf_standards=["a-2u"]``):
 classic cross-reference table, plain top-level objects (no ``/ObjStm``, no
 ``/Type/XRef``), flat page dictionaries. Objects are located through the
 cross-reference table only, so text inside metadata or streams cannot be
-mistaken for one. Page dictionaries living inside
-compressed object streams are NOT supported and fail closed — revisit if a
-future Typst release switches writers (tracked in the module tests via the
-real-compiler fixtures; typst is pinned >=0.15.2,<0.16.0).
+mistaken for one. Page dictionaries living inside compressed object streams are
+NOT supported and fail closed — revisit if a future Typst release switches
+writers (tracked in the module tests via the real-compiler fixtures; typst is
+pinned >=0.15.2,<0.16.0).
+
+``/BleedBox`` is stamped onto leaf pages only — never onto intermediate
+``/Pages`` nodes — and ``/MediaBox`` is inherited down the tree exactly along
+the PDF 32000-1 §7.3.2 rule (nearest ancestor wins).
 """
 from __future__ import annotations
 
@@ -49,8 +53,6 @@ _STARTXREF_RE = re.compile(rb"startxref\s+(\d+)\s+%%EOF")
 # Classic xref syntax (PDF 32000-1 §7.5.4).
 _XREF_SUBSECTION_RE = re.compile(rb"\s*(\d+) (\d+)(?=\s)")
 _XREF_ENTRY_RE = re.compile(rb"\s*(\d{10}) (\d{5}) ([nf])")
-_DICT_RE = re.compile(rb"\s*(<<.*?>>)", re.S)
-_TRAILER_RE = re.compile(rb"\s*trailer\s*(<<.*?>>)", re.S)
 _KIDS_RE = re.compile(rb"/Kids\s*\[(.*?)\]", re.S)
 _REF_RE = re.compile(rb"(\d+) (\d+) R")
 _BOX_RE = {
@@ -59,6 +61,52 @@ _BOX_RE = {
 }
 
 _UPDATE_MARKER = b"%% UAPE BleedBox incremental update (uape_layout.pdf_bleedbox, issue #26)\n"
+
+
+def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
+    """Return the outer dictionary starting at ``offset`` (after leading
+    whitespace) and the offset one past its closing ``>>``.
+
+    Parses by brace nesting and by string literals (balanced parens, \\ escapes),
+    so nested dictionaries and strings are matched correctly and the function
+    never stops at a nested ``>>``. Fails closed on junk: unbalanced braces or
+    an unterminated dictionary raise ``ValueError``.
+    """
+    while offset < len(pdf) and pdf[offset:offset + 1] in b" \t\r\n":
+        offset += 1
+    if pdf[offset:offset + 2] != b"<<":
+        raise ValueError("expected dictionary after object header")
+    start = offset
+    depth = 0
+    string_depth = 0
+    i = start
+    n = len(pdf)
+    while i < n:
+        c = pdf[i]
+        if string_depth:
+            if c == 0x5C:  # backslash: escape the next character
+                i += 2
+                continue
+            if c == ord("("):
+                string_depth += 1
+            elif c == ord(")"):
+                string_depth -= 1
+            i += 1
+            continue
+        if pdf.startswith(b"<<", i):
+            depth += 1
+            i += 2
+            continue
+        if pdf.startswith(b">>", i):
+            depth -= 1
+            if depth == 0:
+                return pdf[start:i + 2], i + 2
+            i += 2
+            continue
+        if c == ord("("):
+            string_depth = 1
+        i += 1
+    raise ValueError("unterminated dictionary")
 
 
 def _ref_from(dictionary: bytes, key: bytes) -> tuple[int, int]:
@@ -75,10 +123,7 @@ def _dict_of(pdf: bytes, objects: dict[int, tuple[int, int]], ref: tuple[int, in
     seen_gen, after = objects[num]
     if seen_gen != gen:
         raise ValueError(f"object {num}: generation mismatch ({gen} referenced, {seen_gen} defined)")
-    m = _DICT_RE.match(pdf, after)
-    if not m:
-        raise ValueError(f"object {num} does not start with a dictionary")
-    return m.group(1)
+    return _match_dict(pdf, after)[0]
 
 
 def _read_xref(pdf: bytes, start: int) -> tuple[dict[int, tuple[int, int]], bytes]:
@@ -116,11 +161,15 @@ def _read_xref(pdf: bytes, start: int) -> tuple[dict[int, tuple[int, int]], byte
                 if not obj or int(obj.group(1)) != num:
                     raise ValueError(f"xref offset for object {num} does not point at its header")
                 objects[num] = (int(obj.group(2)), obj.end())
-        trailer = _TRAILER_RE.match(pdf, pos)
-        if not trailer:
+        tm = re.compile(rb"trailer\s*").search(pdf, pos)
+        if not tm:
             raise ValueError("no classic trailer follows the xref table")
-        newest_trailer = newest_trailer or trailer.group(1)
-        previous = re.search(rb"/Prev\s+(\d+)", trailer.group(1))
+        try:
+            trailer_dict, _ = _match_dict(pdf, tm.end())
+        except ValueError as exc:
+            raise ValueError("no classic trailer follows the xref table") from exc
+        newest_trailer = newest_trailer or trailer_dict
+        previous = re.search(rb"/Prev\s+(\d+)", trailer_dict)
         offset = int(previous.group(1)) if previous else None
 
     if not objects or newest_trailer is None:
@@ -145,14 +194,48 @@ def _box_values(dictionary: bytes, name: bytes) -> bytes | None:
     return values
 
 
+def _kids_refs(dictionary: bytes) -> list[tuple[int, int]]:
+    m = _KIDS_RE.search(dictionary)
+    if not m:
+        return []
+    return [(int(a), int(b)) for a, b in _REF_RE.findall(m.group(1))]
+
+
+def _leaf_pages(pdf: bytes, objects: dict[int, tuple[int, int]], ref: tuple[int, int],
+                inherited_media: bytes | None, _seen: set | None = None) -> list[tuple[tuple[int, int], bytes]]:
+    """Yield ``(page_ref, effective /MediaBox)`` for every leaf page in the
+    sub-tree rooted at ``ref``, inheriting ``/MediaBox`` along the tree exactly
+    as PDF 32000-1 §7.3.2 does (nearest ancestor wins)."""
+    num, gen = ref
+    if _seen is None:
+        _seen = set()
+    if (num, gen) in _seen:
+        raise ValueError(f"page tree cycles at object {num}")
+    _seen.add((num, gen))
+    dict_bytes = _dict_of(pdf, objects, ref)
+    kids = _kids_refs(dict_bytes)
+    if kids:
+        # Intermediate /Pages node: boxes inherit downward, never stamped here.
+        media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
+        out: list[tuple[tuple[int, int], bytes]] = []
+        for kid in kids:
+            out.extend(_leaf_pages(pdf, objects, kid, media, _seen))
+        if not out:
+            raise ValueError(f"page tree node {num} has no reachable leaf pages")
+        return out
+    media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
+    if media is None:
+        raise ValueError(f"page object {num} has no /MediaBox and the page tree inherits none")
+    return [(ref, media)]
+
+
 def insert_bleedbox(pdf: bytes) -> bytes:
     """Append an incremental update giving every page dict a ``/BleedBox``.
 
-    The inserted rect is the page's own ``/MediaBox`` (inherited from the page
-    tree root when the page dict omits it — PDF 32000-1 §7.3.2 semantics).
-    Returns the original bytes unchanged when every page already carries the
-    primitive; raises ``ValueError`` on any structure this module cannot
-    prove safe (fail closed, no silent fallback).
+    Leaf pages get a ``/BleedBox`` equal to their own (or nearest inherited)
+    ``/MediaBox``. Returns the original bytes unchanged when every page already
+    carries the primitive; raises ``ValueError`` on any structure this module
+    cannot prove safe (fail closed, no silent fallback).
     """
     if not pdf.startswith(b"%PDF"):
         raise ValueError("not a PDF document (missing %PDF header)")
@@ -167,30 +250,22 @@ def insert_bleedbox(pdf: bytes) -> bytes:
     # --- 2. trailer -> catalog -> page tree --------------------------------
     catalog_dict = _dict_of(pdf, objects, _ref_from(trailer_dict, b"/Root"))
     pages_dict = _dict_of(pdf, objects, _ref_from(catalog_dict, b"/Pages"))
-    kids_m = _KIDS_RE.search(pages_dict)
-    if not kids_m:
+    if b"/Kids" not in pages_dict:
         raise ValueError("page tree node has no /Kids array")
-    kids = [(int(a), int(b)) for a, b in _REF_RE.findall(kids_m.group(1))]
-    if not kids:
+    if not _kids_refs(pages_dict):
         raise ValueError("page tree /Kids array is empty")
 
-    inherited_media = _box_values(pages_dict, b"/MediaBox")
-
-    # --- 3. build one override per page dict lacking /BleedBox -------------
+    # --- 3. collect leaf pages + build one override per page dict lacking /BleedBox
+    pages_ref = _ref_from(catalog_dict, b"/Pages")
     overrides: list[tuple[int, int, bytes]] = []
-    for num, gen in kids:
-        if num not in objects:
-            raise ValueError(f"page object {num} referenced by /Kids but not found among top-level objects")
-        dict_bytes = _dict_of(pdf, objects, (num, gen))
-        if dict_bytes.count(b"<<") != 1:
-            raise ValueError(f"page object {num} holds a nested dictionary (unsupported)")
+    for (page_num, page_gen), media in _leaf_pages(pdf, objects, pages_ref, None):
+        if page_num not in objects:
+            raise ValueError(f"page object {page_num} referenced by /Kids but not found among top-level objects")
+        dict_bytes = _dict_of(pdf, objects, (page_num, page_gen))
         if _BOX_RE[b"/BleedBox"].search(dict_bytes):
             continue  # already carries the primitive — idempotence
-        media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
-        if media is None:
-            raise ValueError(f"page object {num} has no /MediaBox and the page tree inherits none")
         new_dict = dict_bytes[:-2] + b"/BleedBox" + media + b">>"
-        overrides.append((num, gen, new_dict))
+        overrides.append((page_num, page_gen, new_dict))
 
     if not overrides:
         return pdf  # idempotent: every page already carries /BleedBox

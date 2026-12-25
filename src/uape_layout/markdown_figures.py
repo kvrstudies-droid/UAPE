@@ -691,6 +691,18 @@ def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_fletcher(code)
     geometry = _crop_vertically(_fletcher_geometry(spec))
     audit_diagram_geometry(geometry)
+    # A figure places at the book page width regardless of its canvas, so
+    # printed labels shrink with canvas width. A label that prints below the
+    # readable minimum refuses rather than printing illegibly, instead of
+    # letting dense graphs print at median ~6pt or under.
+    printed_width = 420.0
+    printed_scale = printed_width / geometry.width
+    smallest_label = 8.5  # edge labels are the smallest in this renderer
+    if smallest_label * printed_scale < CHART_MIN_PRINTED_TEXT:
+        raise FigureLayoutError(
+            f"Fletcher labels would print at {smallest_label * printed_scale:.1f}pt, below the readable "
+            f"minimum {CHART_MIN_PRINTED_TEXT:.1f}pt; reduce layers or use shorter labels, or split the graph."
+        )
     elements: List[str] = []
     placements: List[Tuple[str, float, float, float]] = []
     for route in geometry.routes:
