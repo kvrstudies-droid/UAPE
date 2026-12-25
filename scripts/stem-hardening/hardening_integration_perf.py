@@ -170,8 +170,7 @@ with tempfile.TemporaryDirectory() as td:
             "fig, ax = plt.subplots(figsize=(2, 2))\n"
             "ax.plot(np.random.rand(150000), np.random.rand(150000))\n"
             "ax.set_title('huge')\n")
-    t0_x5 = time.perf_counter()
-    node, res, elapsed_x5 = render_code(code, td, "huge")
+    _, res, elapsed_x5 = render_code(code, td, "huge")
     diag_x5 = res.diagnostics[0] if res.diagnostics else None
     ok_x5 = (not res.artifacts) and "data points" in ((diag_x5.stderr_excerpt if diag_x5 else "") or "")
     record("X-05", ">100k data points refused cleanly (guard, not MemoryError)",
