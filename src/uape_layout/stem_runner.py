@@ -165,6 +165,10 @@ def _build_harness_script(
 
     return f"""import os
 import random
+# Fontconfig needs a writable HOME/cache; without it the worker prints
+# "No writable cache directories" noise before its real output.
+os.environ["HOME"] = os.environ.get("MPLCONFIGDIR", "/tmp")
+os.environ["XDG_CACHE_HOME"] = os.environ.get("MPLCONFIGDIR", "/tmp")
 os.environ["MPLBACKEND"] = "Agg"
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["OMP_NUM_THREADS"] = "1"
@@ -285,10 +289,6 @@ def _scrubbed_worker_env(mpl_config_dir: str) -> Dict[str, str]:
     env: Dict[str, str] = {
         "MPLBACKEND": "Agg",
         "MPLCONFIGDIR": mpl_config_dir,
-        # Fontconfig needs a writable HOME/cache; without this the worker
-        # prints "No writable cache directories" noise before its real output.
-        "HOME": mpl_config_dir,
-        "XDG_CACHE_HOME": mpl_config_dir,
         "PYTHONHASHSEED": "0",
         "PYTHONDONTWRITEBYTECODE": "1",
         "MALLOC_ARENA_MAX": "2",
