@@ -34,7 +34,7 @@ Caption: Figure 1: Computing resistance from V and I
 ### A. Flow Diagrams (`fletcher`)
 Declarative YAML; left-to-right DAGs only — no cycles, no parallel edges; every edge must reference a declared node:
 
-**Limits:** at most 60 nodes and 120 edges; every node needs a label. A diagram too large for the canvas is not drawn (a straight chain fits up to 13 nodes). Text shrinks as diagrams widen, so split long chains, ideally after about 7 steps. Dense graphs may have crossing lines.
+**Limits:** at most 60 nodes and 120 edges; every node needs a label. A diagram too large for the canvas is not drawn (a straight chain fits up to 13 nodes). Text shrinks as diagrams widen — the placed figure never exceeds 420 pt while the native SVG can run up to 1950 pt — so split long chains, ideally after about 7 steps. Dense graphs may have crossing lines.
 
 ```fletcher
 direction: LR
@@ -53,7 +53,7 @@ Alt-Text: Given quantities flow into the resistance computation
 Caption: Figure 1: Computing resistance from V and I
 
 ### B. Bar Charts (`vega-lite`)
-JSON spec; bar mark only; unique nominal x categories + quantitative y; the spec caps at 100 categories and a 12-tick axis. For horizontal bars swap the axes — quantitative x + nominal y — and the names run down the left with the bars pointing right; at most 7 horizontal bars fit the figure height (fewer when names are tall), and the requested `height` grows up to the page limit when rows need the room. `width` is a preference: when the labels or headings do not fit it, the chart is drawn wider, up to the page limit, with smaller printed text (never below 5 pt). Up to 23 vertical bars fit, fewer when names or values are long. Whole numbers print as whole numbers (`82`, not `82.0`), but `7.50` prints as `7.5` and `1e3` as `1000.0`. Write plain digits, round them in the data and put large units in the axis title (`Rupees (crore)`). Bars keep the order of the data. Label text must be Telugu or Latin unless the operator has added a font for another script. A chart that would not be readable is not drawn; the reader gets its data as a table:
+JSON spec (`$schema` must be the `vega-lite/v5` form — the parser rejects other versions); bar mark only; unique nominal x categories + quantitative y; the spec caps at 100 categories and a 12-tick axis. For horizontal bars swap the axes — quantitative x + nominal y — and the names run down the left with the bars pointing right; at most 7 horizontal bars fit the figure height (fewer when names are tall), and the requested `height` grows up to the page limit when rows need the room. `width` is a preference: when the labels or headings do not fit it, the chart is drawn wider, up to the page limit, with smaller printed text (never below 5 pt). Up to 23 vertical bars fit, fewer when names or values are long. Whole numbers print as whole numbers (`82`, not `82.0`), but `7.50` prints as `7.5` and `1e3` as `1000.0`. Write plain digits, round them in the data and put large units in the axis title (`Rupees (crore)`). Bars keep the order of the data. Label text must be Telugu or Latin unless the operator has added a font for another script. A chart that would not be readable is not drawn; the reader gets its data as a table:
 
 ```vega-lite
 {"$schema":"https://vega.github.io/schema/vega-lite/v5.json","width":240,"height":150,"data":{"values":[{"branch":"A","pass":82},{"branch":"B","pass":74}]},"mark":{"type":"bar"},"encoding":{"x":{"field":"branch","type":"nominal","title":"Branch"},"y":{"field":"pass","type":"quantitative","title":"Pass (%)"}}}
