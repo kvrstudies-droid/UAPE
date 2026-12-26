@@ -280,3 +280,76 @@ def test_fix_source_delete_is_audited_list_write():
                            path="import.sources", value=remaining)
     assert [s["name"] for s in a.state.import_.sources] == ["two.md"]
     assert a.state.audit.changes[-1]["before"][0]["name"] == "one.md"  # deletion recorded (INV-006/020)
+
+
+# ---------------------------------------------------------------- showcase / Tier 1 / sandbox fixes
+def test_nested_document_title_front_matter_passes():
+    from uape_layout.studio.import_pipeline import sanitize_front_matter
+
+    md = (
+        "---\n"
+        "document_title:\n"
+        "  en: Fundamentals of Electrical Circuits\n"
+        "  te: విద్యుత్ వలయాలు\n"
+        "language_mode: te-IN\n"
+        "page_preset: a4\n"
+        "---\n"
+        "# Heading\n"
+    )
+    assert sanitize_front_matter("showcase.md", md) == []
+    rep = run_import([{"name": "showcase.md", "content": md}])
+    assert not [r for r in rep.rejections if "front-matter" in r.reason]
+
+
+def test_invalid_yaml_front_matter_records_rejection():
+    from uape_layout.studio.import_pipeline import sanitize_front_matter
+
+    bad = "---\ndocument_title: [unclosed\n---\n# Heading\n"
+    entries = sanitize_front_matter("bad.md", bad)
+    assert len(entries) == 1
+    assert "invalid YAML front-matter" in entries[0].reason
+
+
+def test_tier1_sanitize_source_text_and_apply_repairs(tmp_path):
+    import unicodedata
+    from uape_layout.studio.import_pipeline import apply_tier1_repairs, sanitize_source_text
+
+    nfd_word = unicodedata.normalize("NFD", "café")
+    dirty = f"\ufeff# Title\r\n\r\nBody with {nfd_word} and $E=mc^2$."
+    repaired, repairs = sanitize_source_text("study.md", dirty)
+    rules = {r["rule"] for r in repairs}
+    assert rules == {"strip_bom", "normalize_lf", "unicode_nfc", "trailing_newline"}
+    assert not repaired.startswith("\ufeff")
+    assert "\r" not in repaired
+    assert unicodedata.is_normalized("NFC", repaired)
+    assert repaired.endswith("\n")
+    assert "Body with café and $E=mc^2$." in repaired
+
+    # Disk-backed file gets .orig backup + UTF-8 repair
+    p = tmp_path / "study.md"
+    p.write_bytes(dirty.encode("utf-8"))
+    updated, disk_repairs = apply_tier1_repairs([{"name": "study.md", "path": str(p)}])
+    assert len(disk_repairs) == 4
+    assert (tmp_path / "study.md.orig").is_file()
+    assert p.read_text(encoding="utf-8") == repaired
+    assert len(updated) == 1
+
+
+def test_sandbox_policy_warns_only_when_strict_tools_enabled(monkeypatch):
+    from uape_layout.studio import import_pipeline
+
+    monkeypatch.setattr(import_pipeline, "check_sandbox_policy", lambda: {
+        "configured": False,
+        "bwrap": False,
+        "prlimit": False,
+        "detail": "bwrap/prlimit missing — stem_runner strict mode fails closed at execution",
+    })
+    monkeypatch.delenv("UAPE_REQUIRE_STRICT_TOOLS", raising=False)
+    rep_non_strict = run_import([{"name": "x.md", "content": "# Hello\n"}])
+    assert rep_non_strict.sandbox_policy["configured"] is False
+    assert not [w for w in rep_non_strict.warnings if "sandbox policy:" in w.reason]
+
+    monkeypatch.setenv("UAPE_REQUIRE_STRICT_TOOLS", "1")
+    rep_strict = run_import([{"name": "x.md", "content": "# Hello\n"}])
+    assert [w for w in rep_strict.warnings if "sandbox policy:" in w.reason]
+

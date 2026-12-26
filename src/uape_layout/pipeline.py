@@ -5,6 +5,7 @@ import dataclasses
 import hashlib
 import json
 import sys
+import unicodedata
 from pathlib import Path
 from typing import Any, Dict, Optional, Sequence
 
@@ -19,7 +20,7 @@ from uape_layout.parsers import (
     parse_markdown_to_manifest,
     parse_xlsx_to_ir,
 )
-from uape_layout.rendering_harness import FigurePolicy, FigureSpecError
+from uape_layout.rendering_harness import FigureLayoutError, FigurePolicy, FigureSpecError
 from uape_layout.resources import default_data_dir
 from uape_layout.schema import DocumentManifest
 
@@ -85,6 +86,27 @@ def ingest_stdin_stream(
         fmt = "cwc" if stripped.startswith("{") else "md"
 
     if fmt == "md":
+        if figure_policy != "strict":
+            content_bytes = text.encode("utf-8")
+            if len(content_bytes) > 131072:
+                raise ValueError(f"content is {len(content_bytes)} bytes; max 131072")
+            bad_chars = sorted(
+                {
+                    ch
+                    for ch in text
+                    if (ord(ch) <= 0x1F and ch not in "\n\t") or ord(ch) == 0xFEFF
+                }
+            )
+            if bad_chars:
+                raise ValueError(
+                    "content contains forbidden control/BOM characters: "
+                    + ", ".join(f"U+{ord(ch):04X}" for ch in bad_chars)
+                )
+            if not unicodedata.is_normalized("NFC", text):
+                raise ValueError(
+                    "content must be Unicode NFC (normalize with unicodedata.normalize('NFC', content))"
+                )
+            return parse_markdown_to_manifest(text, figure_policy=figure_policy)
         wrapped = wrap_markdown_as_cwc_json(text, content_id="stdin-stream")
         return ingest_cwc_text(wrapped, source_name="<stdin>", figure_policy=figure_policy)
     if fmt == "cwc":
@@ -141,7 +163,7 @@ def collect_blocks_from_files(
                 file_blocks = _ingest_cwc_envelope(path, figure_policy=figure_policy)
             else:
                 raise SystemExit(f"{path.name}: unsupported extension {ext!r}")
-        except (IngestionContractError, FigureSpecError, ValueError) as exc:
+        except (IngestionContractError, FigureSpecError, FigureLayoutError, ValueError) as exc:
             raise SystemExit(f"{path.name}: ingestion rejected — {exc}") from exc
 
         for block in file_blocks:
@@ -250,7 +272,7 @@ def render_blocks_to_pdf(
         file_map = block_files or {}
         report = dataclasses.replace(
             report,
-            passed=False,
+            passed=(report.passed if figure_policy != "strict" else False),
             issues=[
                 *report.issues,
                 *(_figure_issue(d, _diagnostic_file_names(d, file_map)) for d in degraded),

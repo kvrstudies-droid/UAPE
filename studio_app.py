@@ -593,6 +593,65 @@ class StudioUI:
                                     color = {"clean": "text-green-700", "degraded": "text-amber-700"}.get(status, "text-red-700")
                                     ui.label(status).classes(f"text-xs font-bold {color}")
 
+                                suffix = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
+                                is_text = suffix in {".md", ".markdown", ".json", ".csv", ".typ", ".html", ".htm"}
+                                if is_text:
+                                    def open_fix_dialog(idx=i, src=s, src_name=name):
+                                        import base64 as _b64
+
+                                        current_text = ""
+                                        if src.get("path") and Path(src["path"]).is_file():
+                                            current_text = Path(src["path"]).read_text(encoding="utf-8", errors="replace")
+                                        elif src.get("content") is not None:
+                                            current_text = str(src["content"])
+                                        elif src.get("data") is not None:
+                                            current_text = bytes(src["data"]).decode("utf-8", errors="replace")
+                                        elif src.get("data_b64") is not None:
+                                            try:
+                                                current_text = _b64.b64decode(src["data_b64"]).decode("utf-8", errors="replace")
+                                            except Exception:  # noqa: BLE001
+                                                current_text = ""
+
+                                        last_res = getattr(self, "_last_import_result", {}) or {}
+                                        file_findings = []
+                                        for bucket in ("errors", "rejections", "warnings"):
+                                            for entry in last_res.get(bucket, []):
+                                                if entry.get("file") == src_name:
+                                                    file_findings.append((bucket[:-1].upper(), entry.get("reason", "")))
+
+                                        with ui.dialog() as dlg, ui.card().classes("w-full max-w-3xl"):
+                                            ui.label(f"Tier 2 Manual Fix — {src_name}").classes("text-lg font-bold")
+                                            if file_findings:
+                                                with ui.column().classes("gap-1 w-full bg-amber-50 p-2 rounded"):
+                                                    for kind_lbl, reason in file_findings:
+                                                        ui.label(f"[{kind_lbl}] {reason}").classes("text-xs text-red-800")
+                                            editor = ui.textarea(label="Source text", value=current_text).classes("w-full font-mono").props("rows=18")
+
+                                            def save_and_revalidate():
+                                                new_text = editor.value or ""
+                                                sources_copy = [dict(x) for x in self.state.import_.sources]
+                                                if 0 <= idx < len(sources_copy):
+                                                    target = dict(sources_copy[idx])
+                                                    if target.get("path"):
+                                                        Path(target["path"]).write_text(new_text, encoding="utf-8")
+                                                    elif "data" in target and target["data"] is not None:
+                                                        target["data"] = new_text.encode("utf-8")
+                                                    elif "data_b64" in target and target["data_b64"] is not None:
+                                                        target["data_b64"] = _b64.b64encode(new_text.encode("utf-8")).decode("ascii")
+                                                    else:
+                                                        target["content"] = new_text
+                                                    sources_copy[idx] = target
+                                                    self.write("import", "import.sources", "import.sources", sources_copy)
+                                                dlg.close()
+                                                run_import()
+
+                                            with ui.row().classes("justify-end gap-2 w-full mt-2"):
+                                                ui.button("Cancel", on_click=dlg.close).props("flat")
+                                                ui.button("Save & Re-validate", on_click=save_and_revalidate).classes("bg-blue-600 text-white")
+                                        dlg.open()
+
+                                    ui.button("Fix", icon="edit", on_click=open_fix_dialog).classes("ml-2")
+
                                 def delete_source(i=i):
                                     remaining = [dict(x) for j, x in enumerate(self.state.import_.sources) if j != i]
                                     self.write("import", "import.sources", "import.sources", remaining)
@@ -619,6 +678,7 @@ class StudioUI:
             def run_import():
                 result = self.adapter.run_import()
                 self.adapter.save_state()
+                self._last_import_result = result
                 self._last_import_files = {fr["file"]: fr["status"] for fr in result["files"]}
                 self.refresh()
                 redraw_sources()
@@ -647,6 +707,12 @@ class StudioUI:
                             block = f" [{entry['block']}]" if entry.get("block") else ""
                             ui.label(f"{entry['file']}{block}: {entry['reason']}").classes(
                                 "text-sm text-red-800" if key != "warnings" else "text-sm text-amber-800")
+                    repairs = getattr(self, "_last_tier1_repairs", None) or result.get("repairs", [])
+                    ui.label(f"Repairs Applied (Tier 1) ({len(repairs)})").classes("font-bold text-sm")
+                    if not repairs:
+                        ui.label("— none —").classes("text-sm text-gray-500")
+                    for rep_row in repairs:
+                        ui.label(f"{rep_row.get('file', '')} [{rep_row.get('rule', '')}]: {rep_row.get('detail', '')}").classes("text-sm text-blue-800")
                     ui.label("Collision report (PR #16 — recorded, never silent)").classes("font-bold text-sm")
                     for row in result["collision_report"]:
                         ui.label(f"{row['original']} -> {row['canonical']} ({row['detail']})").classes("text-sm")
@@ -662,8 +728,24 @@ class StudioUI:
                     ui.label("All extracted links are CANDIDATES — accept/reject in Marketing/Community "
                              "(operator decision required before any link ships).").classes("text-sm font-bold")
 
+            def run_tier1_sanitize():
+                from uape_layout.studio.import_pipeline import apply_tier1_repairs
+
+                updated_sources, repairs = apply_tier1_repairs(self.state.import_.sources)
+                self._last_tier1_repairs = repairs
+                if repairs:
+                    self.write("import", "import.sources", "import.sources", updated_sources)
+                    with ui.context.client:
+                        ui.notify(f"Tier 1 applied {len(repairs)} lossless repair(s)", type="positive")
+                else:
+                    with ui.context.client:
+                        ui.notify("Tier 1: all text sources already clean", type="info")
+                run_import()
+
             upload.on_multi_upload(on_upload)  # NiceGUI 4.2: .files lives on the multi-upload event
-            ui.button("Run import (full pipeline)", on_click=run_import).classes("bg-blue-600 text-white")
+            with ui.row().classes("gap-2"):
+                ui.button("Run import (full pipeline)", on_click=run_import).classes("bg-blue-600 text-white")
+                ui.button("Tier 1: Auto-Sanitize (Lossless)", on_click=run_tier1_sanitize).classes("bg-emerald-600 text-white")
             self.refresh_hooks.append(redraw_sources)
             redraw_sources()
             self.refresh_hooks.append(lambda: summary.set_text(

@@ -15,7 +15,7 @@ from uape_layout.pipeline import (
     ingest_stdin_stream,
     render_blocks_to_pdf,
 )
-from uape_layout.rendering_harness import FigureSpecError
+from uape_layout.rendering_harness import FigureLayoutError, FigureSpecError
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -128,7 +128,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                             input_format=args.input_format,
                             figure_policy=args.figure_policy,
                         )
-                    except (IngestionContractError, FigureSpecError, ValueError) as exc:
+                    except (IngestionContractError, FigureSpecError, FigureLayoutError, ValueError) as exc:
                         print(f"<stdin>: ingestion rejected — {exc}", file=sys.stderr)
                         return 1
                     blocks = manifest.blocks
