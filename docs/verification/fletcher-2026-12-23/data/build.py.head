@@ -1,0 +1,5 @@
+import json, os, pathlib, typst, io, shutil, collections
+from PIL import Image
+REPO=pathlib.Path(os.environ.get('UAPE_REPO_ROOT', '/home/user/UAPE'))
+T=pathlib.Path(os.environ.get('FL_ROOT', '/tmp/fl')); O=REPO/'docs/verification/fletcher-2026-12-23'; (O/'data').mkdir(parents=True,exist_ok=True); pk=str(T/'pk/packages')
+FONTS=[str(REPO/'fonts')]
