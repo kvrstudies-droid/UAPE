@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "uape-layout-engine"
 version = "0.1.0"
 description = "Deterministic multi-stage programmatic typesetting and layout engine."
+license = {file = "LICENSE"}
 requires-python = ">=3.11"
 dependencies = [
     # Strict schema validation and canonical JSON serialization for the IR
@@ -50,7 +51,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "pytest>=8.3.0,<9.0.0",
+    # pytest 9.0.3 fixes GHSA-6w46-j5rx-g56g (CVE-2025-71176, #37): predictable
+    # /tmp/pytest-of-{user} directories were a local-user risk on dev hosts.
+    # pytest-asyncio 1.x requires pytest >=8.4 with no upper cap, so the floor
+    # move to 9.x is compatible; CI runs the studio-smoke asyncio suite to prove it.
+    "pytest>=9.0.3,<10.0.0",
     "hypothesis>=6.100,<7.0.0",
     # Async test support for the NiceGUI user-harness tests (studio-smoke CI
     # job and local runs of tests/test_studio_app.py). Test-only.
