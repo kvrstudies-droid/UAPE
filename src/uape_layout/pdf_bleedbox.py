@@ -214,8 +214,13 @@ def _leaf_pages(pdf: bytes, objects: dict[int, tuple[int, int]], ref: tuple[int,
     _seen.add((num, gen))
     dict_bytes = _dict_of(pdf, objects, ref)
     kids = _kids_refs(dict_bytes)
-    if kids:
-        # Intermediate /Pages node: boxes inherit downward, never stamped here.
+    if b"/Kids" in dict_bytes or kids:
+        # A /Pages tree node (the /Kids key marks it as one): boxes inherit
+        # downward, never stamped here. An empty /Kids array — or one holding
+        # no valid references — proves nothing below it can be a page, so it
+        # fails closed instead of stamping a non-page node.
+        if not kids:
+            raise ValueError(f"page tree node {num} has an empty /Kids array")
         media = _box_values(dict_bytes, b"/MediaBox") or inherited_media
         out: list[tuple[tuple[int, int], bytes]] = []
         for kid in kids:
