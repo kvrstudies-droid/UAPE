@@ -34,15 +34,20 @@ def _compile(source: bytes) -> bytes:
     return pdf
 
 
+from uape_layout.pdf_bleedbox import _match_dict
+
+
 def _page_dicts(data: bytes) -> list[bytes]:
     """Latest-definition page dictionaries (/Type/Page), line-anchored scan
     with last-wins semantics — mirroring how readers resolve incremental
     updates and how the module itself scans."""
     dicts: dict[int, bytes] = {}
     for m in re.finditer(rb"(?m)^(\d+) (\d+) obj$", data):
-        dm = re.match(rb"\s*(<<.*?>>)", data[m.end():], re.S)
-        if dm:
-            dicts[int(m.group(1))] = dm.group(1)
+        try:
+            dm = _match_dict(data, m.end())
+        except ValueError:
+            continue  # non-dictionary object (array/stream) — not a page candidate
+        dicts[int(m.group(1))] = dm[0]
     return [d for d in dicts.values() if re.search(rb"/Type\s*/Page(?![a-zA-Z])", d)]
 
 
@@ -227,23 +232,111 @@ def test_updated_pdf_reopens_with_every_page_and_no_repair(tmp_path, standards):
     assert b"/Prev %d" % previous in out[len(raw):]
 
 
-def test_nested_page_dictionary_fails_closed():
-    """The dictionary scan stops at the first '>>', so a nested dictionary must
-    be rejected rather than silently truncated."""
+def _synthetic_pdf(bodies):
+    """Build a minimal structural PDF from flat object bodies (no streams/xref
+    streams): objects numbered 1..N, the last of which is the catalog."""
+    pdf, offsets = b"%PDF-1.7\n", []
+    for number, body in enumerate(bodies, start=1):
+        offsets.append(len(pdf))
+        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    table = b"xref\n0 %d\n0000000000 65535 f\r\n" % (len(bodies) + 1)
+    table += b"".join(b"%010d 00000 n\r\n" % offset for offset in offsets)
+    pdf += table + b"trailer\n<</Size %d/Root %d 0 R>>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(bodies) + 1, len(bodies), len(pdf)
+    )
+    return pdf
+
+
+def _page_object_bytes(out: bytes, num: int) -> bytes:
+    """The latest definition of one object's dictionary (last-wins scan)."""
+    dicts = []
+    for m in re.finditer(rb"(?m)^(\d+) (\d+) obj$", out):
+        if int(m.group(1)) == num:
+            try:
+                dicts.append(_match_dict(out, m.end())[0])
+            except ValueError:
+                continue
+    assert dicts, f"page object {num} not found in output"
+    return dicts[-1]
+
+
+def test_page_with_nested_resources_gets_bleedbox():
+    """Nested dictionaries (e.g. a page's /Resources) must be parsed in full,
+    not rejected or truncated at the first inner '>>'."""
     bodies = [
         b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
         b"<</Type/Page/Resources<</Font 4 0 R>>/MediaBox[0 0 10 10]/Parent 1 0 R>>",
         b"<</Type/Catalog/Pages 1 0 R>>",
     ]
-    pdf, offsets = b"%PDF-1.7\n", []
-    for number, body in enumerate(bodies, start=1):
-        offsets.append(len(pdf))
-        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, body)
-    table = b"xref\n0 4\n0000000000 65535 f\r\n"
-    table += b"".join(b"%010d 00000 n\r\n" % offset for offset in offsets)
-    pdf += table + b"trailer\n<</Size 4/Root 3 0 R>>\nstartxref\n%d\n%%%%EOF\n" % len(pdf)
-    with pytest.raises(ValueError, match="nested"):
-        insert_bleedbox(pdf)
+    out = insert_bleedbox(_synthetic_pdf(bodies))
+    page = _page_object_bytes(out, 2)
+    assert b"/BleedBox[0 0 10 10]" in page
+    assert b"/Resources<</Font 4 0 R>>" in page  # nested dict intact
+
+
+def test_unbalanced_page_dictionary_fails_closed():
+    """Unbalanced braces are a structural surprise: fail closed."""
+    bodies = [
+        b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
+        b"<</Type/Page/Resources<</Font 4 0 R>>/MediaBox[0 0 10 10",
+        b"<</Type/Catalog/Pages 1 0 R>>",
+    ]
+    with pytest.raises(ValueError):
+        insert_bleedbox(_synthetic_pdf(bodies))
+
+
+def test_bleedbox_walks_nested_page_tree_and_stamps_leaf_pages_only():
+    """Root -> intermediate Pages (own /MediaBox) -> leaf page (no /MediaBox):
+    the box is inherited down the tree and stamped on the leaf page ONLY."""
+    bodies = [
+        b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
+        b"<</Type/Pages/MediaBox[0 0 10 10]/Kids[3 0 R]/Count 1>>",
+        b"<</Type/Page/Parent 2 0 R>>",
+        b"<</Type/Catalog/Pages 1 0 R>>",
+    ]
+    out = insert_bleedbox(_synthetic_pdf(bodies))
+    page = _page_object_bytes(out, 3)
+    assert b"/BleedBox[0 0 10 10]" in page  # inherited from the intermediate node
+    # intermediate and root tree nodes are never stamped
+    assert b"/BleedBox" not in _page_object_bytes(out, 1)
+    assert b"/BleedBox" not in _page_object_bytes(out, 2)
+
+
+def test_nested_page_tree_leaf_without_media_anywhere_fails_closed():
+    bodies = [
+        b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
+        b"<</Type/Pages/Kids[3 0 R]/Count 1>>",
+        b"<</Type/Page/Parent 2 0 R>>",
+        b"<</Type/Catalog/Pages 1 0 R>>",
+    ]
+    with pytest.raises(ValueError, match="no /MediaBox"):
+        insert_bleedbox(_synthetic_pdf(bodies))
+
+
+def test_cyclic_page_tree_fails_closed():
+    bodies = [
+        b"<</Type/Pages/Kids[2 0 R]/Count 1>>",
+        b"<</Type/Pages/Kids[1 0 R]/Count 1>>",
+        b"<</Type/Catalog/Pages 1 0 R>>",
+    ]
+    with pytest.raises(ValueError, match="cycles"):
+        insert_bleedbox(_synthetic_pdf(bodies))
+
+
+def test_blank_pdf_2_0_document_gains_bleedbox():
+    """A blank document is valid, Common Typst output (PDF 2.0 standard) whose
+    page dict carries an empty nested /Resources<<>> — it must stamp, not
+    fail closed."""
+    typst = pytest.importorskip("typst")
+    pdf, _ = typst.compile_with_warnings(b"#set page(paper: \"a4\")\n", pdf_standards=["2.0"])
+    assert pdf.startswith(b"%PDF-2.0")
+    out = insert_bleedbox(pdf)
+    pages = _page_dicts(out)
+    assert len(pages) == 1
+    assert _box(pages[0], "/BleedBox") == _box(pages[0], "/MediaBox")
+    with pymupdf.open(stream=out, filetype="pdf") as doc:
+        assert doc.page_count == 1
+        assert not doc.is_repaired
 
 
 def test_updated_pdfa_output_stays_verapdf_compliant(tmp_path):

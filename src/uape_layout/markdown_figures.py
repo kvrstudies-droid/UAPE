@@ -691,6 +691,20 @@ def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
     spec = parse_fletcher(code)
     geometry = _crop_vertically(_fletcher_geometry(spec))
     audit_diagram_geometry(geometry)
+    # A figure places at the book page width regardless of its canvas, so
+    # printed labels shrink with canvas width — and master.typ re-draws an
+    # inline SVG at CHART_MAX_HEIGHT when the canvas is taller, shrinking it
+    # by the height ratio too. A label that would print below the readable
+    # minimum on either axis refuses rather than printing illegibly, instead
+    # of letting dense or tall graphs print at median ~6pt or under.
+    printed_width = 420.0
+    printed_scale = min(printed_width / geometry.width, CHART_MAX_HEIGHT / geometry.height)
+    smallest_label = 8.5  # edge labels are the smallest in this renderer
+    if smallest_label * printed_scale < CHART_MIN_PRINTED_TEXT:
+        raise FigureLayoutError(
+            f"Fletcher labels would print at {smallest_label * printed_scale:.1f}pt, below the readable "
+            f"minimum {CHART_MIN_PRINTED_TEXT:.1f}pt; reduce layers or use shorter labels, or split the graph."
+        )
     elements: List[str] = []
     placements: List[Tuple[str, float, float, float]] = []
     for route in geometry.routes:
@@ -705,7 +719,8 @@ def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
         elements.append(
             f'#place(top + left, dx: {_number(box.x)}pt, dy: {_number(box.y)}pt)['
             f'#rect(width: {_number(box.width)}pt, height: {_number(box.height)}pt, radius: 5pt, '
-            f'fill: rgb("#EAF2F8"), stroke: 1pt + rgb("#2B5D88"))]'
+            f'fill: rgb("#EAF2F8"), stroke: 1pt + rgb("#2B5D88")'
+            ')]'
         )
         elements.append(_text_at(box.x + 5, box.y + 2, box.width - 10, box.height - 4, label, size=9.5))
         placements.append((label, box.width - 10, box.height - 4, 9.5))
