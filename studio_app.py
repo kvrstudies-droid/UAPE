@@ -38,6 +38,9 @@ from uape_layout.studio.state import StudioState, get_path
 CONTROLS_BY_ID = {c.control_id: c for c in CONTROLS}
 EXPORT_DIR = Path("studio-exports")
 IMPORT_DIR = Path(".cache/studio-imports")
+# audit A2.3: image assets queue into IMPORT_DIR/assets/ (never import sources —
+# the import format allowlist stays authoritative for source rows).
+IMAGE_ASSET_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
 
 
 def _svg_uri(svg: str) -> str:
@@ -80,6 +83,34 @@ class StudioUI:
             try:
                 with ui.context.client:
                     ui.notify(f"{control_id}: {str(exc)[:160]}", type="negative")
+            except RuntimeError:
+                pass  # non-UI context (tests): rollback already logged
+            return
+        self.refresh()
+
+    def write_batch(self, tab: str, changes: List[tuple]) -> None:
+        """Apply several controls through the SAME audited gate (INV-017/020:
+        every value still goes through ``OperatorStateAdapter.set_control``) but
+        with ONE state save and ONE UI refresh — preset switches are atomic
+        (all fields land together or none does, with the same rollback
+        discipline as ``write``)."""
+        old = self.adapter.state  # draft/commit: rollback on ANY failure (never a half-applied preset)
+        try:
+            for control_id, path, value in changes:
+                self.adapter.set_control(tab=tab, control=control_id, path=path, value=value)
+            geom = any(path == "page" or path == "typography"
+                       or path.startswith("page.") or path.startswith("typography.")
+                       for _cid, path, _val in changes)
+            if geom and not self.state.preview.stale:
+                self.adapter.set_control(tab="preview", control="system.geometry_changed",
+                                         path="preview.stale", value=True)
+            self.adapter.save_state()
+        except Exception as exc:  # noqa: BLE001 — bounded message, no traceback to the operator
+            self.adapter.state = old
+            print(f"studio.write_batch rolled back: {tab}: {str(exc)[:160]}", file=sys.stderr)
+            try:
+                with ui.context.client:
+                    ui.notify(f"{tab}: {str(exc)[:160]}", type="negative")
             except RuntimeError:
                 pass  # non-UI context (tests): rollback already logged
             return
@@ -395,6 +426,63 @@ class StudioUI:
                 w = ui.label(f"{label}: {state_val}").classes("text-sm")
                 self.refresh_hooks.append(lambda w=w, p=path: w.set_text(f"{label}: {get_path(self.state, p)}"))
 
+    def apply_media_preset(self, media: str) -> None:
+        """Apply a media preset atomically (audit A1): trim follows the sheet
+        preset AND the current orientation, landing as ONE audited batch (single
+        state save + single UI refresh) instead of per-field write storms."""
+        from uape_layout.studio.registry import TRIM_DEFAULTS_MM
+
+        if media not in TRIM_DEFAULTS_MM:
+            return
+        w, h = TRIM_DEFAULTS_MM[media]
+        if get_path(self.state, "page.orientation") == "landscape":
+            w, h = h, w  # trim follows the sheet orientation (audit A1.2)
+        self.write_batch("page_setup", [
+            ("page.trim.width", "page.trim.width", {"value": w, "unit": "mm"}),
+            ("page.trim.height", "page.trim.height", {"value": h, "unit": "mm"}),
+        ])
+
+    def add_manual_candidate(self, kind: str, href: str, label: str, stage: str) -> bool:
+        """Record a manually entered link as a CANDIDATE (audit A3.2) — never
+        auto-accepted (INV-007); scheme must be in the extraction allowlist.
+        Returns True when the candidate was recorded."""
+        from urllib.parse import urlsplit
+
+        from uape_layout.studio.import_pipeline import ALLOWED_SCHEMES
+
+        href = (href or "").strip()
+        text = (label or "").strip()
+        scheme = urlsplit(href).scheme.lower() if href else ""
+        if scheme not in ALLOWED_SCHEMES:
+            return False
+        rows = [c.model_dump(mode="json") for c in getattr(self.state, kind).candidates]
+        used = {str(r.get("id") or "") for r in rows}
+        prefix = "m" if kind == "marketing" else "c"
+        hint = len(rows) + 1
+        while f"{prefix}{hint}" in used:
+            hint += 1
+        order = max([int(r.get("order") or 0) for r in rows], default=0) + 1
+        if kind == "marketing":
+            rows.append({
+                "id": f"{prefix}{hint}", "source": "manual",
+                "anchor_text": text or href, "href": href,
+                "classification": {"hint": "marketing", "operator": None},
+                "state": "candidate", "order": order,
+                "funnel_stage": stage or "lead",
+                "platform_hint": "other", "utm": {},
+            })
+        else:
+            rows.append({
+                "id": f"{prefix}{hint}", "source": "manual",
+                "anchor_text": text or href, "href": href,
+                "platform": stage or "other",
+                "classification": {"hint": "community", "operator": None},
+                "state": "candidate", "order": order,
+                "icon": "platform", "label": text,
+            })
+        self.write(kind, f"{kind}.candidates", f"{kind}.candidates", rows)
+        return True
+
     # ==================================================================
     # TAB 1 — Page Setup (P3 rebuild: single-column grouped sections)
     # ==================================================================
@@ -408,11 +496,7 @@ class StudioUI:
             return hook
 
         def _on_media(v):
-            from uape_layout.studio.registry import TRIM_DEFAULTS_MM
-            if v in TRIM_DEFAULTS_MM:
-                w, h = TRIM_DEFAULTS_MM[v]
-                self.write("page_setup", "page.trim.width", "page.trim.width", {"value": w, "unit": "mm"})
-                self.write("page_setup", "page.trim.height", "page.trim.height", {"value": h, "unit": "mm"})
+            self.apply_media_preset(v)
 
         def _on_bleed_preset(v):
             val = {"none": 0.0, "standard": 3.175}.get(v)
@@ -426,6 +510,15 @@ class StudioUI:
             ui.label(_t("studio.page_setup._title.label")).classes("text-xl font-bold")
             ui.label("* required — invalid values never enter state and block export until fixed."
                      ).classes("text-xs text-gray-600")
+            # Audit A1.3: scope badge — these typed fields drive the studio's own
+            # render path (live preview + PDF export via emit_typst_source and
+            # pdf_boxes); full book builds from the import pipeline
+            # (scripts/build_from_import.py) read master.typ defaults instead.
+            with ui.row().classes("items-center gap-2"):
+                ui.badge("SCOPE").classes("bg-slate-700 text-white")
+                ui.label("Applies to: studio live preview and PDF export (typed geometry → Typst "
+                         "page setup). Full book builds via scripts/build_from_import.py use "
+                         "master.typ defaults.").classes("text-xs text-gray-600")
 
             ui.label(_t("studio.page_setup.section.page.title")).classes("text-lg font-semibold mt-2 border-b w-full")
             self._field("page.media", commit_hook=_on_media)
@@ -576,8 +669,11 @@ class StudioUI:
                                     ui.label(status).classes(f"text-xs font-bold {color}")
 
                                 def delete_source(i=i):
-                                    remaining = [dict(x) for j, x in enumerate(self.state.import_.sources) if j != i]
+                                    sources_now = [dict(x) for x in self.state.import_.sources]
+                                    removed = sources_now[i] if 0 <= i < len(sources_now) else {}
+                                    remaining = [x for j, x in enumerate(sources_now) if j != i]
                                     self.write("import", "import.sources", "import.sources", remaining)
+                                    _cleanup_staged_source(removed, remaining)  # audit A2.2: no orphaned disk files
                                     redraw_sources()
 
                                 ui.button("Delete", icon="delete", on_click=delete_source,
@@ -585,9 +681,19 @@ class StudioUI:
 
             async def on_upload(e):
                 sources = [dict(s) for s in self.state.import_.sources]
+                staged_assets: List[str] = []
                 for f in e.files:
                     name = getattr(f, "name", "upload") or "upload"
                     raw = await read_upload_bounded(f)
+                    if Path(name).suffix.lower() in IMAGE_ASSET_SUFFIXES:
+                        # audit A2.3: queue image assets into assets/ so Markdown
+                        # relative references (assets/<name>) resolve in Typst root.
+                        try:
+                            staged_assets.append(stage_uploaded_asset(name, raw))
+                        except ValueError as exc:
+                            with ui.context.client:
+                                ui.notify(str(exc), type="negative")
+                        continue
                     try:
                         sources.append(stage_uploaded_source(name, raw))
                     except ValueError as exc:
@@ -596,6 +702,10 @@ class StudioUI:
                         continue
                 self.write("import", "import.sources", "import.sources", sources)
                 redraw_sources()
+                if staged_assets:
+                    with ui.context.client:
+                        ui.notify("Asset(s) staged: " + ", ".join(staged_assets)
+                                  + " — relative paths like assets/<name> now resolve", type="positive")
 
 
             def run_import():
@@ -673,21 +783,25 @@ class StudioUI:
             def redraw_tables():
                 tables.clear()
                 with tables:
-                    ui.label("Link candidates (operator decision mandatory)").classes("font-bold")
+                    ui.label("Link candidates (triage lives in Tabs 6 & 7)").classes("font-bold")
                     total_cands = len(self.state.marketing.candidates) + len(self.state.community.candidates)
                     if total_cands == 0:
                         ui.label("No link candidates yet — import sources in Tab 2 (Import) first.").classes("text-sm text-gray-500")
+                    # audit A3.1: read-only summary here — Accept/Reject/Reorder is owned
+                    # by Tabs 6 (Marketing) and 7 (Community); no duplicate triage surface.
                     for kind in ("marketing", "community"):
-                        for i, cand in enumerate(getattr(self.state, kind).candidates):
-                            with ui.row().classes("items-center gap-2 text-sm"):
-                                ui.label(f"[{kind[:4]}] {cand.anchor_text or cand.href}").classes("w-64 truncate")
-                                ui.label(cand.state).classes("w-20 text-gray-600")
-                                self.audited_action("arrange", f"{kind}.candidates[].state",
-                                                    f"{kind}.candidates.{i}.state", "accepted", "Accept")
-                                self.audited_action("arrange", f"{kind}.candidates[].state",
-                                                    f"{kind}.candidates.{i}.state", "rejected", "Reject")
-                                self._swap_action("arrange", kind, i, "up", "Up")
-                                self._swap_action("arrange", kind, i, "down", "Down")
+                        cands = getattr(self.state, kind).candidates
+                        counts = {"candidate": 0, "accepted": 0, "rejected": 0}
+                        for cand in cands:
+                            counts[cand.state] = counts.get(cand.state, 0) + 1
+                        ui.label(f"{kind.capitalize()}: {len(cands)} candidate(s) · "
+                                 f"{counts['accepted']} accepted · {counts['rejected']} rejected · "
+                                 f"{counts['candidate']} pending decision").classes("text-sm")
+                    with ui.row().classes("gap-2"):
+                        ui.button("Review in 6 Marketing",
+                                  on_click=lambda: self.tab_switch("6 Marketing")).classes("bg-gray-200")
+                        ui.button("Review in 7 Community",
+                                  on_click=lambda: self.tab_switch("7 Community")).classes("bg-gray-200")
                     ui.label("Duplicate resolutions (recorded, never silent)").classes("font-bold")
                     if not self.state.arrange.duplicates.resolutions:
                         ui.label("No duplicates recorded yet.").classes("text-sm text-gray-500")
@@ -895,6 +1009,30 @@ class StudioUI:
                     ui.label("No links accepted — nothing ships (candidates are never auto-published).").classes("text-sm")
                     if not cands:
                         ui.button("Go to 2 Import", on_click=lambda: self.tab_switch("2 Import")).classes("bg-gray-200")
+                # audit A3.2: bounded manual link entry — recorded as a CANDIDATE
+                # (never auto-accepted; INV-007/INV-025 keep operator ownership).
+                with ui.card().classes("w-full p-2 bg-gray-50"):
+                    ui.label("Add link manually (recorded as candidate — never auto-accepted)").classes("text-sm font-bold")
+                    with ui.row().classes("items-center gap-2 w-full"):
+                        href_in = ui.input(label="href (http / https / mailto / tel)",
+                                           placeholder="https://example.org/channel").classes("w-72")
+                        label_in = ui.input(label="label").classes("w-48")
+                        stage_in = ui.select(options=select_options, value=select_options[0],
+                                             label=stage_field).classes("w-40")
+
+                    def add_manual_link():
+                        recorded = self.add_manual_candidate(
+                            kind=kind, href=href_in.value or "", label=label_in.value or "",
+                            stage=stage_in.value or select_options[0])
+                        if not recorded:
+                            from uape_layout.studio.import_pipeline import ALLOWED_SCHEMES
+
+                            ui.notify(f"href must use an allowed scheme {ALLOWED_SCHEMES}", type="negative")
+                            return
+                        ui.notify("Candidate recorded — accept it below before it can ship (INV-007)",
+                                  type="positive")
+
+                    ui.button("Add candidate", icon="add_link", on_click=add_manual_link)
                 self.audited_action(kind, f"{kind}.reset", kind, {"_reset": True},
                                     f"Reset {kind} (audited)")
 
@@ -905,9 +1043,15 @@ class StudioUI:
     # TAB 8 — SEO & Metadata
     # ==================================================================
     def tab_seo(self):
-        with ui.row().classes("p-4 gap-8 items-start"):
-            with ui.column().classes("gap-2 w-96"):
-                ui.label("A · Search").classes("text-lg font-bold")
+        # audit A4.1: responsive CSS grid (1 col mobile, 2 cols md, 4 cols xl)
+        # replaces the fixed 4 x w-96 row that forced horizontal scrolling on
+        # 1366px/1440px screens.
+        with ui.element("div").classes(
+                "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 w-full p-4 items-start"):
+            with ui.column().classes("gap-2"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.label("A · Search").classes("text-lg font-bold")
+                    ui.badge("HTML export").classes("bg-slate-100 text-slate-800")
                 self.bind(self, "seo.title")
                 self.bind(self, "seo.description")
                 self.bind(self, "seo.canonical_url")
@@ -923,8 +1067,19 @@ class StudioUI:
                     keywords_box.clear()
                     with keywords_box:
                         for i, _kw in enumerate(self.state.seo.keywords):
-                            self.bind(self, "seo.keywords", index=None,
-                                      path_override=f"seo.keywords.{i}", label=f"keyword {i + 1}")
+                            with ui.row().classes("items-center gap-1"):
+                                self.bind(self, "seo.keywords", index=None,
+                                          path_override=f"seo.keywords.{i}", label=f"keyword {i + 1}")
+
+                                def remove_keyword(i=i):
+                                    # audit A4.2: keywords are removable (live state, audited write)
+                                    live = list(self.state.seo.keywords)
+                                    if 0 <= i < len(live):
+                                        live.pop(i)
+                                        self.write("seo", "seo.keywords", "seo.keywords", live)
+
+                                ui.button(icon="remove", on_click=remove_keyword).props(
+                                    f'aria-label="Remove keyword {i + 1}"')
 
                 self.refresh_hooks.append(redraw_keywords)
                 redraw_keywords()
@@ -933,8 +1088,10 @@ class StudioUI:
 
                 validation = ui.column()
 
-            with ui.column().classes("gap-2 w-96"):
-                ui.label("B · Social").classes("text-lg font-bold")
+            with ui.column().classes("gap-2"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.label("B · Social").classes("text-lg font-bold")
+                    ui.badge("HTML export").classes("bg-slate-100 text-slate-800")
                 for cid in ("social.og.title", "social.og.description", "social.og.image",
                             "social.og.image_alt", "social.og.url", "social.og.type",
                             "social.twitter.card", "social.twitter.site", "social.twitter.creator",
@@ -942,8 +1099,10 @@ class StudioUI:
                     self.bind(self, cid)
                 social = ui.card().classes("w-full")
 
-            with ui.column().classes("gap-2 w-96"):
-                ui.label("C · Structured Data").classes("text-lg font-bold")
+            with ui.column().classes("gap-2"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.label("C · Structured Data").classes("text-lg font-bold")
+                    ui.badge("HTML export").classes("bg-slate-100 text-slate-800")
                 for cid in ("schema.type", "schema.headline", "schema.description", "schema.image",
                             "schema.author.name", "schema.author.url", "schema.publisher.name",
                             "schema.publisher.logo", "schema.date_published", "schema.date_modified",
@@ -951,8 +1110,10 @@ class StudioUI:
                     self.bind(self, cid)
                 jsonld_box = make_json_box("JSON-LD preview")
 
-            with ui.column().classes("gap-2 w-96"):
-                ui.label("D · Document Metadata").classes("text-lg font-bold")
+            with ui.column().classes("gap-2"):
+                with ui.row().classes("items-center gap-2"):
+                    ui.label("D · Document Metadata").classes("text-lg font-bold")
+                    ui.badge("PDF + HTML").classes("bg-slate-100 text-slate-800")
                 for cid in ("doc_meta.title", "doc_meta.description", "doc_meta.date",
                             "doc_meta.rights", "doc_meta.identifier", "doc_meta.pdfa"):
                     self.bind(self, cid)
@@ -1053,10 +1214,24 @@ class StudioUI:
                         ui.label("Social card (resolved)").classes("font-bold")
                         ui.label(card["title"])
                         ui.label(card["description"]).classes("text-sm")
-                with ui.row():
-                    view = ui.select(options=["thumbnails", "single", "continuous"], value="single",
-                                     label="view mode (preview-only)").classes("w-48")
-                    zoom = ui.number(label="zoom (preview-only)", value=1.0, min=0.5, max=2.0, step=0.1).classes("w-40")
+                def _iframe_markup(ver: int) -> str:
+                    # audit A5.1: zoom is wired to the PDF iframe (#zoom=<pct>)
+                    pct = int(round(float(compile_state.get("zoom", 1.0)) * 100))
+                    return (f'<iframe src="/studio-files/preview.pdf?v={ver}#page={page_num}&zoom={pct}" '
+                            f'width="100%" height="480px" title="Compiled PDF preview"></iframe>')
+
+                with ui.row().classes("items-center gap-4"):
+                    # audit A5.1: the dead `view` selector is removed; `zoom` is
+                    # wired to the iframe and persists across redraws.
+                    zoom = ui.number(label="zoom", value=float(compile_state.get("zoom", 1.0)),
+                                     min=0.5, max=2.0, step=0.1).classes("w-40")
+
+                    def _apply_zoom(_e=None) -> None:
+                        compile_state["zoom"] = float(zoom.value or 1.0)
+                        if compile_state["last_key"] == compile_key and cached_pdf.exists():
+                            pdf_frame.set_content(_iframe_markup(int(compile_state["last_ver"])))
+
+                    zoom.on_value_change(_apply_zoom)
                     self.bind(self, "preview.page")
 
                     def page_delta(d: int):
@@ -1070,10 +1245,7 @@ class StudioUI:
                     ui.label("Live compiled PDF (from resolved state)").classes("font-bold")
                     if already_compiled:
                         ver = compile_state["last_ver"]
-                        pdf_frame = ui.html(
-                            f'<iframe src="/studio-files/preview.pdf?v={ver}#page={page_num}" '
-                            f'width="100%" height="480px" title="Compiled PDF preview"></iframe>'
-                        ).classes("w-full")
+                        pdf_frame = ui.html(_iframe_markup(int(ver))).classes("w-full")
                         return
                     pdf_frame = ui.html(
                         '<div class="text-sm text-gray-500 p-2">Compiling live PDF…</div>'
@@ -1124,10 +1296,7 @@ class StudioUI:
                             f"Diagnostics: {n_errors} errors / {n_warnings} warnings · "
                             f"Status: {banner}"
                         )
-                        pdf_frame.set_content(
-                            f'<iframe src="/studio-files/preview.pdf?v={my_gen}#page={page_num}" '
-                            f'width="100%" height="480px" title="Compiled PDF preview"></iframe>'
-                        )
+                        pdf_frame.set_content(_iframe_markup(my_gen))
                         if self.state.preview.stale:
                             self.write("preview", "preview.refresh", "preview.stale", False)  # fresh now
                     except RuntimeError:
@@ -1251,6 +1420,17 @@ class StudioUI:
                             evidence_file = evidence_path_for(target.parent, idem_key)
                             evidence_file.write_text(json_dumps(payload), encoding="utf-8")
                             evidence.set_content(json_dumps(payload))
+                            try:
+                                rel = target.relative_to(EXPORT_DIR.resolve())
+                                download_url = "/studio-files/" + str(rel).replace("\\", "/")
+                            except ValueError:
+                                download_url = None  # outside EXPORT_DIR: no static URL (path only)
+                            if download_url:
+                                last_export_box.clear()
+                                with last_export_box:
+                                    ui.link(f"Download {target.name}", download_url).classes(
+                                        "text-blue-700 underline text-sm")
+                                    ui.label(f"Saved to: {target}").classes("text-xs text-gray-500")
                             ui.notify(f"Export complete: {target} (evidence: {evidence_file.name}; state remains backend-owned)", type="positive")
                         except Exception as exc:  # noqa: BLE001 — bounded + mapped, no raw traceback
                             from uape_layout.studio.render import map_compile_error
@@ -1267,6 +1447,9 @@ class StudioUI:
                 dialog.open()
 
             ui.button("Export", on_click=do_export).classes("bg-green-600 text-white")
+            # audit A5.3: download action on export completion (web equivalent of
+            # "open export folder" — EXPORT_DIR is served at /studio-files).
+            last_export_box = ui.column()
 
             def do_retry():
                 ui.notify("Retry only valid when state=uncertain and re-query confirms non-receipt "
@@ -1277,6 +1460,10 @@ class StudioUI:
             )
             retry_btn.disable()
             retry_btn.tooltip("Available only when backend publication state is uncertain")
+            # audit A5.3: clearly marked — no backend publication targets exist yet
+            ui.label("Retry unavailable — backend publication targets are not configured yet "
+                     "(exports still write locally with an evidence receipt).").classes(
+                "text-xs text-gray-500")
 
 
 # --------------------------------------------------------------------------
@@ -1350,6 +1537,73 @@ def stage_uploaded_source(name: str, raw: bytes, *, import_dir: Optional[Path] =
         tmp_path.unlink(missing_ok=True)
         raise
     return {"name": safe_name, "path": str(dest)}
+
+
+def stage_uploaded_asset(name: str, raw: bytes, *, import_dir: Optional[Path] = None) -> str:
+    """Stage an image asset into ``<import_dir>/assets/`` keeping its basename so
+    Markdown relative references (``![alt](assets/bench_setup.svg)``) resolve in
+    the Typst root during full-document renders (audit A2.3).  Same bounded
+    upload discipline as ``stage_uploaded_source`` (size cap, symlink rejection,
+    basename sanitization, atomic replace).  Re-uploading an asset with the same
+    name replaces it (operator intent).  Returns the staged relative path."""
+    import os
+    import tempfile
+
+    from uape_layout.studio.import_pipeline import MAX_SOURCE_SIZE
+
+    if len(raw) > MAX_SOURCE_SIZE:
+        raise ValueError(f"asset '{name}' exceeds {MAX_SOURCE_SIZE} bytes limit ({len(raw)} bytes)")
+    safe_name = Path((name or "asset").replace("\\", "/")).name
+    if not safe_name or safe_name in (".", ".."):
+        safe_name = "asset"
+    assets_dir = (Path(import_dir) if import_dir is not None else IMPORT_DIR) / "assets"
+    if assets_dir.is_symlink() or assets_dir.parent.is_symlink():
+        raise ValueError(f"asset directory must not be a symlink: {assets_dir}")
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    root_resolved = assets_dir.resolve()
+    dest = assets_dir / safe_name
+    if not dest.resolve().is_relative_to(root_resolved):
+        raise ValueError("asset target escaped the assets directory")
+    fd, tmp_name = tempfile.mkstemp(dir=str(assets_dir), prefix=".upload.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(raw)
+            fh.flush()
+            os.fsync(fh.fileno())
+        os.replace(tmp_path, dest)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return f"assets/{safe_name}"
+
+
+def _cleanup_staged_source(removed: Dict[str, Any], remaining: List[Dict[str, Any]],
+                           import_root: Optional[Path] = None) -> None:
+    """Audit A2.2: deleting the LAST source row that references a staged file
+    removes the staged file (and any ``.orig`` repair backup) from disk — no
+    orphaned files linger in the import directory.  Files still referenced by
+    another source row stay.  Best-effort: the audited state write already
+    succeeded; deletion is confined to the staging root."""
+    path_text = removed.get("path")
+    if not path_text:
+        return  # in-memory payload only (data_b64/content): nothing staged on disk
+    if any(str(other.get("path") or "") == str(path_text) for other in remaining):
+        return  # still referenced by another source row
+    staged = Path(str(path_text))
+    root = Path(import_root) if import_root is not None else IMPORT_DIR
+    try:
+        resolved = staged.resolve()
+        root_resolved = root.resolve()
+    except OSError:
+        return
+    if not resolved.is_relative_to(root_resolved):
+        return  # never delete outside the staged import directory
+    for candidate in (resolved, resolved.with_name(resolved.name + ".orig")):
+        try:
+            candidate.unlink(missing_ok=True)
+        except OSError:
+            pass  # best-effort cleanup; state is already consistent
 
 
 def swap_candidate_order(candidates: List[Dict[str, Any]], index: int, op: str) -> List[Dict[str, Any]]:
