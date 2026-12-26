@@ -237,7 +237,7 @@ def _preflight_text(
             f'assert(d.height.pt() <= {_number(height + 0.5)}, '
             f'message: "UAPE_FIGURE_LABEL_OVERFLOW:{idx}:height"); none }}'
         )
-        for token in re.split(r"[\s\-\u2013\u2014/]+", text):
+        for token in re.split(r"[\s\-–—/]+", text):
             if token:
                 checks.append(
                     f'#context {{ let d = measure(text(size: {_number(size)}pt, {_quoted(token)})); '
@@ -1087,7 +1087,7 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
             parts = ["Nodes: " + ", ".join(spec.nodes.values())]
             if spec.edges:
                 parts.append("Connections: " + "; ".join(
-                    f"{spec.nodes[source]} \u2192 {spec.nodes[target]}" + (f" ({label})" if label else "")
+                    f"{spec.nodes[source]} → {spec.nodes[target]}" + (f" ({label})" if label else "")
                     for source, target, label in spec.edges
                 ))
             return ". ".join(parts)
@@ -1142,7 +1142,7 @@ def fallback_markdown_figure(
         if language == "fletcher":
             spec = parse_fletcher(code)
             items = [
-                [TextSpan(text=f"{spec.nodes[source]} \u2192 {spec.nodes[target]}" + (f" ({label})" if label else ""))]
+                [TextSpan(text=f"{spec.nodes[source]} → {spec.nodes[target]}" + (f" ({label})" if label else ""))]
                 for source, target, label in spec.edges
             ] or [[TextSpan(text=label)] for label in spec.nodes.values()]
             blocks.append(ListNode(id=f"{figure_id}_fallback", lang=lang, items=items))
