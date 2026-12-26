@@ -1248,15 +1248,21 @@ class StudioUI:
                         dialog.close()
                         target.parent.mkdir(parents=True, exist_ok=True)
                         try:
+                            qa_report: Optional[dict] = None
+                            qa_report_file: Optional[Path] = None
                             if fmt == "html":
                                 html_doc = build_html_export(out)
                                 target.write_text(html_doc, encoding="utf-8")
                             else:
-                                _pdf_bytes, _qa = render_studio_document_pdf(
+                                qa_report_file = target.parent / "qa_report.json"
+                                _pdf_bytes, qa_report = render_studio_document_pdf(
                                     self.state,
                                     out["resolved"],
                                     target,
+                                    qa_report_path=qa_report_file,
                                 )
+                            qa_passed = qa_report.get("passed") if qa_report is not None else None
+                            qa_issues = list(qa_report.get("issues", [])) if qa_report is not None else []
                             idem_key = out_idempotency_key(self.state)
                             payload = {
                                 "export_format": fmt,
@@ -1266,12 +1272,29 @@ class StudioUI:
                                 "resolved_metadata": out["resolved"],
                                 "boxes": pdf_boxes(self.state),  # MediaBox/TrimBox/BleedBox from typed geometry
                                 "fallback_records": out["fallback_records"],
+                                "qa_passed": qa_passed,
+                                "qa_issues": qa_issues,
                                 "state": "draft",  # backend-owned; never advanced by the UI
                             }
+                            if qa_report_file is not None and qa_report_file.is_file():
+                                payload["qa_report"] = str(qa_report_file)
                             evidence_file = evidence_path_for(target.parent, idem_key)
                             evidence_file.write_text(json_dumps(payload), encoding="utf-8")
                             evidence.set_content(json_dumps(payload))
-                            ui.notify(f"Export complete: {target} (evidence: {evidence_file.name}; state remains backend-owned)", type="positive")
+                            if qa_passed is False:
+                                issue_preview = "; ".join(str(i) for i in qa_issues[:3])
+                                suffix = f" ({issue_preview})" if issue_preview else ""
+                                ui.notify(
+                                    f"Export completed with QA issues (degraded): {target}{suffix} "
+                                    f"(evidence: {evidence_file.name}; state remains backend-owned)",
+                                    type="warning",
+                                )
+                            else:
+                                ui.notify(
+                                    f"Export complete: {target} (qa_passed={qa_passed}; "
+                                    f"evidence: {evidence_file.name}; state remains backend-owned)",
+                                    type="positive",
+                                )
                         except Exception as exc:  # noqa: BLE001 — bounded + mapped, no raw traceback
                             from uape_layout.studio.render import map_compile_error
                             mapped = map_compile_error(str(exc), source)
@@ -1557,6 +1580,7 @@ def render_studio_document_pdf(
     state: StudioState,
     resolved: Dict[str, Any],
     output_pdf_path: Path,
+    qa_report_path: Optional[Path] = None,
 ) -> tuple[bytes, Optional[dict]]:
     """Render full imported document PDF via ``uape_layout.pipeline`` when content
     sources are present, falling back to metadata-only Typst compilation otherwise."""
@@ -1570,22 +1594,27 @@ def render_studio_document_pdf(
         if content_files:
             from uape_layout.pipeline import collect_blocks_from_files, render_blocks_to_pdf
 
-            blocks, _ingested, block_files = collect_blocks_from_files(
-                content_files,
-                assets_dir=tmp / "assets",
-                figure_policy="auto",
-            )
-            title = str(resolved.get("doc_meta.title") or state.doc_meta.title or "Untitled Document")
-            page_preset = state.page.media if state.page.media != "custom" else None
-            _result, qa_report = render_blocks_to_pdf(
-                blocks,
-                out_pdf,
-                title=title,
-                page_preset=page_preset,
-                typst_root_dir=tmp / "typst_root",
-                cache_dir=tmp / "cache",
-                block_files=block_files,
-            )
+            resolved_qa_path = qa_report_path if qa_report_path is not None else (out_pdf.parent / "qa_report.json")
+            try:
+                blocks, _ingested, block_files = collect_blocks_from_files(
+                    content_files,
+                    assets_dir=tmp / "assets",
+                    figure_policy="auto",
+                )
+                title = str(resolved.get("doc_meta.title") or state.doc_meta.title or "Untitled Document")
+                page_preset = state.page.media if state.page.media != "custom" else None
+                _result, qa_report = render_blocks_to_pdf(
+                    blocks,
+                    out_pdf,
+                    title=title,
+                    page_preset=page_preset,
+                    typst_root_dir=tmp / "typst_root",
+                    cache_dir=tmp / "cache",
+                    qa_report_path=resolved_qa_path,
+                    block_files=block_files,
+                )
+            except SystemExit as exc:
+                raise ValueError(str(exc) or "Import pipeline rejected input") from exc
             return out_pdf.read_bytes(), qa_report
 
         from uape_layout.studio.render import compile_typst_pdf

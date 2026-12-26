@@ -86,6 +86,10 @@ def test_studio_full_render_mobile_pdf_from_md_and_csv(tmp_path: Path) -> None:
         out_pdf,
     )
     assert out_pdf.exists()
+    assert (tmp_path / "qa_report.json").is_file()
+    import json as _json
+    qa_disk = _json.loads((tmp_path / "qa_report.json").read_text(encoding="utf-8"))
+    assert "passed" in qa_disk and "issues" in qa_disk
     assert pdf_bytes.startswith(b"%PDF-")
     assert qa_report is not None
 
@@ -98,6 +102,33 @@ def test_studio_full_render_mobile_pdf_from_md_and_csv(tmp_path: Path) -> None:
         full_text = "\n".join(page.get_text() for page in doc)
         assert "Hello from Studio markdown." in full_text
         assert "Alpha" in full_text
+
+
+def test_studio_invalid_imported_content_raises_value_error_not_system_exit(tmp_path: Path) -> None:
+    import pytest
+    import studio_app
+
+    bad_md = tmp_path / "bad.md"
+    bad_md.write_text("# Bad\n\n<script>alert(1)</script>\n", encoding="utf-8")
+
+    adapter = OperatorStateAdapter(state_path=tmp_path / "studio-state.json")
+    adapter.state = apply_change(
+        adapter.state,
+        tab="import",
+        control="import.sources",
+        path="import.sources",
+        value=[{"name": "bad.md", "path": str(bad_md)}],
+    )
+    out = adapter.derive(
+        document_title="Bad Import",
+        current_url="https://example.invalid/doc",
+    )
+    with pytest.raises(ValueError):
+        studio_app.render_studio_document_pdf(
+            adapter.state,
+            out["resolved"],
+            tmp_path / "rejected.pdf",
+        )
 
 
 def test_studio_metadata_only_fallback_when_no_content_files(tmp_path: Path) -> None:

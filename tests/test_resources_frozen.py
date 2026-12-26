@@ -121,3 +121,67 @@ def test_renderer_registry_uses_frozen_bundle(monkeypatch, tmp_path: Path) -> No
     )
     reg = renderer_registry.load_registry()
     assert reg.entry("frozen-probe").renderer_id == "frozen-probe"
+
+
+def test_stem_runner_fails_fast_when_frozen(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    import pytest
+    from uape_layout import stem_runner
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("subprocess must not be called when frozen")
+
+    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(subprocess, "Popen", _boom)
+
+    with pytest.raises(RuntimeError, match="frozen"):
+        stem_runner._execute_worker(
+            user_code="x = 1",
+            out_svg=tmp_path / "out.svg",
+            out_png=tmp_path / "out.png",
+            palette_override=None,
+            policy=stem_runner.SandboxPolicy(mode="auto"),
+        )
+
+    with pytest.raises(RuntimeError, match="frozen"):
+        stem_runner._run_windows_job_bounded(
+            cmd=[sys.executable, "script.py"],
+            cwd=tmp_path,
+            env={},
+            wall_timeout=5,
+            memory_limit_bytes=64 * 1024 * 1024,
+        )
+
+
+def test_plugin_pipeline_fails_fast_when_frozen(monkeypatch, tmp_path: Path) -> None:
+    import subprocess
+    import pytest
+    from uape_layout import plugin_pipeline
+    from uape_layout.rendering_harness import FigureRenderError
+    from uape_layout.stem_runner import SandboxPolicy
+
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("subprocess must not be called when frozen")
+
+    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr(subprocess, "Popen", _boom)
+
+    with pytest.raises(FigureRenderError, match="frozen"):
+        plugin_pipeline._run_worker(
+            script="x = 1",
+            out_svg=tmp_path / "out.svg",
+            out_png=tmp_path / "out.png",
+            validator="stem",
+            policy=SandboxPolicy(mode="auto"),
+        )
+
+    with pytest.raises(FigureRenderError, match="frozen"):
+        plugin_pipeline._sandbox_command(
+            script="x = 1",
+            sandbox_dir=tmp_path,
+            policy=SandboxPolicy(mode="auto"),
+        )

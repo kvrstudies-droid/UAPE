@@ -17,6 +17,7 @@ import numpy as np
 
 from uape_layout.ast_guard import StemSecurityViolation, validate_stem_ast
 from uape_layout.rendering_harness import FigureOutputError, audit_png, audit_svg, figure_fallback_blocks
+from uape_layout.resources import is_frozen
 from uape_layout.schema import (
     DiagnosticCalloutNode,
     DocumentBlock,
@@ -389,6 +390,10 @@ def _run_windows_job_bounded(
     wall_timeout: int,
     memory_limit_bytes: int,
 ) -> None:
+    if is_frozen():
+        raise RuntimeError(
+            "Executable STEM worker subprocesses are not supported in frozen bundles."
+        )
     kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
     JOB_OBJECT_LIMIT_PROCESS_MEMORY = 0x00000100
     JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000
@@ -469,6 +474,10 @@ def _execute_worker(
     policy: SandboxPolicy,
 ) -> None:
     validate_stem_ast(user_code)
+    if is_frozen():
+        raise RuntimeError(
+            "Executable STEM worker subprocesses are not supported in frozen bundles."
+        )
 
     has_bwrap = shutil.which("bwrap") is not None and shutil.which("prlimit") is not None
     if policy.mode == "strict_bwrap" and not has_bwrap:
