@@ -26,16 +26,19 @@ REPO = Path(__file__).resolve().parents[2]
 
 
 def _resolve_fonts_dir() -> Path:
-    """Checkout ``fonts/`` first, then the wheel-installed data directory."""
+    """Frozen bundle ``fonts/``, checkout ``fonts/``, then wheel-installed data directory."""
     import sysconfig
+    from uape_layout.resources import is_frozen, resolve_data_path
 
+    if is_frozen():
+        return resolve_data_path("fonts")
     checkout = REPO / "fonts"
     if checkout.is_dir():
         return checkout
     installed = Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "fonts"
     if installed.is_dir():
         return installed
-    return checkout
+    return resolve_data_path("fonts")
 
 
 FONTS_DIR = _resolve_fonts_dir()
