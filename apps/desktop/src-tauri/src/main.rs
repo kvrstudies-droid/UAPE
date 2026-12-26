@@ -10,7 +10,6 @@
 //!    the sidecar's watcher terminates uvicorn cleanly (PyInstaller child
 //!    process trees on Windows must not rely on `process.kill()` alone).
 
-use std::io::Write;
 use std::sync::Mutex;
 
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
