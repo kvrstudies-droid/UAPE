@@ -46,6 +46,10 @@
   }
 }
 
+// CE-1.0.0: body ink follows the optional ink token; absent tokens keep
+// the Typst default black (probe-verified byte-identical default render).
+#set text(fill: tok("ink", black))
+
 #let doc-title = if "doc_title" in sys.inputs and sys.inputs.doc_title != "" {
   sys.inputs.doc_title
 } else if "doc_title" in manifest {
@@ -59,6 +63,9 @@
 
 #set page(
   paper: "a4",
+  // CE-1.0.0: page fill only when a paper token is supplied (probe-verified
+  // byte-identical when absent: fill stays none).
+  fill: if "paper" in color-tokens { rgb(color-tokens.at("paper")) } else { none },
   margin: (top: 2.5cm, bottom: 2.5cm, left: 2.8cm, right: 2.8cm),
   header: context {
     if counter(page).get().first() > 1 [

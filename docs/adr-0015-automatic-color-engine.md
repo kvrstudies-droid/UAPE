@@ -260,3 +260,26 @@ negative controls included).  Default behaviour is unchanged
 (byte-identical probe, frozen presets, delegation parity), so the
 release gate's existing 688-test baseline must stay green in CI;
 any failure there is a regression in this change, by construction.
+
+## Amendment — PR #73 review fixes (2026-12-26, same day)
+
+An external MoE/FDE council review of PR #73 raised 7 findings. Each was
+reproduced before fixing (truth mode); dispositions:
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | `_coerce_rgb01` scale-guessing misread dark 0…255 triples as white | **Fixed.** Strict 0…1 coercion + explicit `contrast_ratio_rgb255`/`relative_luminance_rgb255`; LCC delegates to the rgb255 APIs. Regression: `(1,1,1)` in 0…255 = 1.0061:1 vs black, not 21.0. Contract R-CE-AUD-2 amended. |
+| 2 | `danger_tint` hardcoded light L=0.96 → 1.12:1 under light ink on dark paper; audit never checked ink-on-tint | **Fixed.** Tint polarity follows the paper; both tints are repaired against the ink at generation; `audit_theme` now gates `ink_on_tint`/`ink_on_danger_tint` ≥ 4.5 (dark: 13.6/13.8). Renderer additionally audits structured `ThemeTokens` before compile. |
+| 3 | `contrast_repair` single-direction search fails on mid-grey paper | **Fixed.** Opposite-direction fallback scan; mid-grey regression test (`#7A7A7A` on `#777777` → `#060606`, 4.53:1). |
+| 4 | `n_categorical=1` allowed by config/schema but crashed `auto` resolution | **Fixed.** `categorical_palette(1)` returns a single contrast-repaired swatch; `audit_palette` reports null minima for n=1 (no fabricated pairs). |
+| 5 | `master.typ` consumed only 3/10 tokens | **Partially fixed, probe-backed.** Conditional-set probes (pinned compiler, seeded packages) proved body-`ink` consumption and conditional page-`fill` byte-identical when tokens are absent, and effective when present — both implemented. `paper/ink/line/danger/danger_tint` now consumed in `master.typ`; `accent/accent_ink/muted/tint/danger_ink` are consumed by Python-side roles (STEM/card/Studio). Propagating tokens into `markdown_figures` remains deferred: those figures are authoring-time IR, tokens are render-time — threading needs a parse-time theme contract (new trigger below). |
+| 6 | Dark-paper sequential ramp starts near-black on near-black paper (~1.07:1) | **Fixed.** Paper-aware ramp (dark: L 0.88→0.38, strictly decreasing luminance, accepted by `audit_theme` as the dark form of CE-GEN-2). Light-paper output bit-identical (frozen parity holds). |
+| 7 | `categorical_palette` full O(n²) recompute per trial (~0.97 s at n=12) | **Fixed.** Incremental Lab/pair-matrix/contrast maintenance (trial = pairs involving moved index only). Output bit-identical for n=1…12 (frozen parity green); n=12 now ~0.14 s. |
+| — | APCA advisory / Brettel–Viénot CVD | **Declined, with reasons.** APCA is not normative (WCAG 3 unpublished); implementing remembered APCA coefficients would violate the known-answer discipline — revisit only on normativity (existing trigger). Machado severity is already a public parameter; Brettel matrices are not asserted from memory. |
+| — | Out-of-CMYK-gamut advisory | **Implemented as labelled heuristic** (`cmyk_gamut_risk_advisory`, chroma ≥ 0.18): the repo ships no CMYK ICC profile, so real FOGRA/SWOP proofing cannot be claimed; operator profiles flow through `print_preflight` as before. Non-gating (R-CE-PRN-3). |
+| — | CE-1.0.0 in AGENTS authority order | **Done** (item 5, build-inputs like FA). |
+
+New follow-up trigger: if document themes should tint *authored* figures
+(`markdown_figures` Fletcher/Vega), first design the parse-time vs
+render-time theme contract (who owns tokens at Stage 1?) — do not thread
+render tokens backwards ad hoc.

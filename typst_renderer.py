@@ -128,10 +128,20 @@ class TypstMasterRenderer:
             from uape_layout.color_engine import (
                 ColorEngineError,
                 ThemeTokens,
+                audit_theme,
                 normalize_hex,
             )
 
             if isinstance(color_tokens, ThemeTokens):
+                # CE-1.0.0 (PR #73 fix #2): a structured theme must pass
+                # the engine audit (incl. ink-on-tint legibility on both
+                # papers) before it may reach the template.  Plain dicts
+                # are the caller's responsibility (hex-validated below).
+                audit = audit_theme(color_tokens)
+                if not audit["ok"]:
+                    raise FigureOutputError(
+                        f"color_tokens theme failed CE audit: {audit['errors']}"
+                    )
                 token_dict = color_tokens.to_typst_dict()
             elif isinstance(color_tokens, dict):
                 token_dict = dict(color_tokens)

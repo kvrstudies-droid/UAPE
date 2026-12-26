@@ -51,21 +51,27 @@ registry presets through the closed patch schema).
    ΔE implementation may exist in the repository.  (**R-CE-AUD-1**)
 2. Contrast MUST be the WCAG 2.2 relative-luminance ratio.  Gates:
    body text 4.5:1, large text 3:1, non-text 3:1 (R-VCC-2.7 kept).
-   Inputs may be hex, 0…1 triples, or legacy 0…255 triples with the
-   documented coercion.  (**R-CE-AUD-2**)
+   Inputs are hex or strict 0…1 triples; 0…255 triples MUST use the
+   explicit `contrast_ratio_rgb255` / `relative_luminance_rgb255`
+   APIs.  Scale-guessing coercion is prohibited (PR #73 fix #1:
+   it misread dark 0…255 triples such as (1,1,1) as white).
+   (**R-CE-AUD-2**)
 3. `vision_critic.contrast_ratio`, `layout_composition.wcag_contrast`
    and `_wcag_*` helpers MUST delegate here; keeping the local names
    is compatibility, keeping local formulas is a violation.
 
 ## 5. Generation
 
-1. **Categorical** palettes (n ∈ [2,12]) MUST be produced by the
+1. **Categorical** palettes (n ∈ [1,12]) MUST be produced by the
    CE-GEN-1 algorithm (OKLCH hue wheel, multi-start deterministic
    descent maximising worst-case ΔE00 over normal/protan/deutan,
    then per-colour lightness repair) and MUST clear 3:1 contrast on
    the target paper.  (**R-CE-GEN-1**)
-2. **Sequential** palettes MUST be strictly increasing in relative
-   luminance (grayscale-proof), in both directions.  (**R-CE-GEN-2**)
+2. **Sequential** palettes MUST be strictly monotonic in relative
+   luminance (grayscale-proof): increasing on light paper; on dark
+   paper the paper-adapted ramp is strictly decreasing starting from
+   the light end (PR #73 fix #6).  The encoding order is list order.
+   (**R-CE-GEN-2**)
 3. **Diverging** palettes MUST have odd n, a neutral near-paper centre,
    and arms darkening outward.  (**R-CE-GEN-3**)
 4. Generation MUST be deterministic: no wall clock, no unseeded
@@ -102,17 +108,24 @@ registry presets through the closed patch schema).
    inherits this closed set (no invented colours).  (**R-CE-PRE-2**)
 3. `resolve_theme()` MUST produce tokens satisfying `audit_theme`
    with zero errors: ink ≥ 4.5:1 (design target 7:1), accent ≥ 3:1 on
-   paper, `accent_ink` on accent ≥ 4.5:1, muted ≥ 4.5:1.  Unreachable
+   paper, `accent_ink` on accent ≥ 4.5:1, muted ≥ 4.5:1, and ink on
+   both `tint` and `danger_tint` ≥ 4.5:1 (tints follow paper polarity
+   and are repaired against the ink — PR #73 fix #2).  Unreachable
    repairs MUST raise, never ship silently.  (**R-CE-TOK-1**)
 4. Accent derivation from `dominant_lab`: chromatic centroids only
    (C ≥ 0.02 in OKLCH), L clamped [0.42, 0.55], C clamped
    [0.09, 0.20]; otherwise the preset’s frozen default accent.
    (**R-CE-TOK-2**)
 5. Tokens reach Typst only via `sys.inputs.color_tokens`, only when
-   supplied; `master.typ` MUST fall back to the frozen legacy literals
-   (`luma(140)`, `#FFF4F4`, `#C62828`) so the default render is
-   byte-identical.  Renderer-side validation MUST fail closed before
-   compile.  (**R-CE-TOK-3**)
+   supplied; `master.typ` MUST fall back to the frozen legacy defaults
+   (`luma(140)`, `#FFF4F4`, `#C62828`, default black ink, no page fill)
+   so the default render is byte-identical (probe-verified, PR #73).
+   When supplied, `master.typ` consumes `paper` (page fill), `ink`
+   (body text), `line`, `danger`, `danger_tint`; the remaining tokens
+   are consumed by Python-side renderers (STEM/card/Studio roles).
+   Renderer-side validation MUST fail closed before compile, including
+   the full `audit_theme` gate for structured `ThemeTokens` objects.
+   (**R-CE-TOK-3**)
 
 ## 9. Print / PDF constraints
 
@@ -123,6 +136,12 @@ registry presets through the closed patch schema).
 2. Emitted colours MUST stay within the `qa_gate` allowlist
    (`DeviceRGB`/`ICCBased`/`DeviceGray`) by construction (sRGB hex).
    (**R-CE-PRN-2**)
+3. `audit_palette` SHOULD flag highly saturated swatches in the
+   non-gating `cmyk_gamut_risk_advisory` field (chroma heuristic;
+   PR #73 fix #6).  This is not CMYK gamut proofing — the repo ships
+   no CMYK ICC profile; proofing requires an operator-supplied
+   profile through `print_preflight`.  The flag MUST never block or
+   alter emitted hex values.  (**R-CE-PRN-3**)
 
 ## 10. Errors, CLI, evidence
 

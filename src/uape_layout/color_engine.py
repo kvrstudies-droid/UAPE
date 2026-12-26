@@ -100,7 +100,9 @@ __all__ = [
     "ciede2000",
     "delta_e00_hex",
     "relative_luminance",
+    "relative_luminance_rgb255",
     "contrast_ratio",
+    "contrast_ratio_rgb255",
     "best_text_on",
     "simulate_cvd",
     "min_pairwise_delta_e",
@@ -212,7 +214,7 @@ def _to255(channel: float) -> int:
 
 
 def _coerce_rgb01(value: object) -> RGB01:
-    """Accept '#RRGGBB', floats in [0,1], or 0..255 triples; else fail."""
+    """Accept '#RRGGBB' or floats in [0,1] (strict); else fail closed."""
     if isinstance(value, str):
         return hex_to_rgb01(value)
     if isinstance(value, (tuple, list)) and len(value) == 3:
@@ -221,10 +223,15 @@ def _coerce_rgb01(value: object) -> RGB01:
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(float(v)):
                 raise ColorEngineError(f"RGB channel must be a finite number: {v!r}")
             vals.append(float(v))
-        if any(v < 0.0 or v > 255.0 for v in vals):
-            raise ColorEngineError(f"RGB channel out of range [0,255]: {value!r}")
-        if any(v > 1.0 for v in vals):  # legacy 0..255 callers (layout_composition)
-            return tuple(v / 255.0 for v in vals)  # type: ignore[return-value]
+        # Strict 0..1 floats only (CE-AUD-2, PR #73 review fix #1): scale
+        # guessing misread dark 0..255 triples like (1, 1, 1) as white.
+        # 0..255 callers MUST use contrast_ratio_rgb255 /
+        # relative_luminance_rgb255 explicitly.
+        if any(v < 0.0 or v > 1.0 for v in vals):
+            raise ColorEngineError(
+                f"RGB01 channel out of range [0,1]: {value!r} "
+                "(use the *_rgb255 APIs for 0..255 triples)"
+            )
         return (vals[0], vals[1], vals[2])
     raise ColorEngineError(f"expected '#RRGGBB' or an RGB triple: {value!r}")
 
@@ -506,15 +513,33 @@ def relative_luminance(value: Union[str, Sequence[float]]) -> float:
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+def relative_luminance_rgb255(rgb: Sequence[int]) -> float:
+    """WCAG relative luminance for an explicit 0..255 triple (CE-AUD-2)."""
+    vals = tuple(float(v) for v in rgb)
+    if len(vals) != 3 or any(not math.isfinite(v) or v < 0 or v > 255 for v in vals):
+        raise ColorEngineError(f"RGB255 triple out of range: {rgb!r}")
+    return relative_luminance(tuple(v / 255.0 for v in vals))
+
+
 def contrast_ratio(
     foreground: Union[str, Sequence[float]],
     background: Union[str, Sequence[float]],
 ) -> float:
-    """WCAG 2.2 contrast ratio (1.0 .. 21.0).  Inputs may be '#RRGGBB',
-    0..1 float triples (vision_critic legacy) or 0..255 triples
-    (layout_composition legacy) — coercion is documented in CE-CON-1."""
+    """WCAG 2.2 contrast ratio (1.0 .. 21.0) for '#RRGGBB' or strict
+    0..1 float triples (CE-AUD-2).  0..255 triples are rejected here —
+    use :func:`contrast_ratio_rgb255` (scale guessing was a PR #73 bug)."""
     lum_f = relative_luminance(foreground)
     lum_b = relative_luminance(background)
+    lighter, darker = max(lum_f, lum_b), min(lum_f, lum_b)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def contrast_ratio_rgb255(
+    foreground: Sequence[int], background: Sequence[int]
+) -> float:
+    """WCAG 2.2 contrast for explicit 0..255 triples (layout_composition)."""
+    lum_f = relative_luminance_rgb255(foreground)
+    lum_b = relative_luminance_rgb255(background)
     lighter, darker = max(lum_f, lum_b), min(lum_f, lum_b)
     return (lighter + 0.05) / (darker + 0.05)
 
@@ -541,15 +566,19 @@ def contrast_repair(value: str, background: str, min_ratio: float) -> str:
         return current
     L, C, H = oklch_from_hex(current)
     bg_L = oklch_from_hex(bg)[0]
-    step = -0.01 if L <= bg_L else 0.01
-    candidate_L = L
-    for _ in range(101):
-        candidate_L = round(candidate_L + step, 4)
-        if candidate_L < 0.0 or candidate_L > 1.0:
-            break
-        candidate = gamut_clip_oklch(candidate_L, C, H)
-        if contrast_ratio(candidate, bg) >= min_ratio:
-            return candidate
+    # Primary direction moves away from the background; if that hits the
+    # L bound first (mid-grey paper trap, PR #73 fix #3), scan the
+    # opposite direction from the original lightness before giving up.
+    primary = -0.01 if L <= bg_L else 0.01
+    for step in (primary, -primary):
+        candidate_L = L
+        for _ in range(101):
+            candidate_L = round(candidate_L + step, 4)
+            if candidate_L < 0.0 or candidate_L > 1.0:
+                break
+            candidate = gamut_clip_oklch(candidate_L, C, H)
+            if contrast_ratio(candidate, bg) >= min_ratio:
+                return candidate
     raise ColorEngineError(
         f"cannot reach contrast {min_ratio}:1 for {value!r} on {background!r} by lightness steps"
     )
@@ -622,20 +651,43 @@ def audit_palette(palette: Sequence[str], paper: str = "#FFFFFF") -> Dict[str, o
     """Deterministic palette audit: CVD/clash/grayscale facts, no verdict
     prose.  Callers gate on the numbers (CE-AUD-1)."""
     hexes = [normalize_hex(c) for c in palette]
+    if not hexes:
+        raise ColorEngineError("audit_palette needs at least one colour")
     luminances = [round(relative_luminance(c), 4) for c in hexes]
     grayscale_ordered = all(
         luminances[i] < luminances[i + 1] for i in range(len(luminances) - 1)
     ) if len(luminances) > 1 else True
+    grayscale_decreasing = all(
+        luminances[i] > luminances[i + 1] for i in range(len(luminances) - 1)
+    ) if len(luminances) > 1 else False
+    # Advisory only (R-CE-PRN-3, PR #73 fix #6): highly saturated sRGB
+    # colours are likely to clip in CMYK print.  This is a chroma
+    # heuristic, NOT FOGRA39/SWOP gamut proofing — the repo ships no
+    # CMYK ICC profile; real proofing goes through print_preflight with
+    # an operator-supplied profile.  Nothing here emits cmyk().
+    cmyk_risk = [c for c in hexes if oklch_from_hex(c)[1] >= 0.18]
+    if len(hexes) == 1:
+        # No pairs exist; report nulls rather than fabricating a minimum.
+        mins: Dict[str, object] = {
+            "min_delta_e_normal": None, "min_delta_e_protan": None,
+            "min_delta_e_deutan": None, "min_delta_e_tritan": None,
+        }
+    else:
+        mins = {
+            "min_delta_e_normal": min_pairwise_delta_e(hexes, "normal"),
+            "min_delta_e_protan": min_pairwise_delta_e(hexes, "protan"),
+            "min_delta_e_deutan": min_pairwise_delta_e(hexes, "deutan"),
+            "min_delta_e_tritan": min_pairwise_delta_e(hexes, "tritan"),
+        }
     return {
         "palette": hexes,
         "n": len(hexes),
-        "min_delta_e_normal": min_pairwise_delta_e(hexes, "normal"),
-        "min_delta_e_protan": min_pairwise_delta_e(hexes, "protan"),
-        "min_delta_e_deutan": min_pairwise_delta_e(hexes, "deutan"),
-        "min_delta_e_tritan": min_pairwise_delta_e(hexes, "tritan"),
+        **mins,
         "min_contrast_on_paper": round(min(contrast_ratio(c, paper) for c in hexes), 4),
         "luminances": luminances,
         "grayscale_strictly_increasing": grayscale_ordered,
+        "grayscale_strictly_decreasing": grayscale_decreasing,
+        "cmyk_gamut_risk_advisory": cmyk_risk,
     }
 
 
@@ -681,18 +733,22 @@ def _validate_n(n: int, lo: int, hi: int) -> int:
     return n
 
 
-def _categorical_score(hexes: List[str], paper: str) -> float:
-    """Objective: worst pairwise ΔE00 across normal+protan+deutan vision,
-    penalised for any colour below the WCAG non-text floor on paper."""
-    score = min(
-        min_pairwise_delta_e(hexes, "normal"),
-        min_pairwise_delta_e(hexes, "protan"),
-        min_pairwise_delta_e(hexes, "deutan"),
-    )
-    weakest = min(contrast_ratio(c, paper) for c in hexes)
-    if weakest < WCAG_NON_TEXT:
-        score -= (WCAG_NON_TEXT - weakest) * 10.0
-    return score
+def _vision_labs(hexes: Sequence[str]) -> Dict[str, List[Lab]]:
+    """Lab coordinates per vision used by the categorical objective."""
+    return {
+        "normal": [lab_from_hex(c) for c in hexes],
+        "protan": [lab_from_hex(simulate_cvd(c, "protan")) for c in hexes],
+        "deutan": [lab_from_hex(simulate_cvd(c, "deutan")) for c in hexes],
+    }
+
+
+def _pair_matrix(labs: Sequence[Lab]) -> List[List[float]]:
+    n = len(labs)
+    matrix = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1, n):
+            matrix[i][j] = matrix[j][i] = ciede2000(labs[i], labs[j])
+    return matrix
 
 
 def categorical_palette(
@@ -702,50 +758,102 @@ def categorical_palette(
 
     OKLCH hue wheel (even hues, fixed lightness bands, fixed chroma),
     gamut-mapped, then two deterministic coordinate-descent passes over
-    hue (±3°, ±6°) maximising the worst-case ΔE00 over normal/protan/
-    deutan vision.  No randomness: same (n, paper, offset) ⇒ same hexes
-    on every machine.  Frozen presets in §9 are this function's output,
-    parity-tested; live calls support arbitrary n in [2, 12].
+    hue (±3°, ±6°) and lightness (±0.04) maximising the worst-case
+    ΔE00 over normal/protan/deutan vision, followed by per-colour
+    contrast repair to the WCAG non-text floor on ``paper``.  No
+    randomness: same (n, paper, offset) ⇒ same hexes on every machine.
+    Frozen presets in §9 are this function's output, parity-tested;
+    live calls support arbitrary n in [1, 12] (n=1 is a single repaired
+    swatch — there are no pairs to optimise).
+
+    Performance (PR #73 fix #5): trial moves change one swatch, so Lab
+    coordinates, pairwise ΔE matrices and contrasts are maintained
+    incrementally — a trial recomputes only the pairs involving the
+    moved index (bit-identical scores: min-selection over identical
+    float values, order-free).  Frozen-preset parity tests guard this.
     """
-    _validate_n(n, 2, 12)
+    _validate_n(n, 1, 12)
     paper_hex = normalize_hex(paper)
     if not math.isfinite(hue_offset):
         raise ColorEngineError(f"hue_offset must be finite: {hue_offset!r}")
     lightness_bands = (0.60, 0.50, 0.68, 0.44)
     chroma = 0.15
+    if n == 1:
+        single = gamut_clip_oklch(0.60, chroma, hue_offset % 360.0)
+        return [contrast_repair(single, paper_hex, WCAG_NON_TEXT)]
 
-    def build(hue_list: Sequence[float], light_list: Sequence[float]) -> List[str]:
-        return [
-            gamut_clip_oklch(light_list[i], chroma, hue_list[i]) for i in range(n)
-        ]
+    def score_from(mins: Dict[str, float], weakest: float) -> float:
+        score = min(mins.values())
+        if weakest < WCAG_NON_TEXT:
+            score -= (WCAG_NON_TEXT - weakest) * 10.0
+        return score
 
     def descend(start_offset: float) -> Tuple[List[str], float]:
         hues = [(start_offset + i * 360.0 / n) % 360.0 for i in range(n)]
         lightness = [lightness_bands[i % len(lightness_bands)] for i in range(n)]
-        current = build(hues, lightness)
-        current_score = _categorical_score(current, paper_hex)
+        hexes = [gamut_clip_oklch(lightness[i], chroma, hues[i]) for i in range(n)]
+        labs = _vision_labs(hexes)
+        pairs = {v: _pair_matrix(labs_v) for v, labs_v in labs.items()}
+        contrasts = [contrast_ratio(c, paper_hex) for c in hexes]
+
+        def vision_min(v: str) -> float:
+            m = pairs[v]
+            return min(m[i][j] for i in range(n) for j in range(i + 1, n))
+
+        cur_mins = {v: vision_min(v) for v in labs}
+        cur_score = score_from(cur_mins, min(contrasts))
         for _pass in range(2):
             improved = False
             for i in range(n):
-                trials: List[Tuple[List[float], List[float]]] = []
+                trials: List[Tuple[float, float]] = []
                 for delta in (-6.0, -3.0, 3.0, 6.0):
-                    th = list(hues)
-                    th[i] = (th[i] + delta) % 360.0
-                    trials.append((th, list(lightness)))
+                    trials.append(((hues[i] + delta) % 360.0, lightness[i]))
                 for dL in (-0.04, 0.04):
-                    tl = list(lightness)
-                    tl[i] = max(0.35, min(0.72, tl[i] + dL))
-                    trials.append((list(hues), tl))
-                for trial_hues, trial_lightness in trials:
-                    trial = build(trial_hues, trial_lightness)
-                    trial_score = _categorical_score(trial, paper_hex)
-                    if trial_score > current_score + 1e-9:
-                        hues, lightness = trial_hues, trial_lightness
-                        current, current_score = trial, trial_score
+                    trials.append((hues[i], max(0.35, min(0.72, lightness[i] + dL))))
+                for trial_hue, trial_light in trials:
+                    trial_hex = gamut_clip_oklch(trial_light, chroma, trial_hue)
+                    trial_labs = {
+                        "normal": lab_from_hex(trial_hex),
+                        "protan": lab_from_hex(simulate_cvd(trial_hex, "protan")),
+                        "deutan": lab_from_hex(simulate_cvd(trial_hex, "deutan")),
+                    }
+                    trial_mins: Dict[str, float] = {}
+                    trial_pair_vals: Dict[str, List[float]] = {}
+                    for v in labs:
+                        m = pairs[v]
+                        others = min(
+                            (m[j][k] for j in range(n) for k in range(j + 1, n)
+                             if j != i and k != i),
+                            default=math.inf,
+                        )
+                        vals = [
+                            ciede2000(trial_labs[v], labs[v][j]) if j != i else 0.0
+                            for j in range(n)
+                        ]
+                        trial_pair_vals[v] = vals
+                        trial_mins[v] = min(
+                            others,
+                            min((vals[j] for j in range(n) if j != i), default=math.inf),
+                        )
+                    trial_contrast = contrast_ratio(trial_hex, paper_hex)
+                    weakest = min(
+                        min((contrasts[j] for j in range(n) if j != i), default=math.inf),
+                        trial_contrast,
+                    )
+                    trial_score = score_from(trial_mins, weakest)
+                    if trial_score > cur_score + 1e-9:
+                        hues[i], lightness[i], hexes[i] = trial_hue, trial_light, trial_hex
+                        contrasts[i] = trial_contrast
+                        for v in labs:
+                            labs[v][i] = trial_labs[v]
+                            for j in range(n):
+                                if j != i:
+                                    pairs[v][i][j] = pairs[v][j][i] = trial_pair_vals[v][j]
+                        cur_mins, cur_score = trial_mins, trial_score
                         improved = True
             if not improved:
                 break
-        return current, current_score
+        return hexes, cur_score
 
     # Multi-start (fixed offsets, no randomness): even-hue starts are
     # strong local minima at n>=8, so five deterministic starts are
@@ -759,28 +867,40 @@ def categorical_palette(
             best_palette, best_score = candidate, score
     assert best_palette is not None
     # Final role-floor repair: every categorical fill must clear the
-    # WCAG non-text floor on the paper it will sit on (CE-GEN-1).  Hue
-    # optimisation alone cannot guarantee this (pale yellows), so this
-    # step is part of generation, not an after-the-fact warning.
+    # WCAG non-text floor on the paper it will sit on (CE-GEN-1).
     return [contrast_repair(c, paper_hex, WCAG_NON_TEXT) for c in best_palette]
 
 
 def sequential_palette(
-    n: int = 6, direction: str = "dark_to_light", hue_start: float = 290.0, hue_end: float = 45.0
+    n: int = 6, direction: str = "dark_to_light", hue_start: float = 290.0,
+    hue_end: float = 45.0, paper: str = "#FFFFFF",
 ) -> List[str]:
     """Generate a sequential palette (CE-GEN-2): monotonic OKLCH lightness
-    0.16 → 0.88 with a blue→teal→green→yellow hue drift (the viridis
-    family shape, generated — not copied), chroma tapered at the ends.
-    ``direction='light_to_dark'`` returns the exact reverse."""
+    with a blue→teal→green→yellow hue drift (the viridis family shape,
+    generated — not copied), chroma tapered at the ends.
+    ``direction='light_to_dark'`` returns the exact reverse.
+
+    Paper-aware (PR #73 fix #6): on light paper (default) the ramp runs
+    L 0.16 → 0.88 (dark→light, frozen legacy behaviour).  On dark paper
+    (L < 0.5) the ramp instead runs L 0.88 → 0.38 with the hue drift
+    reversed, so the low end never sits invisibly on the paper; the
+    ramp is then strictly luminance-*decreasing*, which ``audit_theme``
+    accepts as the dark-paper form of grayscale monotonicity.  The
+    encoding order is the list order — legends must match it."""
     _validate_n(n, 2, 12)
     if direction not in ("dark_to_light", "light_to_dark"):
         raise ColorEngineError(f"unknown sequential direction: {direction!r}")
+    paper_L = oklch_from_hex(normalize_hex(paper))[0]
     out: List[str] = []
     for i in range(n):
         t = i / (n - 1) if n > 1 else 0.0
-        L = 0.16 + t * (0.88 - 0.16)
         C = 0.16 * (0.35 + 0.65 * math.sin(math.pi * (0.15 + 0.7 * t)))
-        H = hue_start + (hue_end - hue_start) * t
+        if paper_L >= 0.5:
+            L = 0.16 + t * (0.88 - 0.16)
+            H = hue_start + (hue_end - hue_start) * t
+        else:
+            L = 0.88 - t * (0.88 - 0.38)
+            H = hue_end + (hue_start - hue_end) * t
         out.append(gamut_clip_oklch(L, C, H))
     return list(reversed(out)) if direction == "light_to_dark" else out
 
@@ -1032,6 +1152,31 @@ def _derive_accent(config: ColorEngineConfig) -> str:
     return _PRESET_ACCENTS[config.preset]
 
 
+def _ensure_background_contrast(bg_hex: str, fg_hex: str, min_ratio: float) -> str:
+    """Step a background token's lightness away from the foreground ink
+    until ``fg on bg`` clears ``min_ratio`` (PR #73 fix #2: tint /
+    danger_tint must stay legible under the theme ink on BOTH papers).
+    Raises if unreachable — a tint that cannot carry ink must not ship."""
+    bg = normalize_hex(bg_hex)
+    fg = normalize_hex(fg_hex)
+    if contrast_ratio(fg, bg) >= min_ratio:
+        return bg
+    L, C, H = oklch_from_hex(bg)
+    fg_L = oklch_from_hex(fg)[0]
+    step = 0.02 if L >= fg_L else -0.02
+    candidate_L = L
+    for _ in range(60):
+        candidate_L = round(candidate_L + step, 4)
+        if candidate_L < 0.0 or candidate_L > 1.0:
+            break
+        candidate = gamut_clip_oklch(candidate_L, C, H)
+        if contrast_ratio(fg, candidate) >= min_ratio:
+            return candidate
+    raise ColorEngineError(
+        f"background {bg_hex!r} cannot reach {min_ratio}:1 under ink {fg_hex!r}"
+    )
+
+
 def resolve_theme(config: Optional[ColorEngineConfig] = None) -> ThemeTokens:
     """Resolve a complete, audited document theme automatically (CE-TOK-*).
 
@@ -1070,19 +1215,25 @@ def resolve_theme(config: Optional[ColorEngineConfig] = None) -> ThemeTokens:
     line = gamut_clip_oklch(line_L, 0.01, neutral_hue)
 
     tint_L = 0.96 if light_paper else 0.22
-    tint = gamut_clip_oklch(tint_L, 0.025, accent_hue)
+    tint_raw = gamut_clip_oklch(tint_L, 0.025, accent_hue)
+    tint = _ensure_background_contrast(tint_raw, ink, WCAG_BODY_TEXT)
 
     accent_ink, _r = best_text_on(accent)
     danger_ink, _r2 = best_text_on(DIAGNOSTIC_STROKE)
     _dl, _dc, danger_hue = oklch_from_hex(DIAGNOSTIC_STROKE)
-    danger_tint = gamut_clip_oklch(0.96, 0.03, danger_hue)
+    # PR #73 fix #2: danger_tint follows the paper polarity (was a
+    # hardcoded light L=0.96 — illegible under light ink on dark paper).
+    danger_tint_L = 0.96 if light_paper else 0.22
+    danger_tint_raw = gamut_clip_oklch(danger_tint_L, 0.03, danger_hue)
+    danger_tint = _ensure_background_contrast(danger_tint_raw, ink, WCAG_BODY_TEXT)
 
     if cfg.preset == "viridis_discrete":
         sequential = preset_palette("viridis_discrete")
     elif cfg.preset == "uape_sequential":
-        sequential = preset_palette("uape_sequential")
+        # Paper-adapted ramp (frozen preset stays the light-paper form).
+        sequential = sequential_palette(6, paper=paper)
     else:
-        sequential = sequential_palette(6)
+        sequential = sequential_palette(6, paper=paper)
 
     return ThemeTokens(
         engine_version=ENGINE_VERSION,
@@ -1115,6 +1266,8 @@ def audit_theme(tokens: ThemeTokens) -> Dict[str, object]:
         "accent_ink_on_accent": round(contrast_ratio(tokens.accent_ink, tokens.accent), 4),
         "muted_on_paper": round(contrast_ratio(tokens.muted, tokens.paper), 4),
         "danger_ink_on_danger": round(contrast_ratio(tokens.danger_ink, tokens.danger), 4),
+        "ink_on_tint": round(contrast_ratio(tokens.ink, tokens.tint), 4),
+        "ink_on_danger_tint": round(contrast_ratio(tokens.ink, tokens.danger_tint), 4),
         "categorical": audit_palette(tokens.categorical, tokens.paper),
         "sequential": audit_palette(tokens.sequential, tokens.paper),
         "diverging": audit_palette(tokens.diverging, tokens.paper),
@@ -1127,10 +1280,14 @@ def audit_theme(tokens: ThemeTokens) -> Dict[str, object]:
         errors.append("accent_ink_on_accent below WCAG 4.5:1")
     if float(report["muted_on_paper"]) < WCAG_BODY_TEXT:  # type: ignore[arg-type]
         errors.append("muted_on_paper below WCAG 4.5:1")
+    if float(report["ink_on_tint"]) < WCAG_BODY_TEXT:  # type: ignore[arg-type]
+        errors.append("ink_on_tint below WCAG 4.5:1")
+    if float(report["ink_on_danger_tint"]) < WCAG_BODY_TEXT:  # type: ignore[arg-type]
+        errors.append("ink_on_danger_tint below WCAG 4.5:1")
     seq_audit = report["sequential"]
     assert isinstance(seq_audit, dict)
-    if not seq_audit["grayscale_strictly_increasing"]:
-        errors.append("sequential palette is not strictly increasing in luminance")
+    if not (seq_audit["grayscale_strictly_increasing"] or seq_audit["grayscale_strictly_decreasing"]):
+        errors.append("sequential palette is not strictly monotonic in luminance")
     report["errors"] = errors
     report["ok"] = not errors
     return report

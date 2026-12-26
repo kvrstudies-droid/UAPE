@@ -38,7 +38,9 @@ Legacy facts (frozen, reported honestly): `okabe_ito` yellow #F0E442 sits at 1.3
 Sequential grayscale-monotonic (all n=3..12 sampled): n=3:True, n=5:True, n=7:True, n=9:True, n=12:True
 
 Default theme audit ok: True (ink on paper 19.1321:1, accent on paper 5.1854:1).
-Dark-paper theme audit ok: True.
+Dark-paper theme audit ok: True (ink on danger_tint 13.7746:1, ink on tint 13.6396:1).
+PR #73 regressions: rgb255 (1,1,1)/black = 1.0061:1; mid-grey repair = #060606.
+Saturated CMYK-risk advisory counts (non-gating heuristic): {'okabe_ito': 0, 'viridis_discrete': 1, 'brand_harmonized': 1, 'uape_categorical': 0, 'uape_sequential': 0, 'uape_diverging': 0}
 Legacy Stage-5 clash vectors: {'clash_count': 3, 'clash_pairs': [[0, 1, 45.8513], [1, 0, 52.0828], [1, 1, 31.6759]], 'is_clash': True, 'duplicate_count': 0, 'duplicate_pairs': []}
 Legacy card defaults contrast: {'text_on_bg': 16.0693, 'accent_on_bg': 7.1114}
 

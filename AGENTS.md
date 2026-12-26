@@ -22,7 +22,10 @@ This file is the content/working contract for AI agents in this repository
 3. **ADR-0002** — `docs/adr-0002-content-wrapping-contract.md` (decision gate, citation audit, open questions)
 4. **FA-1.0.0** — `contracts/font-assurance-1.0.0.md` (font provenance/coverage/PDF/determinism;
    build inputs only — never content semantics) with **ADR-0003** (`docs/adr-0003-font-assurance.md`)
-5. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
+5. **CE-1.0.0** — `contracts/color-engine-1.0.0.md` with **ADR-0015**
+   (`docs/adr-0015-automatic-color-engine.md`): automatic colour engine
+   (build inputs only — never content semantics, like FA)
+6. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
 
 ## If you are authoring content for this pipeline
 

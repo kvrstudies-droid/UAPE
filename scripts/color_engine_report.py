@@ -55,6 +55,10 @@ def build_metrics() -> dict:
     dark = ce.resolve_theme(ce.ColorEngineConfig(paper="#111418"))
     metrics["dark_paper_theme"] = dark.to_dict()
     metrics["dark_paper_theme_ok"] = ce.audit_theme(dark)["ok"]
+    metrics["dark_paper_theme_audit"] = ce.audit_theme(dark)
+    metrics["cmyk_risk_counts"] = {
+        name: len(a["cmyk_gamut_risk_advisory"]) for name, a in metrics["presets"].items()
+    }
     metrics["legacy_clash_stage5_vectors"] = ce.clash_audit(
         [(58.0, 52.0, 40.0), (62.0, 48.0, -35.0)],
         [(58.0, 15.0, 55.0), (62.0, 5.0, -50.0)],
@@ -72,6 +76,10 @@ def build_metrics() -> dict:
         ),
         "wcag_767676_on_white": round(ce.contrast_ratio("#767676", "#FFFFFF"), 4),
         "wcag_777777_on_white": round(ce.contrast_ratio("#777777", "#FFFFFF"), 4),
+        "wcag_rgb255_near_black_vs_black": round(
+            ce.contrast_ratio_rgb255((1, 1, 1), (0, 0, 0)), 4
+        ),
+        "contrast_repair_midgrey": ce.contrast_repair("#7A7A7A", "#777777", 4.5),
     }
     return metrics
 
@@ -177,7 +185,12 @@ def build_report(metrics: dict) -> str:
         f"Default theme audit ok: {metrics['default_theme_audit']['ok']} "
         f"(ink on paper {metrics['default_theme_audit']['ink_on_paper']}:1, "
         f"accent on paper {metrics['default_theme_audit']['accent_on_paper']}:1).",
-        f"Dark-paper theme audit ok: {metrics['dark_paper_theme_ok']}.",
+        f"Dark-paper theme audit ok: {metrics['dark_paper_theme_ok']} "
+        f"(ink on danger_tint {metrics['dark_paper_theme_audit']['ink_on_danger_tint']}:1, "
+        f"ink on tint {metrics['dark_paper_theme_audit']['ink_on_tint']}:1).",
+        f"PR #73 regressions: rgb255 (1,1,1)/black = {metrics['known_answers']['wcag_rgb255_near_black_vs_black']}:1; "
+        f"mid-grey repair = {metrics['known_answers']['contrast_repair_midgrey']}.",
+        f"Saturated CMYK-risk advisory counts (non-gating heuristic): {metrics['cmyk_risk_counts']}",
         f"Legacy Stage-5 clash vectors: {metrics['legacy_clash_stage5_vectors']}",
         f"Legacy card defaults contrast: {metrics['card_legacy_defaults_contrast']}",
         "",

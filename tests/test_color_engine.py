@@ -29,6 +29,7 @@ from uape_layout.color_engine import (
     ciede2000,
     clash_audit,
     contrast_ratio,
+    contrast_ratio_rgb255,
     contrast_repair,
     delta_e00_hex,
     diverging_palette,
@@ -41,6 +42,7 @@ from uape_layout.color_engine import (
     oklch_from_hex,
     preset_palette,
     relative_luminance,
+    relative_luminance_rgb255,
     resolve_theme,
     sequential_palette,
     simulate_cvd,
@@ -115,11 +117,19 @@ def test_wcag_contrast_known_answers() -> None:
     assert contrast_ratio("#767676", "#FFFFFF") == pytest.approx(4.54, abs=0.01)
     assert contrast_ratio("#777777", "#FFFFFF") == pytest.approx(4.48, abs=0.01)
     assert contrast_ratio("#FF0000", "#FFFFFF") == pytest.approx(3.9985, abs=0.001)
-    # Legacy 0..255 callers (layout_composition) coerce identically.
-    assert contrast_ratio((255, 255, 255), (0, 114, 178)) == pytest.approx(
+    assert contrast_ratio((1.0, 0.0, 0.0), (1.0, 1.0, 1.0)) == pytest.approx(3.9985, abs=0.001)
+    # PR #73 fix #1: 0..255 triples use the EXPLICIT rgb255 APIs — scale
+    # guessing previously misread (1, 1, 1) as white (21.0 instead of ~1.006).
+    assert contrast_ratio_rgb255((255, 255, 255), (0, 114, 178)) == pytest.approx(
         contrast_ratio("#FFFFFF", "#0072B2"), abs=1e-12
     )
-    assert contrast_ratio((1.0, 0.0, 0.0), (1.0, 1.0, 1.0)) == pytest.approx(3.9985, abs=0.001)
+    assert contrast_ratio_rgb255((1, 1, 1), (0, 0, 0)) == pytest.approx(1.0061, abs=0.001)
+    assert contrast_ratio((1, 1, 1), (0, 0, 0)) == pytest.approx(21.0)  # floats: white/black
+    assert relative_luminance_rgb255((255, 255, 255)) == pytest.approx(1.0)
+    with pytest.raises(ColorEngineError):
+        contrast_ratio((255, 0, 0), (0, 0, 0))  # floats must be in [0, 1]
+    with pytest.raises(ColorEngineError):
+        relative_luminance_rgb255((256, 0, 0))
 
 
 def test_cvd_simulation_white_invariant_and_identity_at_zero() -> None:
@@ -144,7 +154,7 @@ def test_invalid_inputs_fail_closed() -> None:
             normalize_hex(bad)  # type: ignore[arg-type]
     with pytest.raises(ColorEngineError):
         preset_palette("nope")
-    for bad_n in (1, 13, 2.5, "8"):
+    for bad_n in (0, 13, 2.5, "8"):
         with pytest.raises(ColorEngineError):
             categorical_palette(bad_n)  # type: ignore[arg-type]
     with pytest.raises(ColorEngineError):
@@ -367,6 +377,9 @@ def test_master_typ_token_fallbacks_are_legacy_literals() -> None:
     assert 'tok("line", luma(140))' in master
     assert 'tok("danger_tint", rgb("#FFF4F4"))' in master
     assert 'tok("danger", rgb("#C62828"))' in master
+    # PR #73 fix #5 (probe-verified byte-identical when absent):
+    assert 'tok("ink", black)' in master
+    assert 'fill: if "paper" in color-tokens' in master
     renderer = (REPO / "typst_renderer.py").read_text(encoding="utf-8")
     gate = renderer.index("if color_tokens is not None:")
     emission = renderer.index('sys_inputs["color_tokens"]')
@@ -403,6 +416,8 @@ def test_vision_critic_and_layout_delegation_parity() -> None:
     assert wcag_contrast((255, 255, 255), (0, 114, 178)) == pytest.approx(
         contrast_ratio("#FFFFFF", "#0072B2"), abs=1e-12
     )
+    # 0..255 near-black must NOT read as white (PR #73 fix #1).
+    assert wcag_contrast((1, 1, 1), (0, 0, 0)) == pytest.approx(1.0061, abs=0.001)
 
 
 def test_markdown_figures_use_engine_tokens() -> None:
@@ -427,6 +442,89 @@ def test_vector_card_engine_factory_and_contrast() -> None:
     assert report["accent_on_bg"] >= 4.5
     with pytest.raises(Exception):
         CardSpec.from_engine_theme({"paper": "#FFFFFF"})  # missing ink/accent
+
+
+def test_contrast_repair_searches_both_directions() -> None:
+    # PR #73 fix #3: mid-grey paper defeats a single-direction search
+    # (white on #777777 is 4.48:1 < 4.5; black on it is 4.69:1).
+    repaired = contrast_repair("#7A7A7A", "#777777", 4.5)
+    assert contrast_ratio(repaired, "#777777") >= 4.5
+    with pytest.raises(ColorEngineError):
+        contrast_repair("#000000", "#FFFFFF", 22.0)
+
+
+def test_n1_categorical_and_theme() -> None:
+    # PR #73 fix #4: n=1 must work end-to-end (schema allows minimum 1).
+    single = categorical_palette(1)
+    assert len(single) == 1
+    assert contrast_ratio(single[0], "#FFFFFF") >= 3.0
+    tokens = resolve_theme(ColorEngineConfig(preset="auto", n_categorical=1))
+    assert len(tokens.categorical) == 1
+    assert audit_theme(tokens)["ok"] is True
+    audit = audit_palette(single)
+    assert audit["min_delta_e_normal"] is None  # no pairs: null, not fabricated
+
+
+def test_dark_paper_tints_and_sequential_legible() -> None:
+    # PR #73 fixes #2/#6: danger_tint follows paper polarity and ink
+    # stays legible on both tints; dark sequential starts light.
+    tokens = resolve_theme(ColorEngineConfig(paper="#111418"))
+    report = audit_theme(tokens)
+    assert report["ok"] is True, report["errors"]
+    assert float(report["ink_on_danger_tint"]) >= 4.5  # type: ignore[arg-type]
+    assert float(report["ink_on_tint"]) >= 4.5  # type: ignore[arg-type]
+    assert tokens.danger_tint != "#FFEDEB"
+    seq_audit = audit_palette(tokens.sequential, tokens.paper)
+    assert seq_audit["grayscale_strictly_decreasing"] is True
+    assert contrast_ratio(tokens.sequential[0], tokens.paper) >= 2.0
+
+
+def test_cmyk_gamut_risk_is_advisory_only() -> None:
+    # PR #73 fix #6: chroma heuristic flag, never a gate, hex still emitted.
+    audit = audit_palette(["#0000FF", "#777777"])
+    assert "#0000FF" in audit["cmyk_gamut_risk_advisory"]
+    assert "#777777" not in audit["cmyk_gamut_risk_advisory"]
+
+
+def test_master_typ_ink_and_paper_tokens_render(tmp_path: Path) -> None:
+    # Render-level control for PR #73 fix #5 (skips cleanly where the
+    # Typst package cache is unavailable, e.g. bare sandboxes).
+    pytest.importorskip("typst")
+    pytest.importorskip("pymupdf")
+    pytest.importorskip("yaml")
+    try:
+        from uape_layout.parsers import parse_markdown_to_ir
+        from uape_layout.schema import DocumentManifest
+        from uape_layout.stage3_processor import Stage3BatchResult
+        from typst_renderer import TypstMasterRenderer
+
+        manifest = DocumentManifest(
+            doc_title="CE token probe",
+            blocks=parse_markdown_to_ir("# Probe\n\nToken paragraph text.\n"),
+        )
+        s3 = Stage3BatchResult(manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[])
+        renderer = TypstMasterRenderer(template_path=REPO / "master.typ", typst_root_dir=tmp_path / "root")
+        plain = renderer.render(stage3_result=s3, collect_probes=False)
+        themed = renderer.render(
+            stage3_result=s3, collect_probes=False,
+            color_tokens=resolve_theme(ColorEngineConfig(paper="#111418")),
+        )
+    except Exception as exc:  # package cache / compiler unavailable here
+        pytest.skip(f"Typst render unavailable in this environment: {exc}")
+    assert themed.pdf_bytes != plain.pdf_bytes
+    import pymupdf
+
+    def _fills(pdf: bytes) -> set:
+        doc = pymupdf.open(stream=pdf, filetype="pdf")
+        return {
+            tuple(round(c, 3) for c in d["fill"])
+            for page in doc for d in page.get_drawings() if d.get("fill")
+        }
+
+    dark = resolve_theme(ColorEngineConfig(paper="#111418"))
+    target = tuple(round(int(dark.paper[i:i + 2], 16) / 255, 3) for i in (1, 3, 5))
+    assert target in _fills(themed.pdf_bytes)
+    assert target not in _fills(plain.pdf_bytes)
 
 
 def test_delta_e_hex_helper_matches_lab_path() -> None:
