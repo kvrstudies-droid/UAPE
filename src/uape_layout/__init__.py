@@ -41,6 +41,13 @@ from uape_layout.stem_runner import (
 )
 
 _LAZY_EXPORTS = {
+    # CE-1.0.0 colour engine (ADR-0015): stdlib-only module, loaded lazily
+    # like the vision tooling so `import uape_layout` stays unchanged.
+    "ColorEngineConfig": "uape_layout.color_engine",
+    "ColorEngineError": "uape_layout.color_engine",
+    "ThemeTokens": "uape_layout.color_engine",
+    "preset_palette": "uape_layout.color_engine",
+    "resolve_theme": "uape_layout.color_engine",
     # vision-geometry tooling (shapely in ITS OWN tool process only; INV-001)
     "ContourExtractionEngine": "uape_layout.contour_engine",
     "ContourExtractionError": "uape_layout.contour_engine",
@@ -52,6 +59,11 @@ _LAZY_EXPORTS = {
 }
 
 __all__ = [
+    "ColorEngineConfig",
+    "ColorEngineError",
+    "ThemeTokens",
+    "preset_palette",
+    "resolve_theme",
     "ContourExtractionEngine",
     "ContourExtractionError",
     "ContourVerticalSlice",

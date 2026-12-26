@@ -50,6 +50,10 @@ class ConvergenceConfig:
     # 8pt labels ~12px and hid the incident class; 300 DPI is the floor.
     vlm_render_dpi: int = 300
     geometry: PageGeometrySpec = PageGeometrySpec()
+    # CE-1.0.0 (ADR-0015): optional document colour tokens forwarded to
+    # every renderer.render() in the K-pass loop.  None (default) keeps
+    # the legacy master.typ literals — byte-identical default path.
+    color_tokens: Optional[Any] = field(default=None, compare=False, hash=False)
 
 
 @dataclass
@@ -68,11 +72,15 @@ class ConvergenceResult:
 def _state_fingerprint(
     layout_state: Dict[str, Any],
     palette_overrides: Dict[str, str],
+    color_tokens: Optional[Any] = None,
 ) -> str:
-    payload = json.dumps(
-        {"layout_state": layout_state, "palette_overrides": palette_overrides},
-        sort_keys=True,
-    )
+    payload_obj: Dict[str, Any] = {
+        "layout_state": layout_state,
+        "palette_overrides": palette_overrides,
+    }
+    if color_tokens is not None:  # CE-1.0.0: tokens are part of render state
+        payload_obj["color_tokens"] = color_tokens
+    payload = json.dumps(payload_obj, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
@@ -166,6 +174,18 @@ def run_convergent_layout(
     Bypasses Typst's internal 5-pass ceiling with SHA-256 cycle detection.
     """
     cfg = config or ConvergenceConfig()
+    # CE-1.0.0: normalize ThemeTokens -> plain dict once, so every pass
+    # (and the state fingerprint) sees identical serializable tokens.
+    color_tokens = cfg.color_tokens
+    if color_tokens is not None and not isinstance(color_tokens, dict):
+        from uape_layout.color_engine import ThemeTokens as _CeThemeTokens
+
+        if isinstance(color_tokens, _CeThemeTokens):
+            color_tokens = color_tokens.to_typst_dict()
+        else:
+            raise ValueError(
+                f"color_tokens must be ThemeTokens or dict, got {type(color_tokens).__name__}"
+            )
     active_s3 = stage3_result
     manifest_dicts = [b.model_dump() for b in active_s3.manifest.blocks]
     valid_ids = {str(b["id"]) for b in manifest_dicts}
@@ -178,7 +198,7 @@ def run_convergent_layout(
     }
     palette_overrides: Dict[str, str] = {}
 
-    seen_hashes: Set[str] = {_state_fingerprint(layout_state, palette_overrides)}
+    seen_hashes: Set[str] = {_state_fingerprint(layout_state, palette_overrides, color_tokens)}
     reader_break_ids: Set[str] = set()
     badness_history: List[float] = []
 
@@ -200,6 +220,7 @@ def run_convergent_layout(
             layout_state=layout_state,
             archival_pdfa=False,
             collect_probes=True,
+            color_tokens=color_tokens,
         )
 
         # 1. Sub-paragraph line-split & multi-line widow/orphan audit
@@ -394,8 +415,8 @@ def run_convergent_layout(
             "overrides": next_overrides,
             "block_order": next_order,
         }
-        fp = _state_fingerprint(next_state, next_palettes)
-        prev_fp = _state_fingerprint(layout_state, palette_overrides)
+        fp = _state_fingerprint(next_state, next_palettes, color_tokens)
+        prev_fp = _state_fingerprint(layout_state, palette_overrides, color_tokens)
 
         if fp == prev_fp:
             # A fixed point with error defects is not convergence: the

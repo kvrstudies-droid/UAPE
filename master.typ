@@ -29,6 +29,23 @@
   }
 }
 
+// CE-1.0.0 (ADR-0015): optional colour-engine tokens via sys.inputs,
+// same zero-injection pattern as layout_state.  Absent/empty tokens keep
+// the frozen legacy literals below, so the default render is unchanged.
+#let color-tokens = if "color_tokens" in sys.inputs and sys.inputs.color_tokens != "" {
+  json(bytes(sys.inputs.color_tokens))
+} else {
+  (:)
+}
+
+#let tok(key, fallback) = {
+  if key in color-tokens and color-tokens.at(key) != none {
+    rgb(color-tokens.at(key))
+  } else {
+    fallback
+  }
+}
+
 #let doc-title = if "doc_title" in sys.inputs and sys.inputs.doc_title != "" {
   sys.inputs.doc_title
 } else if "doc_title" in manifest {
@@ -51,7 +68,7 @@
         align(right)[#counter(page).display()],
       )
       #v(3pt)
-      #line(length: 100%, stroke: 0.5pt + luma(140))
+      #line(length: 100%, stroke: 0.5pt + tok("line", luma(140)))
     ]
   },
 )
@@ -204,8 +221,8 @@
         width: 100%,
         inset: 10pt,
         radius: 3pt,
-        fill: rgb("#FFF4F4"),
-        stroke: (left: 3pt + rgb("#C62828")),
+        fill: tok("danger_tint", rgb("#FFF4F4")),
+        stroke: (left: 3pt + tok("danger", rgb("#C62828"))),
         [#message],
       )
     }

@@ -27,33 +27,26 @@ from uape_layout.schema import (
 HARNESS_SCHEMA_VERSION = "3.0.0"
 RENDER_DPI = 300
 
-PALETTE_PRESETS: Dict[str, List[str]] = {
-    "okabe_ito": [
-        "#E69F00",
-        "#56B4E9",
-        "#009E73",
-        "#F0E442",
-        "#0072B2",
-        "#D55E00",
-        "#CC79A7",
-        "#000000",
-    ],
-    "viridis_discrete": [
-        "#440154",
-        "#3B528B",
-        "#21918C",
-        "#5EC962",
-        "#FDE725",
-    ],
-    "brand_harmonized": [
-        "#1B365D",
-        "#008080",
-        "#D95F02",
-        "#7570B3",
-        "#66A61E",
-        "#E7298A",
-    ],
-}
+# CE-1.0.0 (ADR-0015): the preset registry lives in the colour engine.
+# The three legacy presets are frozen there byte-for-byte, so existing
+# palette_overrides and stem cache keys (preset name is in the cache
+# payload) are unaffected; the generated uape_* presets become available
+# to the same override path.  Colour changes require a new preset name.
+# Loaded lazily (PEP 562) so `import uape_layout` does not pull the
+# engine module in at package-init time (keeps `python -m
+# uape_layout.color_engine` free of the runpy double-load warning).
+def _palette_presets() -> Dict[str, List[str]]:
+    from uape_layout.color_engine import PRESET_PALETTES
+
+    return PRESET_PALETTES
+
+
+def __getattr__(name: str):
+    if name == "PALETTE_PRESETS":
+        presets = _palette_presets()
+        globals()[name] = presets
+        return presets
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class SandboxEnvironmentError(RuntimeError):
@@ -163,7 +156,7 @@ def _build_harness_script(
     dpi: int,
     stem_data_point_limit: int = STEM_DATA_POINT_LIMIT,
 ) -> str:
-    palette_colors = PALETTE_PRESETS.get(palette_override or "", None)
+    palette_colors = _palette_presets().get(palette_override or "", None)
     palette_block = ""
     if palette_colors is not None:
         colors_json = json.dumps(palette_colors)
@@ -636,7 +629,7 @@ def render_stem_blocks(
         try:
             # AST validation must run even for a pre-existing content-addressed cache hit.
             validate_stem_ast(block.code)
-            if palette_name is not None and palette_name not in PALETTE_PRESETS:
+            if palette_name is not None and palette_name not in _palette_presets():
                 raise ValueError(f"Unknown STEM palette preset {palette_name!r}.")
             from_cache = False
             if cached_svg.exists() and cached_png.exists():
