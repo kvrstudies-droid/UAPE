@@ -272,7 +272,7 @@ def render_blocks_to_pdf(
         file_map = block_files or {}
         report = dataclasses.replace(
             report,
-            passed=(report.passed if figure_policy != "strict" else False),
+            passed=False,
             issues=[
                 *report.issues,
                 *(_figure_issue(d, _diagnostic_file_names(d, file_map)) for d in degraded),

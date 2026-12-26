@@ -170,7 +170,9 @@ def main(argv: Optional[List[str]] = None) -> int:
                 )
 
                 if not report_dict.get("passed", False):
-                    return 2
+                    if args.strict_qa or args.figure_policy == "strict":
+                        return 2
+                    print("QA degraded (PDF emitted under non-strict figure policy)", file=sys.stderr)
 
                 if stream_stdout:
                     pdf_bytes = result.output_pdf_path.read_bytes()
