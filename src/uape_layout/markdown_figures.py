@@ -237,7 +237,7 @@ def _preflight_text(
             f'assert(d.height.pt() <= {_number(height + 0.5)}, '
             f'message: "UAPE_FIGURE_LABEL_OVERFLOW:{idx}:height"); none }}'
         )
-        for token in re.split(r"[\s\-–—/]+", text):
+        for token in re.split(r"[\s\-\u2013\u2014/]+", text):
             if token:
                 checks.append(
                     f'#context {{ let d = measure(text(size: {_number(size)}pt, {_quoted(token)})); '
@@ -666,13 +666,17 @@ def _count_crossings(geometry: DiagramGeometry) -> int:
 
 def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
     """Direct routing where it reads well, layered routing otherwise."""
-    from .fletcher_routing import build_layered_geometry
+    from .fletcher_routing import FenceLayoutBudgetExceeded, build_layered_geometry
 
     try:
         direct = build_fletcher_geometry(spec)
     except FigureLayoutError as refusal:
         try:
             return build_layered_geometry(spec)
+        except FenceLayoutBudgetExceeded:
+            # #50: the stated wall-clock refusal is the honest failure; do not
+            # swap it for the direct router's (less specific) refusal message.
+            raise
         except FigureLayoutError:
             raise refusal
     detached = _has_detached_label(direct)
@@ -680,7 +684,7 @@ def _fletcher_geometry(spec: FletcherSpec) -> DiagramGeometry:
     if detached or crossings:
         try:
             layered = build_layered_geometry(spec)
-        except FigureLayoutError:
+        except FigureLayoutError:  # budget refusal included: keep the direct drawing
             return direct
         if detached or _count_crossings(layered) < crossings:
             return layered
@@ -1083,7 +1087,7 @@ def figure_semantic_summary(language: str, code: str) -> Optional[str]:
             parts = ["Nodes: " + ", ".join(spec.nodes.values())]
             if spec.edges:
                 parts.append("Connections: " + "; ".join(
-                    f"{spec.nodes[source]} → {spec.nodes[target]}" + (f" ({label})" if label else "")
+                    f"{spec.nodes[source]} \u2192 {spec.nodes[target]}" + (f" ({label})" if label else "")
                     for source, target, label in spec.edges
                 ))
             return ". ".join(parts)
@@ -1138,7 +1142,7 @@ def fallback_markdown_figure(
         if language == "fletcher":
             spec = parse_fletcher(code)
             items = [
-                [TextSpan(text=f"{spec.nodes[source]} → {spec.nodes[target]}" + (f" ({label})" if label else ""))]
+                [TextSpan(text=f"{spec.nodes[source]} \u2192 {spec.nodes[target]}" + (f" ({label})" if label else ""))]
                 for source, target, label in spec.edges
             ] or [[TextSpan(text=label)] for label in spec.nodes.values()]
             blocks.append(ListNode(id=f"{figure_id}_fallback", lang=lang, items=items))
@@ -1179,7 +1183,14 @@ def render_markdown_figure(
         except KeyError as exc:
             raise FigureSpecError(str(exc)) from exc
         if entry.channel == "arena" and os.environ.get("UAPE_ENABLE_ARENA") != "1":
-            raise FigureSpecError(
+            # #52 (owner decision, 2026-12-26): this is an AVAILABILITY refusal,
+            # not malformed author input — the fence parsed and selected fine.
+            # FigureSpecError is exactly the class should_degrade refuses to
+            # degrade ("malformed/unsupported input"), which crashed the
+            # default import build (exit 3) instead of degrading to the designed
+            # diagnostic + QA issue. FigureRenderError keeps strict mode
+            # fail-closed while letting the auto policy fall back.
+            raise FigureRenderError(
                 f"arena renderer '{entry.renderer_id}' is disabled by default; "
                 "set UAPE_ENABLE_ARENA=1 to enable arena-channel figures"
             )
