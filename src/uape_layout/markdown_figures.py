@@ -1017,7 +1017,7 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
             if bar_len > 0:
                 elements.append(
                     f'#place(top + left, dx: {_number(x_pos)}pt, dy: {_number(y_pos)}pt)['
-                    f'#rect(width: {_number(bar_len)}pt, height: {_number(bar_h)}pt, '
+                    f'#rect(width: {_number(bar_len)}pt, height: {_number(thickness)}pt, '
                     f'radius: (top-left: {_number(radii["cornerRadiusTopLeft"])}pt, top-right: {_number(radii["cornerRadiusTopRight"])}pt, '
                     f'bottom-left: {_number(radii["cornerRadiusBottomLeft"])}pt, bottom-right: {_number(radii["cornerRadiusBottomRight"])}pt), '
                     f'fill: rgb("{spec.color}"), stroke: none)]'
