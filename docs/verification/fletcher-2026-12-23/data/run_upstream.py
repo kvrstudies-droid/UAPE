@@ -1,6 +1,7 @@
-import pathlib, typst, io, json
+import pathlib, typst, io, json, os
 from PIL import Image, ImageChops
-root=pathlib.Path('/tmp/fl/src'); pk='/tmp/fl/pk/packages'
+FL=pathlib.Path(os.environ.get('FL_ROOT', '/tmp/fl'))
+root=FL/'src'; pk=str(FL/'pk/packages')
 res=[]
 for t in sorted(root.glob('tests/**/test.typ')):
     d=t.parent; name=str(d.relative_to(root/'tests'))
@@ -19,9 +20,9 @@ for t in sorted(root.glob('tests/**/test.typ')):
         m=ImageChops.difference(A,R).convert('L').point(lambda v:255 if v>1 else 0)
         n=sum(1 for v in m.getdata() if v)
         if n: 
-            bad.append(f'p{i} {n} px differ ({100*n/(A.width*A.height):.3f}%)'); A.save(f'/tmp/fl/diff_{name.replace("/","_")}_{i}.png')
+            bad.append(f'p{i} {n} px differ ({100*n/(A.width*A.height):.3f}%)'); A.save(str(FL/f'diff_{name.replace("/","_")}_{i}.png'))
     res.append(dict(test=name,status='PASS' if not bad else 'DIFF',detail='; '.join(bad),pages=len(pages),refs=len(refs)))
-json.dump(res,open('/tmp/fl/upstream.json','w'),indent=1)
+json.dump(res,open(FL/'upstream.json','w'),indent=1)
 import collections
 print(collections.Counter(r['status'] for r in res), sum(r['pages'] for r in res),'pages')
 for r in res:

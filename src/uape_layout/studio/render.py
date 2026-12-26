@@ -179,10 +179,15 @@ def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
     ignore_system_fonts=True, optional PDF/A-2u archival standard).
 
     Compiled bytes pass through :func:`uape_layout.pdf_bleedbox.insert_bleedbox`
-    so every PDF this engine produces (studio preview AND export, plain AND
+    so every PDF from THIS Studio compile path (preview AND export, plain AND
     PDF/A-2u) carries the literal ``/BleedBox`` primitive — Typst 0.15.2
-    writes MediaBox/TrimBox only (issue #26).  Idempotent, deterministic,
-    fail-closed on unexpected writer structure.
+    writes MediaBox/TrimBox only (issue #26).  Scope (issue #38, owner
+    decision 2026-12-26): the book pipeline (``typst_renderer.py`` /
+    ``batch_orchestrator.py``) deliberately does NOT stamp bleed boxes — its
+    PDF/A-2u output is digital-distribution, and stamping there would shift
+    byte-level baselines and require reopening the veraPDF controls (ADR-0012)
+    with no printer or customer needing print boxes on book output.
+    Idempotent, deterministic, fail-closed on unexpected writer structure.
     """
     import typst
 

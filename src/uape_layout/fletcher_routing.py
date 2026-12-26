@@ -9,7 +9,9 @@ target.
 from __future__ import annotations
 
 import math
+import os
 import random
+import time
 from typing import Dict, List, Optional, Tuple
 
 from .markdown_figures import (
@@ -23,10 +25,30 @@ SIDE, PORT_GAP, TRACK_GAP, MIN_LEAD = 8.0, 16.0, 8.0, 30.0
 
 SEARCH_BUDGET = 1500  # most layer orderings tried for one figure
 SEARCH_WORK = 30000  # shrinks that budget for large graphs (orderings x graph size)
+# #50 (owner decision, 2026-12-26): the ordering search gets a stated wall-clock
+# bound. The order-count budget bounds HOW OFTEN we try; it cannot bound how
+# EXPENSIVE one try is, and on dense graphs each try costs seconds (a K(10,12)
+# measured 351.8 s with no limit at all). After SEARCH_TIME_BUDGET_S the figure
+# is refused with a message naming the bound, so builds stay predictable.
+# 90 s keeps every accepted reference case (60/120 ≈ 25.6 s; K(8,8) ≈ 71 s)
+# inside the limit with headroom, and bounds the worst case at ~3.5x the
+# 60-node/120-edge reproduce case. Tests/CI may lower it via
+# UAPE_FENCE_SEARCH_TIME_BUDGET_S.
+SEARCH_TIME_BUDGET_S = float(os.environ.get("UAPE_FENCE_SEARCH_TIME_BUDGET_S", "90.0"))
 
 Key = Tuple[str, object]  # ("node", id) or ("slot", (edge index, layer))
 Run = Tuple[int, float, float]  # edge index, height entering a gap, height leaving it
 _Placement = Tuple  # cost, height, centres, layer numbers, exit ports, entry ports, track orders
+
+
+class FenceLayoutBudgetExceeded(FigureLayoutError):
+    """The layered router exceeded its stated wall-clock search budget (#50).
+
+    Subclasses FigureLayoutError so every existing refusal path — the parse
+    policy's degradation ladder, QA diagnostics, and the router-choice fallback
+    in ``markdown_figures._fletcher_geometry`` — keeps handling it unchanged;
+    callers only see the message naming the bound.
+    """
 
 
 def _order_layers(layers: List[List[Key]], links: List[Tuple[Key, Key]]) -> None:
@@ -96,7 +118,9 @@ def _label_size(text: str) -> Tuple[float, float]:
     return min(120.0, max(24.0, estimate)), 12.0 if estimate <= 120 else 24.0
 
 
-def build_layered_geometry(spec: FletcherSpec) -> DiagramGeometry:
+def build_layered_geometry(spec: FletcherSpec, time_budget_s: Optional[float] = None) -> DiagramGeometry:
+    budget = SEARCH_TIME_BUDGET_S if time_budget_s is None else time_budget_s
+    deadline = time.monotonic() + budget
     edges, levels = spec.edges, spec.levels
     layers: List[List[Key]] = [[] for _ in range(max(levels.values(), default=0) + 1)]
     for node_id in spec.nodes:
@@ -165,7 +189,7 @@ def build_layered_geometry(spec: FletcherSpec) -> DiagramGeometry:
         return (crossings, bends), height, centre, layer_of, exits, entries, [found[0] for found in orders]
 
     failure = FigureLayoutError("Fletcher connectors cannot be separated; split the graph.")
-    for placement in _ranked_placements(layers, place):
+    for placement in _ranked_placements(layers, place, deadline, budget):
         try:
             return _draw(spec, chains, heights, placement)
         except FigureLayoutError as refusal:
@@ -173,8 +197,18 @@ def build_layered_geometry(spec: FletcherSpec) -> DiagramGeometry:
     raise failure
 
 
-def _ranked_placements(layers: List[List[Key]], place) -> List[_Placement]:
-    """Search layer orders by swapping pairs; best first, barycentre order kept as a last resort."""
+def _ranked_placements(layers: List[List[Key]], place, deadline: float, budget_s: float) -> List[_Placement]:
+    """Search layer orders by swapping pairs; best first, barycentre order kept as a last resort.
+
+    The wall-clock bound (#50) is checked here, once per ordering tried and
+    before the search starts: ``place()`` is the expensive unit, and the
+    order-count budget cannot bound what one try costs.
+    """
+    if time.monotonic() >= deadline:
+        raise FenceLayoutBudgetExceeded(
+            f"Fletcher layered layout exceeded its {budget_s:g}s search time budget "
+            "(#50); split the graph or reduce its density."
+        )
     rng = random.Random(0)  # fixed seed: the same spec always gives the same drawing
     size = sum(len(layer) for layer in layers)
     budget = min(SEARCH_BUDGET, max(20, SEARCH_WORK // max(1, size + sum(map(len, layers[1:])))))
@@ -182,6 +216,11 @@ def _ranked_placements(layers: List[List[Key]], place) -> List[_Placement]:
 
     def cost(order: List[List[Key]]) -> Tuple[float, float]:
         nonlocal budget
+        if time.monotonic() >= deadline:
+            raise FenceLayoutBudgetExceeded(
+                f"Fletcher layered layout exceeded its {budget_s:g}s search time budget "
+                "(#50); split the graph or reduce its density."
+            )
         budget -= 1
         placement = place(order)
         if placement is None:

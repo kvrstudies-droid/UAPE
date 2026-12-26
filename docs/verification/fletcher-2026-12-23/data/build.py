@@ -1,7 +1,8 @@
-import json, pathlib, typst, io, shutil, collections
+import json, os, pathlib, typst, io, shutil, collections
 from PIL import Image
-T=pathlib.Path('/tmp/fl'); O=pathlib.Path('/home/user/UAPE/docs/verification/fletcher-2026-12-23'); (O/'data').mkdir(parents=True,exist_ok=True); pk=str(T/'pk/packages')
-FONTS=['/home/user/UAPE/fonts']
+REPO=pathlib.Path(os.environ.get('UAPE_REPO_ROOT', '/home/user/UAPE'))
+T=pathlib.Path(os.environ.get('FL_ROOT', '/tmp/fl')); O=REPO/'docs/verification/fletcher-2026-12-23'; (O/'data').mkdir(parents=True,exist_ok=True); pk=str(T/'pk/packages')
+FONTS=[str(REPO/'fonts')]
 R=json.load(open('results.json')); U=json.load(open('upstream.json')); V=json.load(open('uape.json')); G=json.load(open('gal.json'))
 exec(open('run.py').read().split("names=typst.query")[0].replace("def comp","def _c"))
 PRE='#set page(width:auto,height:auto,margin:5pt,fill:white)\n#set text(10pt, font:("Libertinus Serif","Noto Sans Telugu"))\n#import "@preview/fletcher:0.6.0" as fletcher: diagram, node, edge, cetz\n'
@@ -106,7 +107,7 @@ a('''= Not verified, and limits
 - Only Typst 0.15.0 and 0.15.2 were tried. Older compilers, HTML export, PDF/A and print output were not tested.
 - The documentation website was not tested; the manual source compiles.
 - The registry package `fletcher-pkg` in UAPE is not installed and was not tested.
-- The Fletcher library was not modified. UAPE\'s renderer was fixed after the first run.
+- The Fletcher library was not modified. UAPE's renderer was fixed after the first run.
 ''')
 (T/'report.typ').write_text(''.join(o))
 typst.compile(str(T/'report.typ'),output=str(O/'fletcher-verification.pdf'),root=str(T),package_path=pk,package_cache_path=pk,font_paths=FONTS)

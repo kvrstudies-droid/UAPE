@@ -9,6 +9,16 @@ Two gaps in the #53 fixes, each reproduced before fixing (TDD):
   re-draws an inline SVG at ``max-figure-height`` (250pt) when the canvas is
   taller, shrinking labels by the height ratio: a 440x1500 canvas passed the
   width check at ~8pt while actually printing at ~1.4pt.
+
+2026-12-26 owner hardening round (the item parked at the #68 merge):
+``_match_dict`` truncated a dictionary whose last value is a bare hex string
+(``/K<AB>>>``) one ``>`` short; it now tracks hex-string literals.
+
+2026-12-26 CI round: the composed nested fixture below was authored one
+``>`` short (hex close + inner ``>>`` + outer ``>>`` need five ``>`` after
+``FF``, not four) — the parser's fail-closed ``ValueError`` was correct, so
+the fixture was corrected and the malformed form is now pinned as a
+fail-closed guard instead.
 """
 import json
 import re
@@ -85,3 +95,55 @@ def test_tall_canvas_labels_below_printed_floor_refuse():
     from uape_layout.rendering_harness import FigureLayoutError
     with pytest.raises(FigureLayoutError, match="below the readable minimum"):
         _fletcher(code, _font_paths(None))
+
+
+# ---------------------------------------------------------------------------
+# #53 cleanup (owner hardening round, 2026-12-26): _match_dict hex strings
+# ---------------------------------------------------------------------------
+
+def test_match_dict_keeps_a_trailing_hex_string_value_intact():
+    """In ``/K<AB>>>`` the hex string's closing ``>`` and the dictionary's
+    closing ``>>`` are adjacent bytes; the parser must not truncate the dict
+    one ``>`` short."""
+    body, end = _match_dict(b"<</K<AB>>>tail", 0)
+    assert body == b"<</K<AB>>>"
+    assert end == len(b"<</K<AB>>>")
+
+
+def test_match_dict_hex_paren_and_nested_dicts_mix():
+    """Hex strings, paren strings (with nested parens and stray angle brackets
+    inside), and nested dictionaries must all compose correctly — including
+    the full ``>``-run adjacency where a hex string closes, an inner dict
+    closes, and an outer dict closes back to back (five ``>``).
+
+    A dictionary closed one ``>`` short is NOT valid PDF: the same four-``>``
+    byte run with a single outer ``>`` must fail closed (the shape the CI run
+    on head 4ab0040 caught when the fixture was authored one ``>`` short)."""
+    body, end = _match_dict(b"<</A<1F>/B(text (x) <)>>tail", 0)
+    assert body == b"<</A<1F>/B(text (x) <)>>"
+    assert end == len(b"<</A<1F>/B(text (x) <)>>")
+    # well-formed full nesting: hex '<AB>', nested dict ending in hex '<FF>'
+    body, end = _match_dict(b"<</K<AB>/D<</E<FF>>>>>z", 0)
+    assert body == b"<</K<AB>/D<</E<FF>>>>>"
+    assert end == len(b"<</K<AB>/D<</E<FF>>>>>")
+    # the nested dict's '>>>' must not close the OUTER dict early either
+    body, end = _match_dict(b"<</D<</E<FF>>>/G(zz)>>tail", 0)
+    assert body == b"<</D<</E<FF>>>/G(zz)>>"
+    assert end == len(b"<</D<</E<FF>>>/G(zz)>>")
+    # one '>' short of well-formed: unterminated — fail closed, no truncation
+    with pytest.raises(ValueError, match="unterminated dictionary"):
+        _match_dict(b"<</K<AB>/D<</E<FF>>>>", 0)
+
+
+def test_insert_bleedbox_stamps_a_page_whose_dict_ends_in_a_hex_value():
+    """End-to-end: a page dictionary carrying a bare hex /ID value stamps
+    correctly and the hex value survives the rewrite."""
+    bodies = [
+        b"<</Type/Page/ID<ABCDEF>/Parent 2 0 R/MediaBox[0 0 10 10]>>",
+        b"<</Type/Pages/Kids[1 0 R]/Count 1/MediaBox[0 0 10 10]>>",
+        b"<</Type/Catalog/Pages 2 0 R>>",
+    ]
+    out = insert_bleedbox(_synthetic_pdf(bodies))
+    page = _page_object_bytes(out, 1)
+    assert b"/BleedBox[0 0 10 10]" in page
+    assert b"<ABCDEF>" in page  # the hex value survives stamping

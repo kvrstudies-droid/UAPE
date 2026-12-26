@@ -67,10 +67,20 @@ def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
     """Return the outer dictionary starting at ``offset`` (after leading
     whitespace) and the offset one past its closing ``>>``.
 
-    Parses by brace nesting and by string literals (balanced parens, \\ escapes),
-    so nested dictionaries and strings are matched correctly and the function
-    never stops at a nested ``>>``. Fails closed on junk: unbalanced braces or
-    an unterminated dictionary raise ``ValueError``.
+    Parses by brace nesting and by literal tokens: ``(`` string literals
+    (balanced parens, ``\\`` escapes) and ``<`` hex strings, so nested
+    dictionaries, strings, and hex-string values are matched correctly — the
+    parser never stops at a nested ``>>``, nor truncates a dictionary whose
+    last value is a bare hex string (``/K<AB>>>``: the hex string's closing
+    ``>`` and the dictionary's closing ``>>`` are adjacent, and only the
+    hex-string state tells them apart; the hardening round parked at the
+    PR #68 merge). The same adjacency composes through nesting
+    (``/D<</E<FF>>>>>``: hex close, inner ``>>`` and outer ``>>`` run
+    together as one five-``>`` byte run), and a dictionary closed one ``>``
+    short is invalid PDF and fails closed. Hex-string content is hex digits
+    and whitespace by construction, so ``<``/``>``/``(``/``)`` cannot nest
+    inside it and a single flag suffices. Fails closed on junk: unbalanced
+    braces or an unterminated dictionary raise ``ValueError``.
     """
     while offset < len(pdf) and pdf[offset:offset + 1] in b" \t\r\n":
         offset += 1
@@ -79,6 +89,7 @@ def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
     start = offset
     depth = 0
     string_depth = 0
+    hex_string = False
     i = start
     n = len(pdf)
     while i < n:
@@ -93,6 +104,11 @@ def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
                 string_depth -= 1
             i += 1
             continue
+        if hex_string:
+            if c == ord(">"):  # closes the hex string; dict tokens resume next byte
+                hex_string = False
+            i += 1
+            continue
         if pdf.startswith(b"<<", i):
             depth += 1
             i += 2
@@ -102,6 +118,10 @@ def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
             if depth == 0:
                 return pdf[start:i + 2], i + 2
             i += 2
+            continue
+        if c == ord("<"):  # single '<' (a '<<' was handled above): hex string
+            hex_string = True
+            i += 1
             continue
         if c == ord("("):
             string_depth = 1

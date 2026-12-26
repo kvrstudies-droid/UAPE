@@ -143,3 +143,43 @@ def test_small_figure_stays_above_the_printed_text_floor():
     paths = _font_paths(None)
     svg, _, _ = _fletcher(code, paths)
     assert svg
+
+
+# ---------------------------------------------------------------------------
+# #50: the stated wall-clock search budget (owner decision, 2026-12-26)
+# ---------------------------------------------------------------------------
+
+def test_layered_router_refuses_at_its_stated_time_budget(monkeypatch):
+    """#50: the layer-order search is bounded by a stated wall-clock budget;
+    after it expires the figure is refused (never silently slow)."""
+    from uape_layout import fletcher_routing
+    from uape_layout.rendering_harness import FigureLayoutError
+
+    monkeypatch.setattr(fletcher_routing, "SEARCH_TIME_BUDGET_S", 0.0)
+    spec = _spec(8, [(i, i + 1) for i in range(7)])
+    with pytest.raises(fletcher_routing.FenceLayoutBudgetExceeded, match="search time budget") as excinfo:
+        fletcher_routing.build_layered_geometry(spec)
+    assert isinstance(excinfo.value, FigureLayoutError)
+
+
+def test_budget_refusal_surfaces_through_router_choice(monkeypatch):
+    """A budget refusal must surface as itself, not be swapped for the direct
+    router's refusal message: the honest failure names the bound."""
+    from uape_layout import fletcher_routing
+    from uape_layout.markdown_figures import _fletcher_geometry
+
+    monkeypatch.setattr(fletcher_routing, "SEARCH_TIME_BUDGET_S", 0.0)
+    # 22-node chain: the direct router refuses (canvas 22*150=3300 > 2000),
+    # so the layered router runs and the zero budget refuses immediately.
+    spec = _spec(22, [(i, i + 1) for i in range(21)])
+    with pytest.raises(fletcher_routing.FenceLayoutBudgetExceeded):
+        _fletcher_geometry(spec)
+
+
+def test_stated_fence_search_budget_is_ninety_seconds():
+    """The stated bound (#50): 90 s default — ~3.5x the 60-node/120-edge
+    reproduce case (~25.6 s measured) with headroom over the slowest accepted
+    K(8,8) (~71 s); overridable via UAPE_FENCE_SEARCH_TIME_BUDGET_S."""
+    from uape_layout import fletcher_routing
+
+    assert fletcher_routing.SEARCH_TIME_BUDGET_S == 90.0

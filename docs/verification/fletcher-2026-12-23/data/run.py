@@ -1,7 +1,8 @@
-import json, typst, pathlib, io, sys
+import json, typst, pathlib, io, os, sys
 from PIL import Image, ImageChops
-exec(open('/tmp/fl/probes.py').read())
-pk='/tmp/fl/pk/packages'; d=pathlib.Path('/tmp/fl/probes'); d.mkdir(exist_ok=True)
+ROOT=pathlib.Path(os.environ.get('FL_ROOT', '/tmp/fl'))
+exec(open(ROOT/'probes.py').read())
+pk=str(ROOT/'pk/packages'); d=ROOT/'probes'; d.mkdir(exist_ok=True)
 PRE='''#set page(width:auto,height:auto,margin:5pt,fill:white)
 #set text(10pt)
 #import "@preview/fletcher:0.6.0" as fletcher: diagram, node, edge, cetz
@@ -41,7 +42,7 @@ for p in P:
         try: comp(f"#context {{ assert({p['check']}) }}", p['id']+'c'); r['note']=(r['note']+' measured assertion passed').strip()
         except Exception as e: r['status']='FAILS'; r['note']='assertion: '+str(e).split('\n')[0][:300]
     res.append(r)
-json.dump(res, open('/tmp/fl/results.json','w'), indent=1)
+json.dump(res, open(ROOT/'results.json','w'), indent=1)
 import collections
 print(len(marks),'marks;',len(res),'probes', collections.Counter(r['status'] for r in res))
 for r in res:
