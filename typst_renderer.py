@@ -21,10 +21,16 @@ def resolve_master_template(template_path: Optional[Path] = None) -> Path:
     if template_path is not None:
         return Path(template_path).resolve()
 
-    candidates = (
-        Path(__file__).resolve().parent / "master.typ",
-        Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "master.typ",
-    )
+    from uape_layout.resources import is_frozen, resolve_data_path
+
+    if is_frozen():
+        candidates: tuple[Path, ...] = (resolve_data_path("master.typ"),)
+    else:
+        candidates = (
+            resolve_data_path("master.typ"),
+            Path(__file__).resolve().parent / "master.typ",
+            Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "master.typ",
+        )
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()

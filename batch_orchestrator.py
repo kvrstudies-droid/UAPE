@@ -221,9 +221,13 @@ def partition_manifest_into_chapters(
 
 def _locate_host_typst_package_cache() -> Optional[Path]:
     """
-    Locates the platform's default Typst package cache directory if present.
+    Locates the bundled or platform's default Typst package cache directory if present.
     """
+    from uape_layout.resources import is_frozen, resolve_data_path
+
     candidates: List[Path] = []
+    if is_frozen():
+        candidates.append(resolve_data_path("vendor_typst_packages"))
     if sys.platform == "win32":
         local_app = os.environ.get("LOCALAPPDATA")
         if local_app:
@@ -235,6 +239,8 @@ def _locate_host_typst_package_cache() -> Optional[Path]:
         if xdg_cache:
             candidates.append(Path(xdg_cache) / "typst" / "packages")
         candidates.append(Path.home() / ".cache" / "typst" / "packages")
+    if not is_frozen():
+        candidates.append(resolve_data_path("vendor_typst_packages"))
 
     for cand in candidates:
         if cand.is_dir():

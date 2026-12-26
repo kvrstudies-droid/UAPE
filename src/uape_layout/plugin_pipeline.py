@@ -56,6 +56,7 @@ from uape_layout.figure_ir import (
 )
 from uape_layout.renderer_registry import RendererEntry, default_registry, select_renderer
 from uape_layout.rendering_harness import FigureRenderError, FigureSpecError, audit_png, audit_svg
+from uape_layout.resources import is_frozen
 from uape_layout.schema import DocumentBlock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -445,6 +446,10 @@ def _sandbox_command(script: str, sandbox_dir: Path, policy, seccomp_fd: Optiona
     scratch, session isolation, process-count cap, optional seccomp denylist
     (UAPE_SECCOMP=0 disables; default on).  bwrap sets NO_NEW_PRIVS itself.
     """
+    if is_frozen():
+        raise FigureRenderError(
+            "Executable plugin worker subprocesses are not supported in frozen bundles."
+        )
     script_path = sandbox_dir / "render_job.py"
     script_path.write_text(script, encoding="utf-8")
     has_bwrap = shutil.which("bwrap") is not None and shutil.which("prlimit") is not None
@@ -514,6 +519,10 @@ def _run_worker(script: str, out_svg: Path, out_png: Path, *, validator: str, po
         validate_stem_ast(script)
     else:
         validate_plugin_worker_ast(script)
+    if is_frozen():
+        raise FigureRenderError(
+            "Executable plugin worker subprocesses are not supported in frozen bundles."
+        )
 
     active = policy or _default_policy()
     has_bwrap = shutil.which("bwrap") is not None and shutil.which("prlimit") is not None

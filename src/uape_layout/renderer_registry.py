@@ -130,10 +130,15 @@ class RendererRegistry(BaseModel):
 
 
 def _candidate_paths() -> List[Path]:
+    from uape_layout.resources import is_frozen, resolve_data_path
+
     paths: List[Path] = []
     override = os.environ.get("UAPE_RENDERER_REGISTRY")
     if override:
         paths.append(Path(override))
+    if is_frozen():
+        paths.append(resolve_data_path("renderer-registry.json"))
+        return paths
     paths.append(Path(__file__).resolve().parents[2] / "renderer-registry.json")
     # Installed wheel layout: share/uape_layout/ (same discovery as master.typ).
     try:

@@ -39,6 +39,11 @@
 
 #let default-lang = if "default_lang" in manifest { manifest.default_lang } else { "en" }
 #let default-region = if "region" in manifest { manifest.region } else { "US" }
+#let page-preset = if "page_preset" in manifest and manifest.page_preset != none {
+  manifest.page_preset
+} else {
+  "a4"
+}
 
 #set page(
   paper: "a4",
@@ -92,6 +97,27 @@
   leading: 0.65em,
   linebreaks: "optimized",
 )
+
+#show: body => if page-preset == "mobile" {
+  set page(
+    width: 108mm,
+    height: 192mm,
+    margin: (top: 8mm, bottom: 8mm, left: 7mm, right: 7mm),
+  )
+  set text(size: 9.5pt)
+  body
+} else if page-preset == "a5" {
+  set page(paper: "a5")
+  body
+} else if page-preset == "letter" {
+  set page(paper: "us-letter")
+  body
+} else if page-preset == "legal" {
+  set page(paper: "us-legal")
+  body
+} else {
+  body
+}
 
 #let render-spans(spans) = {
   for span in spans {
