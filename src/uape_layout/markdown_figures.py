@@ -719,7 +719,8 @@ def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
         elements.append(
             f'#place(top + left, dx: {_number(box.x)}pt, dy: {_number(box.y)}pt)['
             f'#rect(width: {_number(box.width)}pt, height: {_number(box.height)}pt, radius: 5pt, '
-            f'fill: rgb("#EAF2F8"), stroke: 1pt + rgb("#2B5D88")]'
+            f'fill: rgb("#EAF2F8"), stroke: 1pt + rgb("#2B5D88")'
+            ')]'
         )
         elements.append(_text_at(box.x + 5, box.y + 2, box.width - 10, box.height - 4, label, size=9.5))
         placements.append((label, box.width - 10, box.height - 4, 9.5))
