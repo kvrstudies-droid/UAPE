@@ -33,7 +33,7 @@ def render_header_footer_trace(state: StudioState, part: str) -> List[Dict[str, 
         if seg.uppercase:
             rows.append({"piece": f"{base}.uppercase", "value": "true", "trace": f"{base}.uppercase"})
         for tok in seg.tokens:
-            rows.append({"piece": f"{base}.token", "value": f"{{{tok}}}", "trace": f"{base}.tokens"})
+            rows.append({"piece": f"{base}.token", "value": f"{{{{{tok}}}}}", "trace": f"{base}.tokens"})
         if seg.link.href:
             rows.append({"piece": f"{base}.link", "value": seg.link.href, "trace": f"{base}.link.href"})
         if seg.image.path:
@@ -41,10 +41,8 @@ def render_header_footer_trace(state: StudioState, part: str) -> List[Dict[str, 
         rows.append({"piece": f"{base}.font",
                      "value": f"{seg.font.family}/{seg.font.size}/{seg.font.weight}/{seg.font.style}",
                      "trace": f"{base}.font"})
-        rows.append({"piece": f"{base}.align",
-                     "value": seg.align, "trace": f"{base}.align"})
-        rows.append({"piece": f"{base}.color",
-                     "value": seg.color, "trace": f"{base}.color"})
+        rows.append({"piece": f"{base}.align", "value": seg.align, "trace": f"{base}.align"})
+        rows.append({"piece": f"{base}.color", "value": seg.color, "trace": f"{base}.color"})
     return rows
 
 
@@ -272,7 +270,7 @@ def map_compile_error(exc_text: str, source: str) -> Dict[str, str]:
     lines = source.splitlines()
     if m:
         idx = int(m.group(1)) - 1
-        if idx < len(lines):
+        if 0 <= idx < len(lines):
             line = lines[idx]
             for prefix, control in _LINE_CONTROLS:
                 if line.startswith(prefix):
