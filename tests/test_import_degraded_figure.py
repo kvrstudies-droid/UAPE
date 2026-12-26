@@ -47,3 +47,31 @@ def test_qa_issue_names_the_failing_file(tmp_path, monkeypatch):
     for issue in failing:
         assert "bad.md" in issue, issue
         assert "good.md" not in issue, issue
+
+
+def test_arena_disabled_figure_degrades_to_a_named_qa_issue(tmp_path, monkeypatch):
+    """#52: valid content for a default-disabled arena renderer degrades to a
+    named QA issue (exit 2, PDF still written) — never an unexpected crash
+    (exit 3, the reported bug) nor an ingestion rejection (exit 1). With
+    UAPE_ENABLE_ARENA=1 the same fence renders for real."""
+    source = tmp_path / "import" / "arena.md"
+    source.parent.mkdir()
+    source.write_text(
+        "# Chapter\n\n```lilaq\nseries:\n  - {label: s, points: [[0, 0], [1, 1]]}\n```\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", [
+        "build_from_import.py", "--import-dir", str(source.parent), "--output-dir", str(out),
+    ])
+    monkeypatch.delenv("UAPE_ENABLE_ARENA", raising=False)
+
+    assert main() == 2
+
+    report = json.loads((out / "qa_report.json").read_text(encoding="utf-8"))
+    assert report["passed"] is False
+    assert any(
+        "arena.md" in issue and "figure img_" in issue and "disabled by default" in issue
+        for issue in report["issues"]
+    )
+    assert (out / "book.pdf").is_file()
