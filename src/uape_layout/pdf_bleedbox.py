@@ -74,10 +74,13 @@ def _match_dict(pdf: bytes, offset: int) -> tuple[bytes, int]:
     last value is a bare hex string (``/K<AB>>>``: the hex string's closing
     ``>`` and the dictionary's closing ``>>`` are adjacent, and only the
     hex-string state tells them apart; the hardening round parked at the
-    PR #68 merge). Hex-string content is hex digits and whitespace by
-    construction, so ``<``/``>``/``(``/``)`` cannot nest inside it and a
-    single flag suffices. Fails closed on junk: unbalanced braces or an
-    unterminated dictionary raise ``ValueError``.
+    PR #68 merge). The same adjacency composes through nesting
+    (``/D<</E<FF>>>>>``: hex close, inner ``>>`` and outer ``>>`` run
+    together as one five-``>`` byte run), and a dictionary closed one ``>``
+    short is invalid PDF and fails closed. Hex-string content is hex digits
+    and whitespace by construction, so ``<``/``>``/``(``/``)`` cannot nest
+    inside it and a single flag suffices. Fails closed on junk: unbalanced
+    braces or an unterminated dictionary raise ``ValueError``.
     """
     while offset < len(pdf) and pdf[offset:offset + 1] in b" \t\r\n":
         offset += 1
