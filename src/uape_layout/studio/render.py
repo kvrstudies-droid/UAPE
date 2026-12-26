@@ -33,7 +33,7 @@ def render_header_footer_trace(state: StudioState, part: str) -> List[Dict[str, 
         if seg.uppercase:
             rows.append({"piece": f"{base}.uppercase", "value": "true", "trace": f"{base}.uppercase"})
         for tok in seg.tokens:
-            rows.append({"piece": f"{base}.token", "value": f"{{{{{tok}}}}}", "trace": f"{base}.tokens"})
+            rows.append({"piece": f"{base}.token", "value": f"{{{tok}}}", "trace": f"{base}.tokens"})
         if seg.link.href:
             rows.append({"piece": f"{base}.link", "value": seg.link.href, "trace": f"{base}.link.href"})
         if seg.image.path:
@@ -41,8 +41,10 @@ def render_header_footer_trace(state: StudioState, part: str) -> List[Dict[str, 
         rows.append({"piece": f"{base}.font",
                      "value": f"{seg.font.family}/{seg.font.size}/{seg.font.weight}/{seg.font.style}",
                      "trace": f"{base}.font"})
-        rows.append({"piece": f"{base}.align", "value": seg.align, "trace": f"{base}.align"})
-        rows.append({"piece": f"{base}.color", "value": seg.color, "trace": f"{base}.color"})
+        rows.append({"piece": f"{base}.align",
+                     "value": seg.align, "trace": f"{base}.align"})
+        rows.append({"piece": f"{base}.color",
+                     "value": seg.color, "trace": f"{base}.color"})
     return rows
 
 
@@ -179,10 +181,15 @@ def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
     ignore_system_fonts=True, optional PDF/A-2u archival standard).
 
     Compiled bytes pass through :func:`uape_layout.pdf_bleedbox.insert_bleedbox`
-    so every PDF this engine produces (studio preview AND export, plain AND
+    so every PDF from THIS Studio compile path (preview AND export, plain AND
     PDF/A-2u) carries the literal ``/BleedBox`` primitive — Typst 0.15.2
-    writes MediaBox/TrimBox only (issue #26).  Idempotent, deterministic,
-    fail-closed on unexpected writer structure.
+    writes MediaBox/TrimBox only (issue #26).  Scope (issue #38, owner
+    decision 2026-12-26): the book pipeline (``typst_renderer.py`` /
+    ``batch_orchestrator.py``) deliberately does NOT stamp bleed boxes — its
+    PDF/A-2u output is digital-distribution, and stamping there would shift
+    byte-level baselines and require reopening the veraPDF controls (ADR-0012)
+    with no printer or customer needing print boxes on book output.
+    Idempotent, deterministic, fail-closed on unexpected writer structure.
     """
     import typst
 
@@ -265,7 +272,7 @@ def map_compile_error(exc_text: str, source: str) -> Dict[str, str]:
     lines = source.splitlines()
     if m:
         idx = int(m.group(1)) - 1
-        if 0 <= idx < len(lines):
+        if idx < len(lines):
             line = lines[idx]
             for prefix, control in _LINE_CONTROLS:
                 if line.startswith(prefix):
