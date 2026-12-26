@@ -35,15 +35,17 @@ REPO = Path(__file__).resolve().parents[3]
 # ---------------------------------------------------------------------------
 # Declared schema enums (fixed inventories — data, not UI literals)
 # ---------------------------------------------------------------------------
-PAPERS: Tuple[str, ...] = ("a4", "a5", "letter", "legal", "custom")
+PAPERS: Tuple[str, ...] = ("a4", "a5", "letter", "legal", "mobile", "custom")
 MEDIA: Tuple[str, ...] = PAPERS  # sheet sizes (schema 2.0.0 name)
 TRIM_DEFAULTS_MM: Dict[str, Tuple[float, float]] = {
     "a4": (210.0, 297.0),
     "a5": (148.0, 210.0),
     "letter": (215.9, 279.4),
     "legal": (215.9, 355.6),
+    "mobile": (108.0, 192.0),
     "custom": (210.0, 297.0),
 }
+PAPER_DIMS_MM: Dict[str, Tuple[float, float]] = TRIM_DEFAULTS_MM
 ORIENTATIONS: Tuple[str, ...] = ("portrait", "landscape")
 NUMBERING_STYLES: Tuple[str, ...] = ("none", "arabic", "roman")  # legacy v1 names
 NUMBERING_FORMATS: Tuple[str, ...] = (

@@ -314,6 +314,12 @@ def emit_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     if p.media == "custom":
         page_args.append("width: " + _emit_length(p.trim.width))
         page_args.append("height: " + _emit_length(p.trim.height))
+    elif p.media == "mobile":
+        from .registry import TRIM_DEFAULTS_MM
+
+        mw, mh = TRIM_DEFAULTS_MM["mobile"]
+        page_args.append("width: " + _emit_length(Length(value=mw, unit="mm")))
+        page_args.append("height: " + _emit_length(Length(value=mh, unit="mm")))
     else:
         page_args.append("paper: " + _q(p.media))
     page_args.append("flipped: " + ("true" if p.orientation == "landscape" else "false"))

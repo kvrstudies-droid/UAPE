@@ -395,6 +395,24 @@ class StudioUI:
                 w = ui.label(f"{label}: {state_val}").classes("text-sm")
                 self.refresh_hooks.append(lambda w=w, p=path: w.set_text(f"{label}: {get_path(self.state, p)}"))
 
+    def apply_media_preset(self, media: str) -> None:
+        from uape_layout.studio.registry import TRIM_DEFAULTS_MM
+
+        if media in TRIM_DEFAULTS_MM:
+            w, h = TRIM_DEFAULTS_MM[media]
+            self.write("page_setup", "page.trim.width", "page.trim.width", {"value": w, "unit": "mm"})
+            self.write("page_setup", "page.trim.height", "page.trim.height", {"value": h, "unit": "mm"})
+        if media == "mobile":
+            for cid, val in (
+                ("page.margin.top", {"value": 8.0, "unit": "mm"}),
+                ("page.margin.bottom", {"value": 8.0, "unit": "mm"}),
+                ("page.margin.inside", {"value": 7.0, "unit": "mm"}),
+                ("page.margin.outside", {"value": 7.0, "unit": "mm"}),
+                ("page.margin.gutter", {"value": 0.0, "unit": "mm"}),
+                ("typography.font.size", {"value": 9.5, "unit": "pt"}),
+            ):
+                self.write("page_setup", cid, cid, val)
+
     # ==================================================================
     # TAB 1 — Page Setup (P3 rebuild: single-column grouped sections)
     # ==================================================================
@@ -408,11 +426,7 @@ class StudioUI:
             return hook
 
         def _on_media(v):
-            from uape_layout.studio.registry import TRIM_DEFAULTS_MM
-            if v in TRIM_DEFAULTS_MM:
-                w, h = TRIM_DEFAULTS_MM[v]
-                self.write("page_setup", "page.trim.width", "page.trim.width", {"value": w, "unit": "mm"})
-                self.write("page_setup", "page.trim.height", "page.trim.height", {"value": h, "unit": "mm"})
+            self.apply_media_preset(v)
 
         def _on_bleed_preset(v):
             val = {"none": 0.0, "standard": 3.175}.get(v)
