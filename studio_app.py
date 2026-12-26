@@ -33,11 +33,13 @@ class _RefreshHooks(list):
 
     def append(self, hook):  # noqa: D102
         super().append((ui.context.client, hook))
+from uape_layout.resources import default_data_dir
 from uape_layout.studio.state import StudioState, get_path
 
 CONTROLS_BY_ID = {c.control_id: c for c in CONTROLS}
-EXPORT_DIR = Path("studio-exports")
-IMPORT_DIR = Path(".cache/studio-imports")
+_DATA_DIR = default_data_dir("UAPE-Studio")
+EXPORT_DIR = _DATA_DIR / "studio-exports"
+IMPORT_DIR = _DATA_DIR / ".cache" / "studio-imports"
 
 
 def _svg_uri(svg: str) -> str:
@@ -48,7 +50,9 @@ def _svg_uri(svg: str) -> str:
 
 class StudioUI:
     def __init__(self, adapter: Optional[OperatorStateAdapter] = None):
-        self.adapter = adapter or OperatorStateAdapter(state_path=Path("studio-state.json"))
+        self.adapter = adapter or OperatorStateAdapter(
+            state_path=default_data_dir("UAPE-Studio") / "studio-state.json"
+        )
         self.adapter.load_state()
         self.refresh_hooks = _RefreshHooks()
         self.tab_switch = lambda name: None  # register_pages wires real tab navigation
@@ -555,7 +559,7 @@ class StudioUI:
                 self.bind(self, "import.collision_policy")
                 self.bind(self, "import.link_extraction.enabled")
             self.bind(self, "import.link_extraction.schemes")
-            upload = ui.upload(multiple=True, label="Queue import files (Markdown / Typst / HTML / JSON)",
+            upload = ui.upload(multiple=True, label="Queue import files (Markdown / DOCX / CSV / XLSX / Typst / HTML / JSON)",
                                auto_upload=True).classes("w-full max-w-xl")
             sources_box = ui.column().classes("w-full")
             report = ui.column().classes("w-full")
@@ -1035,7 +1039,11 @@ class StudioUI:
                 source = build_typst_source(self.state, out["resolved"])
                 pdfa = bool(self.state.doc_meta.pdfa or self.state.publish.export_format == "pdfa-2u")
                 page_num = max(1, int(self.state.preview.page))
-                compile_key = (source, pdfa)
+                sources_key = tuple(
+                    (s.get("name"), s.get("path"), s.get("content"), s.get("data_b64"))
+                    for s in self.state.import_.sources
+                )
+                compile_key = (source, pdfa, sources_key)
                 cached_pdf = EXPORT_DIR / "preview.pdf"
                 already_compiled = compile_state["last_key"] == compile_key and cached_pdf.exists()
 
@@ -1096,18 +1104,19 @@ class StudioUI:
                 def _compile_sync() -> bytes:
                     import tempfile
 
-                    from uape_layout.studio.render import compile_typst_pdf
-
                     with tempfile.TemporaryDirectory(prefix="uape-preview-") as tmpdir:
-                        typ_path = Path(tmpdir) / "preview.typ"
-                        typ_path.write_text(source, encoding="utf-8")
-                        return compile_typst_pdf(typ_path, pdfa=pdfa)
+                        pdf_bytes, _qa = render_studio_document_pdf(
+                            self.state,
+                            out["resolved"],
+                            Path(tmpdir) / "preview.pdf",
+                        )
+                        return pdf_bytes
 
                 def _write_pdf_atomic(pdf_bytes: bytes) -> None:
                     import os
                     import tempfile
 
-                    EXPORT_DIR.mkdir(exist_ok=True)
+                    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
                     fd, tmp_name = tempfile.mkstemp(prefix="preview-", suffix=".pdf.tmp", dir=EXPORT_DIR)
                     try:
                         with os.fdopen(fd, "wb") as fh:
@@ -1243,14 +1252,11 @@ class StudioUI:
                                 html_doc = build_html_export(out)
                                 target.write_text(html_doc, encoding="utf-8")
                             else:
-                                from uape_layout.studio.render import compile_typst_pdf
-
-                                source = build_typst_source(self.state, out["resolved"])
-                                typ_path = target.with_suffix(".typ")
-                                typ_path.write_text(source, encoding="utf-8")
-                                pdfa = bool(fmt == "pdfa-2u" or self.state.doc_meta.pdfa)
-                                pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
-                                target.write_bytes(pdf_bytes)
+                                _pdf_bytes, _qa = render_studio_document_pdf(
+                                    self.state,
+                                    out["resolved"],
+                                    target,
+                                )
                             idem_key = out_idempotency_key(self.state)
                             payload = {
                                 "export_format": fmt,
@@ -1500,6 +1506,99 @@ def build_typst_source(state: StudioState, resolved: Dict[str, Any]) -> str:
     return emit_typst_source(state, resolved)
 
 
+_CONTENT_EXTENSIONS = frozenset({".md", ".markdown", ".docx", ".csv", ".xlsx", ".json"})
+
+
+def _materialize_content_sources(sources: List[Dict[str, Any]], staging_dir: Path) -> List[Path]:
+    """Resolve or materialize imported content sources (.md/.docx/.csv/.xlsx/.json)
+    into ``staging_dir`` for ``collect_blocks_from_files``."""
+    import base64
+
+    paths: List[Path] = []
+    for idx, s in enumerate(sources):
+        raw_name = str(s.get("name") or s.get("path") or "")
+        safe_name = Path(raw_name.replace("\\", "/")).name
+        if not safe_name or safe_name in (".", ".."):
+            continue
+        suffix = Path(safe_name).suffix.lower()
+        if suffix not in _CONTENT_EXTENSIONS:
+            continue
+        norm_suffix = ".md" if suffix == ".markdown" else suffix
+        src_path = s.get("path")
+        if src_path is not None:
+            p = Path(src_path)
+            if p.is_symlink() or not p.is_file():
+                continue
+            if norm_suffix == suffix:
+                paths.append(p)
+            else:
+                staging_dir.mkdir(parents=True, exist_ok=True)
+                dest = staging_dir / f"{idx:03d}_{Path(safe_name).stem}{norm_suffix}"
+                dest.write_bytes(p.read_bytes())
+                paths.append(dest)
+            continue
+        raw_bytes: Optional[bytes] = None
+        if s.get("data") is not None:
+            raw_bytes = bytes(s["data"])
+        elif s.get("data_b64") is not None:
+            raw_bytes = base64.b64decode(s["data_b64"], validate=True)
+        elif s.get("content") is not None:
+            raw_bytes = str(s["content"]).encode("utf-8")
+        if raw_bytes is None:
+            continue
+        staging_dir.mkdir(parents=True, exist_ok=True)
+        dest = staging_dir / f"{idx:03d}_{Path(safe_name).stem}{norm_suffix}"
+        dest.write_bytes(raw_bytes)
+        paths.append(dest)
+    return paths
+
+
+def render_studio_document_pdf(
+    state: StudioState,
+    resolved: Dict[str, Any],
+    output_pdf_path: Path,
+) -> tuple[bytes, Optional[dict]]:
+    """Render full imported document PDF via ``uape_layout.pipeline`` when content
+    sources are present, falling back to metadata-only Typst compilation otherwise."""
+    import tempfile
+
+    out_pdf = Path(output_pdf_path)
+    out_pdf.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="uape-studio-render-") as tmpdir:
+        tmp = Path(tmpdir)
+        content_files = _materialize_content_sources(state.import_.sources, tmp / "sources")
+        if content_files:
+            from uape_layout.pipeline import collect_blocks_from_files, render_blocks_to_pdf
+
+            blocks, _ingested, block_files = collect_blocks_from_files(
+                content_files,
+                assets_dir=tmp / "assets",
+                figure_policy="auto",
+            )
+            title = str(resolved.get("doc_meta.title") or state.doc_meta.title or "Untitled Document")
+            page_preset = state.page.media if state.page.media != "custom" else None
+            _result, qa_report = render_blocks_to_pdf(
+                blocks,
+                out_pdf,
+                title=title,
+                page_preset=page_preset,
+                typst_root_dir=tmp / "typst_root",
+                cache_dir=tmp / "cache",
+                block_files=block_files,
+            )
+            return out_pdf.read_bytes(), qa_report
+
+        from uape_layout.studio.render import compile_typst_pdf
+
+        source = build_typst_source(state, resolved)
+        typ_path = tmp / "document.typ"
+        typ_path.write_text(source, encoding="utf-8")
+        pdfa = bool(state.doc_meta.pdfa or state.publish.export_format == "pdfa-2u")
+        pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
+        out_pdf.write_bytes(pdf_bytes)
+        return pdf_bytes, None
+
+
 def build_html_export(out: Dict[str, Any]) -> str:
     """HTML export emits ALL metadata from resolved values (every tag traced,
     HTML attributes and embedded JSON-LD escaped against script breakout)."""
@@ -1699,7 +1798,7 @@ def register_pages() -> StudioUI:
                 content={"status": "ready" if ok else "not_ready", "checks": checks},
             )
 
-    EXPORT_DIR.mkdir(exist_ok=True)
+    EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     IMPORT_DIR.mkdir(parents=True, exist_ok=True)
     app.add_static_files("/studio-files", str(EXPORT_DIR))
     return studio

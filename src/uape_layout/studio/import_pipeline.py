@@ -36,8 +36,10 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 import shutil
+import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -51,13 +53,17 @@ from .state import ValidationEntry
 
 # ---- declared limits (documented, machine-checked) ------------------------
 MAX_SOURCE_SIZE = 10 * 1024 * 1024  # 10 MB per source
-ALLOWED_FORMATS: Tuple[str, ...] = ("md", "typst", "html", "json")
+ALLOWED_FORMATS: Tuple[str, ...] = ("md", "typst", "html", "json", "docx", "csv", "xlsx")
 _FORMAT_SUFFIXES: Dict[str, Tuple[str, ...]] = {
     "md": (".md", ".markdown"),
     "typst": (".typ",),
     "html": (".html", ".htm"),
     "json": (".json",),
+    "docx": (".docx",),
+    "csv": (".csv",),
+    "xlsx": (".xlsx",),
 }
+_BINARY_FORMATS = frozenset({"docx", "xlsx"})
 # Fence languages whose blocks EXECUTE in this pipeline -> AST-guarded.
 GUARDED_FENCE_LANGS: Tuple[str, ...] = ("python", "py", "stem", "python-stem")
 ALLOWED_SCHEMES: Tuple[str, ...] = ("http", "https", "mailto", "tel")
@@ -179,14 +185,21 @@ def validate_source(source: Dict[str, Any]) -> Tuple[Optional[_Normalized], List
             file=name, reason=f"size {len(data)} exceeds MAX_SOURCE_SIZE {MAX_SOURCE_SIZE}"))
         return None, rejections
 
-    if b"\x00" in data:
-        rejections.append(ValidationEntry(file=name, reason="binary content rejected (NUL byte found)"))
-        return None, rejections
-    try:
-        text = data.decode("utf-8")  # strict — reject binary/non-UTF-8
-    except UnicodeDecodeError as exc:
-        rejections.append(ValidationEntry(file=name, reason=f"encoding is not UTF-8 ({exc.reason})"))
-        return None, rejections
+    if fmt in _BINARY_FORMATS:
+        if not zipfile.is_zipfile(io.BytesIO(data)):
+            rejections.append(ValidationEntry(
+                file=name, reason=f"corrupt or non-ZIP {fmt} payload"))
+            return None, rejections
+        text = ""
+    else:
+        if b"\x00" in data:
+            rejections.append(ValidationEntry(file=name, reason="binary content rejected (NUL byte found)"))
+            return None, rejections
+        try:
+            text = data.decode("utf-8")  # strict — reject binary/non-UTF-8
+        except UnicodeDecodeError as exc:
+            rejections.append(ValidationEntry(file=name, reason=f"encoding is not UTF-8 ({exc.reason})"))
+            return None, rejections
 
     return (_Normalized(name=name, fmt=fmt, text=text,
                         content_hash=hashlib.sha256(data).hexdigest()),

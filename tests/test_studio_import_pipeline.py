@@ -23,10 +23,10 @@ GOOD_MD = "# T\n\n[Buy](https://shop.example/offer) and [chat](https://discord.g
 
 # ---------------------------------------------------------------- file validation
 def test_format_allowlist_is_declared_and_enforced():
-    assert ALLOWED_FORMATS == ("md", "typst", "html", "json")
+    assert ALLOWED_FORMATS == ("md", "typst", "html", "json", "docx", "csv", "xlsx")
     ok, rejections = validate_source({"name": "a.md", "content": "x"})
     assert ok is not None and rejections == []
-    for name in ("a.txt", "a.exe", "a", "a.docx"):
+    for name in ("a.txt", "a.exe", "a"):
         norm, rejections = validate_source({"name": name, "content": "x"})
         assert norm is None and "allowlist" in rejections[0].reason
 
