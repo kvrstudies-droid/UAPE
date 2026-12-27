@@ -723,7 +723,9 @@ def build_plan(
     image_sha: Dict[str, str] = {}
     images: List[ImageDecision] = []
 
-    page_w = 595.28 if page.paper == "a4" else 612.0
+    from uape_layout.design_engine_geometry import resolve_page_geometry
+
+    page_w = resolve_page_geometry(page.paper).trim_w_pt
     col_w = column_width_pt or (
         page_w - page.margin_left_pt - page.margin_right_pt
     )
