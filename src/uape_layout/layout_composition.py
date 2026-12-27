@@ -444,18 +444,20 @@ def _quiet_zones(gray: np.ndarray) -> Tuple[int, int, int, int]:
 
 
 def _wcag_luminance(rgb: Tuple[int, int, int]) -> float:
-    def ch(u: int) -> float:
-        u = u / 255.0
-        return u / 12.92 if u <= 0.04045 else ((u + 0.055) / 1.055) ** 2.4
+    # CE-1.0.0 (ADR-0015): single WCAG implementation in the colour
+    # engine.  Parity-checked exact vs the former local formula
+    # (docs/verification/color-engine-2026-12-26/report.md).  PR #73
+    # review fix #1: this module's triples are 0..255 — the explicit
+    # rgb255 API, never scale-guessed 0..1 coercion.
+    from uape_layout.color_engine import relative_luminance_rgb255
 
-    r, g, b = (ch(int(x)) for x in rgb)
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return relative_luminance_rgb255(tuple(int(x) for x in rgb))
 
 
 def wcag_contrast(a: Tuple[int, int, int], b: Tuple[int, int, int]) -> float:
-    la, lb = _wcag_luminance(a), _wcag_luminance(b)
-    hi, lo = max(la, lb), min(la, lb)
-    return (hi + 0.05) / (lo + 0.05)
+    from uape_layout.color_engine import contrast_ratio_rgb255
+
+    return contrast_ratio_rgb255(a, b)
 
 
 def _hex(rgb: Iterable[int]) -> str:

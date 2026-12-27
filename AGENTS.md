@@ -22,7 +22,10 @@ This file is the content/working contract for AI agents in this repository
 3. **ADR-0002** — `docs/adr-0002-content-wrapping-contract.md` (decision gate, citation audit, open questions)
 4. **FA-1.0.0** — `contracts/font-assurance-1.0.0.md` (font provenance/coverage/PDF/determinism;
    build inputs only — never content semantics) with **ADR-0003** (`docs/adr-0003-font-assurance.md`)
-5. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
+5. **CE-1.0.0** — `contracts/color-engine-1.0.0.md` with **ADR-0015**
+   (`docs/adr-0015-automatic-color-engine.md`): automatic colour engine
+   (build inputs only — never content semantics, like FA)
+6. FICS-derived syntax rules (already compiled into `src/uape_layout/parsers/markdown_parser.py`)
 
 ## If you are authoring content for this pipeline
 
@@ -160,11 +163,30 @@ pinned in the control). Adding a defect class = new `DefectKind` +
 constructor + per-class positive/negative control + a §10 clause row in
 the contract.
 
+## If you are changing colour (`src/uape_layout/color_engine.py`)
+
+CE-1.0.0 (ADR-0015) is your gate: run
+`python -m pytest tests/test_color_engine.py -q` and
+`python scripts/color_engine_report.py --check` (exit 0), plus
+`python -m uape_layout.color_engine check`. Contract:
+`contracts/color-engine-1.0.0.md`. Rules that bite: sRGB `#RRGGBB` is the
+only interchange form (OKLCH is generation-internal, never serialised);
+there is exactly one CIEDE2000 and one WCAG implementation — `vision_critic`
+and `layout_composition` delegate, do not re-add local formulas; legacy
+presets (`okabe_ito`, `viridis_discrete`, `brand_harmonized`) are frozen
+byte-for-byte (a colour change requires a new preset name, or stem cache
+keys silently lie); colour tokens reach `master.typ` only as opt-in
+`sys.inputs.color_tokens` with the legacy literals as fallback (default
+render byte-identical — probe it before claiming otherwise); never emit
+`cmyk()` into PDF/A-2u on this pin (external Ghostscript PDF/X-3 only);
+the engine module imports stdlib only (AST-controlled). Adding a preset
+or token = registry entry + parity/invariant controls + contract clause.
+
 ## Decisions already recorded (do not re-litigate without new evidence)
 
 - **Skill locations:** the legacy project playbooks remain at
   `skills/content-wrapping-contract/SKILL.md`, `skills/font-assurance/SKILL.md`,
-  and `skills/layout-composition/SKILL.md`; they are not automatically discoverable
+  `skills/layout-composition/SKILL.md`, and `skills/color-engine/SKILL.md`; they are not automatically discoverable
   as agent skills merely because they are named `SKILL.md`. The repository governance
   workflow is registered at `.agents/skills/repo-governance/SKILL.md` for agent
   surfaces that support that project-skill location. Discovery and instruction-file

@@ -15,6 +15,10 @@ from PIL import Image
 from pydantic import BaseModel, Field
 
 from pagination_dp import PageGeometrySpec
+from uape_layout.color_engine import clash_audit as _ce_clash_audit
+from uape_layout.color_engine import ciede2000 as _ce_ciede2000
+from uape_layout.color_engine import contrast_ratio as _ce_contrast_ratio
+from uape_layout.color_engine import srgb_to_linear_channel as _ce_srgb_to_linear
 from uape_layout.figure_telemetry import FigureTelemetry
 
 # --- 1. Closed-Schema Layout Patches (Safe for Tier-1 CV or Tier-2 VLM) ---
@@ -37,7 +41,13 @@ class WidthScalePatch(BaseModel):
 class PaletteOverridePatch(BaseModel):
     op: Literal["override_palette"] = "override_palette"
     block_id: str
-    palette_preset: Literal["okabe_ito", "viridis_discrete", "brand_harmonized"]
+    palette_preset: Literal[
+        "okabe_ito",
+        "viridis_discrete",
+        "brand_harmonized",
+        "uape_categorical",
+        "uape_sequential",
+    ]
     reason: str
 
 
@@ -177,76 +187,13 @@ def ciede2000(
     lab2: Sequence[float],
 ) -> float:
     """
-    Computes exact CIEDE2000 perceptual color difference between two CIE L*a*b*
-    colors where L in [0, 100] and a, b in [-128, 127].
+    Exact CIEDE2000 perceptual colour difference (Sharma et al., 2005).
+
+    CE-1.0.0 (ADR-0015): delegates to the single implementation in
+    ``uape_layout.color_engine`` — parity-checked exact (max diff 0.0
+    over 3,000 seeded Lab pairs) against the former local transcription.
     """
-    L1, a1, b1 = float(lab1[0]), float(lab1[1]), float(lab1[2])
-    L2, a2, b2 = float(lab2[0]), float(lab2[1]), float(lab2[2])
-
-    C1 = float(np.hypot(a1, b1))
-    C2 = float(np.hypot(a2, b2))
-    C_bar = 0.5 * (C1 + C2)
-    C_bar_7 = C_bar ** 7
-    G = 0.5 * (1.0 - float(np.sqrt(C_bar_7 / (C_bar_7 + (25.0 ** 7)))))
-
-    a1_p = (1.0 + G) * a1
-    a2_p = (1.0 + G) * a2
-    C1_p = float(np.hypot(a1_p, b1))
-    C2_p = float(np.hypot(a2_p, b2))
-
-    h1_p = float(np.degrees(np.arctan2(b1, a1_p)) % 360.0) if (b1 != 0.0 or a1_p != 0.0) else 0.0
-    h2_p = float(np.degrees(np.arctan2(b2, a2_p)) % 360.0) if (b2 != 0.0 or a2_p != 0.0) else 0.0
-
-    dL_p = L2 - L1
-    dC_p = C2_p - C1_p
-
-    if C1_p * C2_p == 0.0:
-        dh_p = 0.0
-    elif abs(h2_p - h1_p) <= 180.0:
-        dh_p = h2_p - h1_p
-    elif (h2_p - h1_p) > 180.0:
-        dh_p = (h2_p - h1_p) - 360.0
-    else:
-        dh_p = (h2_p - h1_p) + 360.0
-
-    dH_p = 2.0 * float(np.sqrt(C1_p * C2_p)) * float(np.sin(np.radians(0.5 * dh_p)))
-
-    L_bar_p = 0.5 * (L1 + L2)
-    C_bar_p = 0.5 * (C1_p + C2_p)
-
-    if C1_p * C2_p == 0.0:
-        h_bar_p = h1_p + h2_p
-    elif abs(h1_p - h2_p) <= 180.0:
-        h_bar_p = 0.5 * (h1_p + h2_p)
-    elif (h1_p + h2_p) < 360.0:
-        h_bar_p = 0.5 * (h1_p + h2_p + 360.0)
-    else:
-        h_bar_p = 0.5 * (h1_p + h2_p - 360.0)
-
-    T = (
-        1.0
-        - 0.17 * float(np.cos(np.radians(h_bar_p - 30.0)))
-        + 0.24 * float(np.cos(np.radians(2.0 * h_bar_p)))
-        + 0.32 * float(np.cos(np.radians(3.0 * h_bar_p + 6.0)))
-        - 0.20 * float(np.cos(np.radians(4.0 * h_bar_p - 63.0)))
-    )
-
-    d_theta = 30.0 * float(np.exp(-(((h_bar_p - 275.0) / 25.0) ** 2)))
-    C_bar_p_7 = C_bar_p ** 7
-    R_C = 2.0 * float(np.sqrt(C_bar_p_7 / (C_bar_p_7 + (25.0 ** 7))))
-    S_L = 1.0 + (0.015 * ((L_bar_p - 50.0) ** 2)) / float(np.sqrt(20.0 + ((L_bar_p - 50.0) ** 2)))
-    S_C = 1.0 + 0.045 * C_bar_p
-    S_H = 1.0 + 0.015 * C_bar_p * T
-    R_T = -float(np.sin(np.radians(2.0 * d_theta))) * R_C
-
-    return float(
-        np.sqrt(
-            (dL_p / S_L) ** 2
-            + (dC_p / S_C) ** 2
-            + (dH_p / S_H) ** 2
-            + R_T * (dC_p / S_C) * (dH_p / S_H)
-        )
-    )
+    return _ce_ciede2000(lab1, lab2)
 
 
 # --- 3. Tier-1 Deterministic Visual & Geometric Critics ---
@@ -371,13 +318,11 @@ def audit_spread_tier1(
         bid_b, kind_b, centers_b = chromatic_figs[i + 1]
         if kind_b != "stem_plot":
             continue
-        clashes = 0
-        for ca in centers_a:
-            for cb in centers_b:
-                de = ciede2000(ca, cb)
-                if 28.0 < de < 62.0:
-                    clashes += 1
-        if clashes >= 2:
+        # CE-1.0.0: the (28, 62) band / >=2 rule now lives in the colour
+        # engine as named constants; semantics are unchanged (CE-CL-1).
+        clash_report = _ce_clash_audit(centers_a, centers_b)
+        clashes = int(clash_report["clash_count"])  # type: ignore[call-overload]
+        if clash_report["is_clash"]:
             patches.append(
                 PaletteOverridePatch(
                     block_id=bid_b,
@@ -465,19 +410,17 @@ def _text_matches(expected: str, candidates: Sequence[str]) -> bool:
 
 
 def _srgb_to_linear(value: float) -> float:
-    value = max(0.0, min(1.0, value))
-    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+    # CE-1.0.0: kept as a private alias of the colour engine (ADR-0015).
+    return _ce_srgb_to_linear(value)
 
 
 def contrast_ratio(foreground: Tuple[float, float, float], background: Tuple[float, float, float]) -> float:
-    """WCAG 2.2 relative-luminance contrast ratio (1.0 .. 21.0)."""
+    """WCAG 2.2 relative-luminance contrast ratio (1.0 .. 21.0).
 
-    def luminance(rgb: Tuple[float, float, float]) -> float:
-        r, g, b = (_srgb_to_linear(channel) for channel in rgb)
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-    lighter, darker = sorted((luminance(foreground), luminance(background)), reverse=True)
-    return (lighter + 0.05) / (darker + 0.05)
+    CE-1.0.0: delegates to ``uape_layout.color_engine.contrast_ratio``
+    (parity-checked exact vs the former local formula).
+    """
+    return _ce_contrast_ratio(foreground, background)
 
 
 def _span_color_rgb(color_int: int) -> Tuple[float, float, float]:

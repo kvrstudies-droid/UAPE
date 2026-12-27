@@ -6,6 +6,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Automatic colour engine CE-1.0.0 (ADR-0015): single stdlib-only engine
+  (`src/uape_layout/color_engine.py`) — sRGB interchange, OKLCH generation with
+  gamut mapping, exact CIEDE2000 + WCAG 2.2 audit, Machado CVD simulation,
+  generated categorical/sequential/diverging palettes (`uape_*` presets),
+  automatic document themes via opt-in `master.typ` tokens. Legacy STEM presets
+  frozen byte-for-byte; `vision_critic`/`layout_composition` formulas delegate
+  (exact parity). Default render byte-identical (SHA-256 probe); evidence bundle
+  in `docs/verification/color-engine-2026-12-26/`, controls in
+  `tests/test_color_engine.py`.
 - v3 universal 0-to-shipment methodology staged in `.agents-proposed/`:
   - Approved design spec & implementation plan (`docs/specs/`, `docs/plans/`).
   - 6 sequential gates, 11 canonical tool-isolated roles (22 regenerated dual-harness adapters), and 16 engineering lenses.

@@ -14,6 +14,9 @@ from shapely.geometry.base import BaseGeometry
 
 from uape_layout.contour_engine import ContourExtractionEngine
 from uape_layout.rendering_harness import FigureLayoutError, audit_png, audit_svg
+from uape_layout.color_engine import ThemeTokens as _CeThemeTokens
+from uape_layout.color_engine import contrast_ratio as _ce_contrast_ratio
+from uape_layout.color_engine import hex_to_rgb01 as _ce_hex_to_rgb01
 
 
 class CardLayoutError(FigureLayoutError):
@@ -48,6 +51,42 @@ class CardSpec:
             values = getattr(self, name)
             if len(values) != 3 or any(not math.isfinite(value) or not 0 <= value <= 1 for value in values):
                 raise CardLayoutError(f"Card {name} must contain three finite values between 0 and 1.")
+
+    @classmethod
+    def from_engine_theme(cls, theme: object, **overrides: object) -> "CardSpec":
+        """Build a card spec from a CE-1.0.0 ``ThemeTokens`` (or its dict):
+        paper→bg, ink→text, accent→accent.  Cairo consumes 0..1 floats;
+        the engine remains the single colour source (ADR-0015)."""
+        if isinstance(theme, _CeThemeTokens):
+            tokens = theme.to_typst_dict()
+        elif isinstance(theme, dict):
+            tokens = theme
+        else:
+            raise CardLayoutError(f"from_engine_theme needs ThemeTokens or dict, got {type(theme).__name__}")
+        try:
+            mapped = {
+                "bg_rgb": _ce_hex_to_rgb01(tokens["paper"]),
+                "text_rgb": _ce_hex_to_rgb01(tokens["ink"]),
+                "accent_rgb": _ce_hex_to_rgb01(tokens["accent"]),
+            }
+        except KeyError as exc:
+            raise CardLayoutError(f"theme tokens missing required key: {exc}") from exc
+        mapped.update(overrides)  # type: ignore[arg-type]
+        return cls(**mapped)  # type: ignore[arg-type]
+
+
+def card_contrast_report(spec: CardSpec) -> dict:
+    """WCAG contrast facts for a card spec (CE-1.0.0 advisory).
+
+    Advisory by design: ``CardSpec.__post_init__`` validation is
+    unchanged (existing cards must not break), but new callers can gate
+    on this report — text and accent both >= 4.5:1 on the background is
+    the studio/card acceptance floor used in ADR-0015.
+    """
+    return {
+        "text_on_bg": round(_ce_contrast_ratio(spec.text_rgb, spec.bg_rgb), 4),
+        "accent_on_bg": round(_ce_contrast_ratio(spec.accent_rgb, spec.bg_rgb), 4),
+    }
 
 
 class HarfBuzzCairoCardRenderer:
