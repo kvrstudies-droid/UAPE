@@ -841,7 +841,9 @@ def _venn_code(ir: VennIR) -> str:
     def polar(distance: float, angle: float) -> Tuple[float, float]:
         return (distance * math.cos(math.radians(angle)), distance * math.sin(math.radians(angle)))
 
-    colours = ["#0072B2", "#D55E00", "#009E73"]
+    from uape_layout.color_engine import VENN_COLOURS
+
+    colours = list(VENN_COLOURS)
     lines = ["fig, ax = plt.subplots(figsize=(4.6, 4.2))"]
     centres = {}
     for s, angle, colour in zip(sets, angles, colours):

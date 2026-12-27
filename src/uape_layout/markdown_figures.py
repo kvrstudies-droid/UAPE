@@ -21,6 +21,21 @@ import typst
 import yaml
 
 from uape_layout.rendering_harness import FigureLayoutError, FigureRenderError, FigureSpecError, audit_svg
+from uape_layout.color_engine import (
+    LEGACY_FIGURE_TOKENS as _LEGACY_FIGURE_TOKENS,
+)
+from uape_layout.color_engine import ColorEngineError as _ColorEngineError
+from uape_layout.color_engine import normalize_hex as _ce_normalize_hex
+
+# CE-1.0.0 (ADR-0015): legacy figure literals now live in the colour
+# engine (frozen byte-for-byte); these aliases keep call sites readable.
+_FIG_TEXT = _LEGACY_FIGURE_TOKENS["figure_text"]
+_FIG_AXIS = _LEGACY_FIGURE_TOKENS["axis"]
+_FIG_LABEL = _LEGACY_FIGURE_TOKENS["label"]
+_FIG_GRID = _LEGACY_FIGURE_TOKENS["grid"]
+_FIG_NODE_FILL = _LEGACY_FIGURE_TOKENS["node_fill"]
+_FIG_NODE_STROKE = _LEGACY_FIGURE_TOKENS["node_stroke"]
+_FIG_VEGA_BAR = _LEGACY_FIGURE_TOKENS["vega_bar"]
 from uape_layout.schema import DocumentBlock, ListNode, ParagraphNode, TableCell, TableNode, TextSpan
 
 SVG_DATA_PREFIX = "data:image/svg+xml,"
@@ -155,7 +170,7 @@ def _text_at(
     height: float,
     text: str,
     size: float = 9.0,
-    fill: str = "#17324D",
+    fill: str = _FIG_TEXT,
 ) -> str:
     return (
         f'#place(top + left, dx: {_number(x)}pt, dy: {_number(y)}pt)['
@@ -268,7 +283,7 @@ def _preflight_text(
         raise FigureRenderError(f"Typst label preflight failed: {exc}") from exc
 
 
-def _line(x1: float, y1: float, x2: float, y2: float, color: str = "#486982", width: float = 1.0) -> str:
+def _line(x1: float, y1: float, x2: float, y2: float, color: str = _FIG_AXIS, width: float = 1.0) -> str:
     return (
         f'#place(top + left, dx: {_number(x1)}pt, dy: {_number(y1)}pt)['
         f'#line(start: (0pt, 0pt), end: ({_number(x2 - x1)}pt, {_number(y2 - y1)}pt), '
@@ -276,7 +291,7 @@ def _line(x1: float, y1: float, x2: float, y2: float, color: str = "#486982", wi
     )
 
 
-def _polyline(points: Sequence[Tuple[float, float]], color: str = "#486982", width: float = 1.15) -> str:
+def _polyline(points: Sequence[Tuple[float, float]], color: str = _FIG_AXIS, width: float = 1.15) -> str:
     commands = [f'curve.move(({_number(points[0][0])}pt, {_number(points[0][1])}pt))']
     commands.extend(
         f'curve.line(({_number(x)}pt, {_number(y)}pt))' for x, y in points[1:]
@@ -716,14 +731,14 @@ def _fletcher(code: str, paths: List[str]) -> Tuple[str, float, str]:
         elements.append(_polyline(route.arrow))
         if route.label_box:
             box = route.label_box
-            elements.append(_text_at(box.x, box.y, box.width, box.height, route.label, size=8.5, fill="#34536E"))
+            elements.append(_text_at(box.x, box.y, box.width, box.height, route.label, size=8.5, fill=_FIG_LABEL))
             placements.append((route.label, box.width, box.height, 8.5))
     for node_id, label in spec.nodes.items():
         box = geometry.nodes[node_id]
         elements.append(
             f'#place(top + left, dx: {_number(box.x)}pt, dy: {_number(box.y)}pt)['
             f'#rect(width: {_number(box.width)}pt, height: {_number(box.height)}pt, radius: 5pt, '
-            f'fill: rgb("#EAF2F8"), stroke: 1pt + rgb("#2B5D88")'
+            f'fill: rgb("{_FIG_NODE_FILL}"), stroke: 1pt + rgb("{_FIG_NODE_STROKE}")'
             ')]'
         )
         elements.append(_text_at(box.x + 5, box.y + 2, box.width - 10, box.height - 4, label, size=9.5))
@@ -807,9 +822,11 @@ def parse_vega_lite(code: str) -> VegaSpec:
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
                 raise FigureSpecError(f"Vega-Lite {key} must be a finite non-negative number.")
             radii[key] = float(value)
-    color = mark.get("color", "#2B6CB0")
-    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-        raise FigureSpecError("Vega-Lite bar color must be a six-digit hex color.")
+    color = mark.get("color", _FIG_VEGA_BAR)
+    try:
+        _ce_normalize_hex(color)  # CE-1.0.0: engine owns hex validation (value preserved verbatim)
+    except _ColorEngineError:
+        raise FigureSpecError("Vega-Lite bar color must be a six-digit hex color.") from None
     title = spec.get("title", "")
     description = spec.get("description", "")
     if not isinstance(title, str) or not isinstance(description, str):
@@ -935,10 +952,10 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         label(plot_x, 1 + title_h, plot_w, y_title_h, spec.y_title, 8.5)
         for tick, text in zip(ticks, tick_labels):
             y_pos = plot_y + plot_h - (tick - low) * unit
-            elements.append(_line(plot_x, y_pos, plot_x + plot_w, y_pos, color="#D8E1EA", width=0.45))
-            label(5, y_pos - 7, tick_width, 14, text, 7.5, fill="#34536E")
-        elements.append(_line(plot_x, plot_y, plot_x, plot_y + plot_h, color="#486982", width=0.8))
-        elements.append(_line(plot_x, baseline, plot_x + plot_w, baseline, color="#486982", width=0.8))
+            elements.append(_line(plot_x, y_pos, plot_x + plot_w, y_pos, color=_FIG_GRID, width=0.45))
+            label(5, y_pos - 7, tick_width, 14, text, 7.5, fill=_FIG_LABEL)
+        elements.append(_line(plot_x, plot_y, plot_x, plot_y + plot_h, color=_FIG_AXIS, width=0.8))
+        elements.append(_line(plot_x, baseline, plot_x + plot_w, baseline, color=_FIG_AXIS, width=0.8))
         bar_w = min(42.0, slot * 0.58)
         for idx, ((category, value), text) in enumerate(zip(spec.rows, value_labels)):
             center = plot_x + slot * (idx + 0.5)
@@ -1007,10 +1024,10 @@ def _vega_lite(code: str, paths: List[str]) -> Tuple[str, float, str]:
         label(4, 1 + title_h, content_w, y_title_h, spec.y_title, 8.5)
         for tick, text in zip(ticks, tick_labels):
             x_pos = plot_x_h + (tick - low) * unit
-            elements.append(_line(x_pos, plot_y, x_pos, plot_y + plot_h, color="#D8E1EA", width=0.45))
-            label(x_pos - tick_width / 2, plot_y + plot_h + 5, tick_width, 14, text, 7.5, fill="#34536E")
-        elements.append(_line(plot_x_h, plot_y, plot_x_h, plot_y + plot_h, color="#486982", width=0.8))
-        elements.append(_line(zero_x, plot_y, zero_x, plot_y + plot_h, color="#486982", width=0.8))
+            elements.append(_line(x_pos, plot_y, x_pos, plot_y + plot_h, color=_FIG_GRID, width=0.45))
+            label(x_pos - tick_width / 2, plot_y + plot_h + 5, tick_width, 14, text, 7.5, fill=_FIG_LABEL)
+        elements.append(_line(plot_x_h, plot_y, plot_x_h, plot_y + plot_h, color=_FIG_AXIS, width=0.8))
+        elements.append(_line(zero_x, plot_y, zero_x, plot_y + plot_h, color=_FIG_AXIS, width=0.8))
         thickness = min(42.0, pitch * 0.58)
         for idx, ((category, value), text) in enumerate(zip(spec.rows, value_labels)):
             row_top = plot_y + pitch * idx

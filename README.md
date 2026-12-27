@@ -10,6 +10,8 @@ Figure-specific implementation details, the FIG-CANOV-01 incident explanation, p
 
 The markdown ingestion contract decision (FICS partial adoption: raw-HTML and `:::`-fence fail-fast lints, math/currency conformance vectors, rejected clauses, and non-claims) is recorded in [ADR-0001](docs/ingestion-contract-decision.md).
 
+The **automatic colour engine CE-1.0.0** (ADR-0015, `contracts/color-engine-1.0.0.md`, `src/uape_layout/color_engine.py`) is the single colour source for STEM presets, figure literals, the Tier-1 clash audit, LCC text-colour choice, card colours and optional `master.typ` theme tokens: sRGB hex interchange, OKLCH generation, CIEDE2000/WCAG audit, simulated colour-vision-deficiency safety, frozen legacy presets, and a byte-identical default render (evidence: `docs/verification/color-engine-2026-12-26/`).
+
 External LLM content authors deliver JSON envelopes under the **Content Wrapping Contract CWC v1.0.0**: decision [ADR-0002](docs/adr-0002-content-wrapping-contract.md) · normative contract [contracts/content-wrapping-1.0.0.md](contracts/content-wrapping-1.0.0.md) · schema `contracts/content-wrapping-1.0.0.schema.json` · authoring kit [contracts/content-wrapping-authoring-kit.md](contracts/content-wrapping-authoring-kit.md) · validator `python -m uape_layout.content_wrapping validate <file>` (exit 0 accept / 1 reject / 2 quarantine / 3 could-not-evaluate).
 
 `uape-layout-engine` is a deterministic, multi-stage document composition and archival publishing pipeline built in Python and Typst (`v0.15+`).

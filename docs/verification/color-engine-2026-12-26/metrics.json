@@ -1,0 +1,686 @@
+{
+  "card_legacy_defaults_contrast": {
+    "accent_on_bg": 7.1114,
+    "text_on_bg": 16.0693
+  },
+  "cmyk_risk_counts": {
+    "brand_harmonized": 1,
+    "okabe_ito": 0,
+    "uape_categorical": 0,
+    "uape_diverging": 0,
+    "uape_sequential": 0,
+    "viridis_discrete": 1
+  },
+  "dark_paper_theme": {
+    "accent": "#0072B2",
+    "accent_ink": "#FFFFFF",
+    "categorical": [
+      "#D86164",
+      "#835A00",
+      "#67AD4C",
+      "#076F6F",
+      "#427FD8",
+      "#924DA6"
+    ],
+    "danger": "#C62828",
+    "danger_ink": "#FFFFFF",
+    "danger_tint": "#271513",
+    "diverging": [
+      "#834C00",
+      "#B57B41",
+      "#D9B28E",
+      "#E8EFF9",
+      "#96C0E3",
+      "#4D90C3",
+      "#006096"
+    ],
+    "engine_version": "1.0.0",
+    "ink": "#DAE6F1",
+    "line": "#363B3F",
+    "muted": "#747F89",
+    "paper": "#111418",
+    "preset": "auto",
+    "sequential": [
+      "#FFCAB3",
+      "#D4B53E",
+      "#55B052",
+      "#008D89",
+      "#006496",
+      "#433675"
+    ],
+    "tint": "#101C25"
+  },
+  "dark_paper_theme_audit": {
+    "accent_ink_on_accent": 5.1854,
+    "accent_on_paper": 3.5616,
+    "categorical": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2407,
+        0.1214,
+        0.3329,
+        0.1256,
+        0.2129,
+        0.1417
+      ],
+      "min_contrast_on_paper": 3.0143,
+      "min_delta_e_deutan": 14.9528,
+      "min_delta_e_normal": 27.9219,
+      "min_delta_e_protan": 14.3523,
+      "min_delta_e_tritan": 13.2926,
+      "n": 6,
+      "palette": [
+        "#D86164",
+        "#835A00",
+        "#67AD4C",
+        "#076F6F",
+        "#427FD8",
+        "#924DA6"
+      ]
+    },
+    "danger_ink_on_danger": 5.622,
+    "diverging": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.0999,
+        0.2437,
+        0.4855,
+        0.8573,
+        0.4973,
+        0.2546,
+        0.1057
+      ],
+      "min_contrast_on_paper": 2.6373,
+      "min_delta_e_deutan": 12.693,
+      "min_delta_e_normal": 15.385,
+      "min_delta_e_protan": 13.3808,
+      "min_delta_e_tritan": 12.017,
+      "n": 7,
+      "palette": [
+        "#834C00",
+        "#B57B41",
+        "#D9B28E",
+        "#E8EFF9",
+        "#96C0E3",
+        "#4D90C3",
+        "#006096"
+      ]
+    },
+    "engine_version": "1.0.0",
+    "errors": [],
+    "ink_on_danger_tint": 13.7746,
+    "ink_on_paper": 14.5723,
+    "ink_on_tint": 13.6396,
+    "muted_on_paper": 4.52,
+    "ok": true,
+    "preset": "auto",
+    "sequential": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": true,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.6676,
+        0.4739,
+        0.3359,
+        0.2086,
+        0.1132,
+        0.0512
+      ],
+      "min_contrast_on_paper": 1.7793,
+      "min_delta_e_deutan": 8.3173,
+      "min_delta_e_normal": 22.6874,
+      "min_delta_e_protan": 6.8562,
+      "min_delta_e_tritan": 3.1824,
+      "n": 6,
+      "palette": [
+        "#FFCAB3",
+        "#D4B53E",
+        "#55B052",
+        "#008D89",
+        "#006496",
+        "#433675"
+      ]
+    }
+  },
+  "dark_paper_theme_ok": true,
+  "default_theme": {
+    "accent": "#0072B2",
+    "accent_ink": "#FFFFFF",
+    "categorical": [
+      "#D86069",
+      "#674600",
+      "#699E32",
+      "#005F61",
+      "#3673CB",
+      "#854299"
+    ],
+    "danger": "#C62828",
+    "danger_ink": "#FFFFFF",
+    "danger_tint": "#FFEDEB",
+    "diverging": [
+      "#834C00",
+      "#B57B41",
+      "#D9B28E",
+      "#F2EEE3",
+      "#96C0E3",
+      "#4D90C3",
+      "#006096"
+    ],
+    "engine_version": "1.0.0",
+    "ink": "#081018",
+    "line": "#B2B8BD",
+    "muted": "#66717C",
+    "paper": "#FFFFFF",
+    "preset": "auto",
+    "sequential": [
+      "#100030",
+      "#00324F",
+      "#006260",
+      "#389437",
+      "#C6A72B",
+      "#FFCAB3"
+    ],
+    "tint": "#E7F4FF"
+  },
+  "default_theme_audit": {
+    "accent_ink_on_accent": 5.1854,
+    "accent_on_paper": 5.1854,
+    "categorical": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2398,
+        0.0726,
+        0.2769,
+        0.0905,
+        0.1736,
+        0.1118
+      ],
+      "min_contrast_on_paper": 3.2123,
+      "min_delta_e_deutan": 15.5001,
+      "min_delta_e_normal": 26.8985,
+      "min_delta_e_protan": 15.5011,
+      "min_delta_e_tritan": 8.4084,
+      "n": 6,
+      "palette": [
+        "#D86069",
+        "#674600",
+        "#699E32",
+        "#005F61",
+        "#3673CB",
+        "#854299"
+      ]
+    },
+    "danger_ink_on_danger": 5.622,
+    "diverging": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.0999,
+        0.2437,
+        0.4855,
+        0.8557,
+        0.4973,
+        0.2546,
+        0.1057
+      ],
+      "min_contrast_on_paper": 1.1593,
+      "min_delta_e_deutan": 12.693,
+      "min_delta_e_normal": 15.385,
+      "min_delta_e_protan": 13.3808,
+      "min_delta_e_tritan": 12.017,
+      "n": 7,
+      "palette": [
+        "#834C00",
+        "#B57B41",
+        "#D9B28E",
+        "#F2EEE3",
+        "#96C0E3",
+        "#4D90C3",
+        "#006096"
+      ]
+    },
+    "engine_version": "1.0.0",
+    "errors": [],
+    "ink_on_danger_tint": 16.914,
+    "ink_on_paper": 19.1321,
+    "ink_on_tint": 17.1115,
+    "muted_on_paper": 4.9786,
+    "ok": true,
+    "preset": "auto",
+    "sequential": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": true,
+      "luminances": [
+        0.0032,
+        0.0285,
+        0.0958,
+        0.223,
+        0.3982,
+        0.6676
+      ],
+      "min_contrast_on_paper": 1.4633,
+      "min_delta_e_deutan": 8.2659,
+      "min_delta_e_normal": 18.4319,
+      "min_delta_e_protan": 7.3485,
+      "min_delta_e_tritan": 7.5377,
+      "n": 6,
+      "palette": [
+        "#100030",
+        "#00324F",
+        "#006260",
+        "#389437",
+        "#C6A72B",
+        "#FFCAB3"
+      ]
+    }
+  },
+  "engine_version": "1.0.0",
+  "generated_categorical": {
+    "10": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2407,
+        0.1171,
+        0.2599,
+        0.0902,
+        0.2344,
+        0.132,
+        0.2701,
+        0.0805,
+        0.1996,
+        0.1103
+      ],
+      "min_contrast_on_paper": 3.2802,
+      "min_delta_e_deutan": 7.6986,
+      "min_delta_e_normal": 17.8853,
+      "min_delta_e_protan": 7.5975,
+      "min_delta_e_tritan": 3.5109,
+      "n": 10,
+      "palette": [
+        "#D76074",
+        "#984B00",
+        "#AB8700",
+        "#435D00",
+        "#009867",
+        "#007270",
+        "#0098D0",
+        "#3448A4",
+        "#9765C6",
+        "#99387B"
+      ]
+    },
+    "12": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2307,
+        0.1014,
+        0.2635,
+        0.0782,
+        0.1987,
+        0.1107,
+        0.2881,
+        0.099,
+        0.2074,
+        0.1257,
+        0.2719,
+        0.0925
+      ],
+      "min_contrast_on_paper": 3.106,
+      "min_delta_e_deutan": 6.493,
+      "min_delta_e_normal": 16.2556,
+      "min_delta_e_protan": 7.254,
+      "min_delta_e_tritan": 5.4132,
+      "n": 12,
+      "palette": [
+        "#00948C",
+        "#006372",
+        "#2F91E2",
+        "#4343A2",
+        "#9964C4",
+        "#963A80",
+        "#E36C87",
+        "#A03317",
+        "#B36E00",
+        "#736300",
+        "#7D9913",
+        "#00633C"
+      ]
+    },
+    "2": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": true,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2984,
+        0.0696
+      ],
+      "min_contrast_on_paper": 3.0142,
+      "min_delta_e_deutan": 73.243,
+      "min_delta_e_normal": 64.7534,
+      "min_delta_e_protan": 71.2483,
+      "min_delta_e_tritan": 46.1459,
+      "n": 2,
+      "palette": [
+        "#B88F00",
+        "#2B439D"
+      ]
+    },
+    "4": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2594,
+        0.1339,
+        0.2559,
+        0.0548
+      ],
+      "min_contrast_on_paper": 3.3941,
+      "min_delta_e_deutan": 22.5029,
+      "min_delta_e_normal": 37.4265,
+      "min_delta_e_protan": 22.8567,
+      "min_delta_e_tritan": 13.8456,
+      "n": 4,
+      "palette": [
+        "#B48300",
+        "#007463",
+        "#6586E7",
+        "#7E1350"
+      ]
+    },
+    "6": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.2398,
+        0.0726,
+        0.2769,
+        0.0905,
+        0.1736,
+        0.1118
+      ],
+      "min_contrast_on_paper": 3.2123,
+      "min_delta_e_deutan": 15.5001,
+      "min_delta_e_normal": 26.8985,
+      "min_delta_e_protan": 15.5011,
+      "min_delta_e_tritan": 8.4084,
+      "n": 6,
+      "palette": [
+        "#D86069",
+        "#674600",
+        "#699E32",
+        "#005F61",
+        "#3673CB",
+        "#854299"
+      ]
+    },
+    "8": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.1881,
+        0.1339,
+        0.2729,
+        0.0807,
+        0.1987,
+        0.1105,
+        0.2948,
+        0.0631
+      ],
+      "min_contrast_on_paper": 3.045,
+      "min_delta_e_deutan": 10.8484,
+      "min_delta_e_normal": 20.4543,
+      "min_delta_e_protan": 10.8706,
+      "min_delta_e_tritan": 9.9952,
+      "n": 8,
+      "palette": [
+        "#3F8827",
+        "#007463",
+        "#009BC1",
+        "#3049A4",
+        "#9F62BF",
+        "#A3345E",
+        "#E37545",
+        "#5A4400"
+      ]
+    }
+  },
+  "generated_sequential_grayscale": {
+    "12": true,
+    "3": true,
+    "5": true,
+    "7": true,
+    "9": true
+  },
+  "known_answers": {
+    "ciede2000_achromatic_50_60": 9.4706,
+    "ciede2000_sharma_close_pair": 0.8893,
+    "contrast_repair_midgrey": "#060606",
+    "red_lab": [
+      53.2371,
+      80.0882,
+      67.1996
+    ],
+    "red_oklch": [
+      0.627955,
+      0.257683,
+      29.233885
+    ],
+    "wcag_767676_on_white": 4.5422,
+    "wcag_777777_on_white": 4.4781,
+    "wcag_rgb255_near_black_vs_black": 1.0061
+  },
+  "legacy_clash_stage5_vectors": {
+    "clash_count": 3,
+    "clash_pairs": [
+      [
+        0,
+        1,
+        45.8513
+      ],
+      [
+        1,
+        0,
+        52.0828
+      ],
+      [
+        1,
+        1,
+        31.6759
+      ]
+    ],
+    "duplicate_count": 0,
+    "duplicate_pairs": [],
+    "is_clash": true
+  },
+  "presets": {
+    "brand_harmonized": {
+      "cmyk_gamut_risk_advisory": [
+        "#E7298A"
+      ],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.0366,
+        0.17,
+        0.2294,
+        0.1862,
+        0.3019,
+        0.2041
+      ],
+      "min_contrast_on_paper": 2.9837,
+      "min_delta_e_deutan": 8.3567,
+      "min_delta_e_normal": 24.2028,
+      "min_delta_e_protan": 10.9052,
+      "min_delta_e_tritan": 10.8787,
+      "n": 6,
+      "palette": [
+        "#1B365D",
+        "#008080",
+        "#D95F02",
+        "#7570B3",
+        "#66A61E",
+        "#E7298A"
+      ]
+    },
+    "okabe_ito": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.4162,
+        0.405,
+        0.2569,
+        0.7441,
+        0.1525,
+        0.2215,
+        0.293,
+        0.0
+      ],
+      "min_contrast_on_paper": 1.3223,
+      "min_delta_e_deutan": 6.7148,
+      "min_delta_e_normal": 21.7241,
+      "min_delta_e_protan": 7.7986,
+      "min_delta_e_tritan": 6.3583,
+      "n": 8,
+      "palette": [
+        "#E69F00",
+        "#56B4E9",
+        "#009E73",
+        "#F0E442",
+        "#0072B2",
+        "#D55E00",
+        "#CC79A7",
+        "#000000"
+      ]
+    },
+    "uape_categorical": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.1881,
+        0.1339,
+        0.2729,
+        0.0807,
+        0.1987,
+        0.1105,
+        0.2948,
+        0.0631
+      ],
+      "min_contrast_on_paper": 3.045,
+      "min_delta_e_deutan": 10.8484,
+      "min_delta_e_normal": 20.4543,
+      "min_delta_e_protan": 10.8706,
+      "min_delta_e_tritan": 9.9952,
+      "n": 8,
+      "palette": [
+        "#3F8827",
+        "#007463",
+        "#009BC1",
+        "#3049A4",
+        "#9F62BF",
+        "#A3345E",
+        "#E37545",
+        "#5A4400"
+      ]
+    },
+    "uape_diverging": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": false,
+      "luminances": [
+        0.0999,
+        0.2437,
+        0.4855,
+        0.8557,
+        0.4973,
+        0.2546,
+        0.1057
+      ],
+      "min_contrast_on_paper": 1.1593,
+      "min_delta_e_deutan": 12.693,
+      "min_delta_e_normal": 15.385,
+      "min_delta_e_protan": 13.3808,
+      "min_delta_e_tritan": 12.017,
+      "n": 7,
+      "palette": [
+        "#834C00",
+        "#B57B41",
+        "#D9B28E",
+        "#F2EEE3",
+        "#96C0E3",
+        "#4D90C3",
+        "#006096"
+      ]
+    },
+    "uape_sequential": {
+      "cmyk_gamut_risk_advisory": [],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": true,
+      "luminances": [
+        0.0032,
+        0.0285,
+        0.0958,
+        0.223,
+        0.3982,
+        0.6676
+      ],
+      "min_contrast_on_paper": 1.4633,
+      "min_delta_e_deutan": 8.2659,
+      "min_delta_e_normal": 18.4319,
+      "min_delta_e_protan": 7.3485,
+      "min_delta_e_tritan": 7.5377,
+      "n": 6,
+      "palette": [
+        "#100030",
+        "#00324F",
+        "#006260",
+        "#389437",
+        "#C6A72B",
+        "#FFCAB3"
+      ]
+    },
+    "viridis_discrete": {
+      "cmyk_gamut_risk_advisory": [
+        "#FDE725"
+      ],
+      "grayscale_strictly_decreasing": false,
+      "grayscale_strictly_increasing": true,
+      "luminances": [
+        0.0189,
+        0.0883,
+        0.2247,
+        0.4503,
+        0.7817
+      ],
+      "min_contrast_on_paper": 1.2625,
+      "min_delta_e_deutan": 7.4407,
+      "min_delta_e_normal": 24.5668,
+      "min_delta_e_protan": 11.6754,
+      "min_delta_e_tritan": 8.5857,
+      "n": 5,
+      "palette": [
+        "#440154",
+        "#3B528B",
+        "#21918C",
+        "#5EC962",
+        "#FDE725"
+      ]
+    }
+  }
+}

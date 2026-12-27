@@ -143,6 +143,7 @@ def _run_single_chapter_task(
         min_lines_per_side=int(config_dict.get("min_lines_per_side", 2)),
         min_last_line_ratio=float(config_dict.get("min_last_line_ratio", 0.22)),
         vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 300)),
+        color_tokens=config_dict.get("color_tokens"),  # CE-1.0.0 (ADR-0015)
     )
 
     conv: ConvergenceResult = run_convergent_layout(
@@ -294,6 +295,7 @@ def build_archival_book(
     vlm_critic_fn: Optional[Callable[[SpreadAuditPackage], ArtDirectionPatchSet]] = None,
     figure_policy: FigurePolicy = "auto",
     raise_on_figure_diagnostics: bool = False,
+    color_tokens: Optional[Any] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -322,11 +324,26 @@ def build_archival_book(
     # list — including empty — is passed through verbatim (R-FA-7.2).
     font_strs = None if font_paths is None else [str(p.resolve()) for p in font_paths]
     pkg_str = str(package_path.resolve()) if package_path else None
+    # CE-1.0.0: normalize once so chapter workers (spawned, picklable
+    # dict) and the final book-wide render share identical tokens.
+    _book_color_tokens: Optional[Dict[str, str]] = None
+    if color_tokens is not None:
+        from uape_layout.color_engine import ThemeTokens as _CeThemeTokens
+
+        if isinstance(color_tokens, _CeThemeTokens):
+            _book_color_tokens = color_tokens.to_typst_dict()
+        elif isinstance(color_tokens, dict):
+            _book_color_tokens = {str(k): str(v) for k, v in color_tokens.items()}
+        else:
+            raise ValueError(
+                f"color_tokens must be ThemeTokens or dict, got {type(color_tokens).__name__}"
+            )
     cfg_dict = {
         "max_outer_passes": max_outer_passes,
         "min_lines_per_side": 2,
         "min_last_line_ratio": 0.22,
         "vlm_render_dpi": 300,
+        "color_tokens": _book_color_tokens,
     }
 
     chapter_outputs: Dict[int, Tuple[Dict[str, Any], Dict[str, str], ChapterExecutionSummary]] = {}
@@ -461,6 +478,7 @@ def build_archival_book(
         layout_state=merged_layout_state,
         archival_pdfa=archival_pdfa,
         collect_probes=any(isinstance(block, (ImageNode, StemPlotNode)) for block in final_s3.manifest.blocks),
+        color_tokens=_book_color_tokens,
     )
 
     for diag in final_compile.diagnostics:
