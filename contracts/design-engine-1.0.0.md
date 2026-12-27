@@ -75,6 +75,19 @@ and are NOT block roles.
 - `mobile`: `108.0 × 192.0 mm` (`306.14 × 544.25 pt`), `T/B 22.68pt`, `L/R 19.84pt` → `266.46 × 498.90 pt` usable
 - `custom`: Studio `trim_mm` and margins (`usable_w_pt × usable_h_pt`)
 
+### 4.1 Media Target, Bounded Gradients, Dark-Vibrant Accents & Studio Promotion Seam (`R-ADE-UI-001`)
+
+1. **`media_target` (`"print" | "digital"`):**
+   - Defaults to `"print"` for `a4`, `a5`, `letter`, `legal` (PDF/A-2u archival + photocopy-safe) and `"digital"` for `mobile`, Studio web previews, and `vector_card.py` social cards (overridable).
+2. **2-Stop WCAG-Audited Gradients (Digital Only):**
+   - Only emitted when `media_target == "digital"`. Uses a 2-stop `GradientSpec` (`start_colour_role`, `end_colour_role`, `angle_deg` mapped to Typst `gradient.linear(...)`) on `promotion` CTA cards and `title` hero banners (never behind body prose).
+   - **Hard WCAG gate:** `min(contrast(ink, stop1), contrast(ink, stop2)) >= 4.5` via CE-1.0.0 `contrast_ratio`. Any gradient failing the `4.5:1` floor MUST fail closed (`ADE-CLS-001` or `CE-ERR-1` contrast gate).
+3. **Dark-Surface Vibrant ("Neon-Safe") Accent Presets:**
+   - Raw neon on white paper is prohibited (fails WCAG `4.5:1` and B/W photocopying). Vibrant OKLCH accents (e.g. electric cyan, emerald, coral) are permitted on `"digital"` only when paired with a deep dark surface (`surface_mode: "dark_vibrant"`, e.g. `#0F172A` / `#111827`) whose foreground text and accent both clear `4.5:1` contrast via CE-1.0.0.
+4. **Studio `PromotionNode` Seam & Pill-CTA Card Rules:**
+   - `link_extraction.extract_links_from_manifest` and `studio/import_pipeline.py` MUST traverse `PromotionNode.links` alongside `HeadingNode`/`ParagraphNode`/`ListNode` so content-derived promotional and community links continue flowing into `classify_link` → `Marketing.candidates[]` / `Community.candidates[]` under the operator acceptance gate (`INV-024`).
+   - Accepted `PromotionNode` items render as crisp bordered cards on `"print"` and as **2-column / pill-CTA cards** (`corner_radius_pt: 6.0`, platform icon + bold label + directional `→` + optional 2-stop gradient / `dark_vibrant` surface) on `"digital"`.
+
 ## 5. Failure Codes (`ADE-*`)
 
 | Code | Condition |
@@ -97,3 +110,4 @@ controls for:
 6. Malformed explanation math → `ADE-MCQ-003`.
 7. `References` / `Bibliography` link list at end of doc → NOT classified as `promotion`.
 8. All 5 `page_preset` geometries (`a4`, `a5`, `letter`, `legal`, `mobile`) → exact `usable_w_pt × usable_h_pt`, `a5`/`mobile` contour-wrap disabled when side-prose `< 110pt`.
+9. Gradient / `dark_vibrant` token failing `4.5:1` WCAG contrast against `ink` → fails closed; `PromotionNode` links MUST be extracted by `link_extraction` into Studio candidates.

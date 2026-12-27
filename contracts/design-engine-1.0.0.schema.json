@@ -51,6 +51,24 @@
         "ADE-MCQ-004"
       ]
     },
+    "MediaTarget": {
+      "type": "string",
+      "enum": ["print", "digital"]
+    },
+    "SurfaceMode": {
+      "type": "string",
+      "enum": ["light", "dark_vibrant"]
+    },
+    "GradientSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_colour_role", "end_colour_role", "angle_deg"],
+      "properties": {
+        "start_colour_role": { "type": "string", "minLength": 1 },
+        "end_colour_role": { "type": "string", "minLength": 1 },
+        "angle_deg": { "type": "number", "minimum": 0, "maximum": 360 }
+      }
+    },
     "PageGeometry": {
       "type": "object",
       "additionalProperties": false,
@@ -115,6 +133,12 @@
           "enum": ["auto", "avoid_inside", "sticky_with_next", "sticky_with_prev", "break_before"]
         },
         "colour_role": { "type": "string", "minLength": 1 },
+        "surface_mode": { "$ref": "#/$defs/SurfaceMode", "default": "light" },
+        "gradient": {
+          "anyOf": [{ "$ref": "#/$defs/GradientSpec" }, { "type": "null" }],
+          "default": null
+        },
+        "corner_radius_pt": { "type": "number", "minimum": 0, "default": 0.0 },
         "accessibility_rules": {
           "type": "array",
           "items": { "type": "string" },
@@ -131,6 +155,7 @@
         "token_set",
         "ir_sha256",
         "content_type",
+        "media_target",
         "lang",
         "geometry",
         "block_tokens"
@@ -141,6 +166,7 @@
         "token_set": { "type": "string", "minLength": 1 },
         "ir_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "content_type": { "$ref": "#/$defs/ContentType" },
+        "media_target": { "$ref": "#/$defs/MediaTarget" },
         "lang": { "type": "string", "minLength": 2 },
         "geometry": { "$ref": "#/$defs/PageGeometry" },
         "block_tokens": {
