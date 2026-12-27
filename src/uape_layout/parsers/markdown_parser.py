@@ -8,9 +8,12 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin
 
+from uape_layout.design_engine import validate_mcq
 from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_expected_labels, figure_semantic_summary, render_markdown_figure
 from uape_layout.rendering_harness import FigurePolicy, FigureSpecError, figure_policy as validate_figure_policy, log_figure_failure, should_degrade
 from uape_layout.schema import (
+    CalloutNode,
+    CodeBlockNode,
     DiagnosticCalloutNode,
     DocumentIR,
     DocumentManifest,
@@ -18,8 +21,13 @@ from uape_layout.schema import (
     ImageNode,
     InlineNode,
     ListNode,
+    MathBlockNode,
     MathSpan,
+    McqNode,
+    McqOption,
     ParagraphNode,
+    PromotionNode,
+    SourceAttributionNode,
     StemPlotNode,
     TableCell,
     TableNode,
@@ -337,6 +345,7 @@ def _parse_markdown_body_to_ir(
     markdown_text: str, default_lang: str, figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
     line_offset: int = 0,
+    ade_typed: bool = False,
 ) -> DocumentIR:
     policy = validate_figure_policy(figure_policy)
     md = (
@@ -406,13 +415,22 @@ def _parse_markdown_body_to_ir(
         # 3. Display Math Block ($$...$$)
         if tok.type == "math_block":
             latex = tok.content.strip()
-            blocks.append(
-                ParagraphNode(
-                    id=_deterministic_id("mth", block_counter, latex),
-                    lang=default_lang,
-                    spans=[MathSpan(latex=latex, display=True)],
+            if ade_typed:
+                blocks.append(
+                    MathBlockNode(
+                        id=_deterministic_id("mth", block_counter, latex),
+                        lang=default_lang,
+                        latex=latex,
+                    )
                 )
-            )
+            else:
+                blocks.append(
+                    ParagraphNode(
+                        id=_deterministic_id("mth", block_counter, latex),
+                        lang=default_lang,
+                        spans=[MathSpan(latex=latex, display=True)],
+                    )
+                )
             block_counter += 1
             idx += 1
             continue
@@ -467,13 +485,23 @@ def _parse_markdown_body_to_ir(
                 # caption alone is rendered visibly by Typst.
                 idx = next_idx
                 continue
-            blocks.append(
-                ParagraphNode(
-                    id=_deterministic_id("cod", block_counter, code_body),
-                    lang=default_lang,
-                    spans=[TextSpan(text=code_body, code=True)],
+            if ade_typed:
+                blocks.append(
+                    CodeBlockNode(
+                        id=_deterministic_id("cod", block_counter, code_body),
+                        lang=default_lang,
+                        code=code_body,
+                        language=lang_info or None,
+                    )
                 )
-            )
+            else:
+                blocks.append(
+                    ParagraphNode(
+                        id=_deterministic_id("cod", block_counter, code_body),
+                        lang=default_lang,
+                        spans=[TextSpan(text=code_body, code=True)],
+                    )
+                )
             block_counter += 1
             idx += 1
             continue
@@ -556,12 +584,297 @@ def _parse_markdown_body_to_ir(
 
         idx += 1
 
+    if ade_typed:
+        return _ade_postprocess_blocks(blocks, default_lang)
     return blocks
+
+
+_CALLOUT_KINDS: Dict[str, str] = {
+    "note": "note",
+    "warning": "warning",
+    "caution": "warning",
+    "important": "warning",
+    "info": "info",
+    "tip": "tip",
+    "hint": "tip",
+    "example": "example",
+    "definition": "definition",
+    "theorem": "theorem",
+    "గమనిక": "note",
+    "హెచ్చరిక": "warning",
+    "ఉదాహరణ": "example",
+}
+
+_CALLOUT_LEAD_RE = re.compile(
+    r"^\s*(note|warning|caution|important|info|tip|hint|example|definition|theorem|గమనిక|హెచ్చరిక|ఉదాహరణ)(?:\s+\d+)?\s*:?\s*$",
+    re.IGNORECASE,
+)
+_SOURCE_RE = re.compile(r"^\s*Source\s*:\s*(.+)$", re.IGNORECASE)
+_MCQ_STEM_RE = re.compile(r"^\s*\[(Q\d+)\.\]\s*(.*)$")
+_MCQ_OPT_RE = re.compile(
+    r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).])\s*(.*)$"
+)
+_MCQ_ANS_RE = re.compile(
+    r"^\s*(?:Ans|Answer|Correct\s+Answer|సమాధానం)\s*:\s*(.+)$",
+    re.IGNORECASE,
+)
+_MCQ_EXPL_RE = re.compile(r"^\s*(?:Explanation|Solution)\s*:\s*(.*)$", re.IGNORECASE)
+_NUMERIC_ANS_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?$")
+_PROMO_HEADING_KEYWORDS = (
+    "follow",
+    "subscribe",
+    "community",
+    "updates",
+    "telegram",
+    "whatsapp",
+    "youtube",
+    "newsletter",
+    "promotion",
+    "promotions",
+    "offers",
+    "join us",
+)
+_BIB_HEADING_KEYWORDS = (
+    "references",
+    "bibliography",
+    "further reading",
+    "citations",
+    "sources",
+)
+
+
+def _spans_plain_text(spans: Sequence[InlineNode]) -> str:
+    parts: List[str] = []
+    for s in spans:
+        if isinstance(s, TextSpan):
+            parts.append(s.text)
+        else:
+            parts.append(f"${s.latex}$")
+    return "".join(parts)
+
+
+def _strip_prefix_from_spans(spans: Sequence[InlineNode], char_count: int) -> List[InlineNode]:
+    remaining = char_count
+    out: List[InlineNode] = []
+    for s in spans:
+        if remaining <= 0:
+            out.append(s)
+            continue
+        if isinstance(s, TextSpan):
+            if len(s.text) <= remaining:
+                remaining -= len(s.text)
+            else:
+                out.append(
+                    TextSpan(
+                        text=s.text[remaining:].lstrip() if remaining > 0 else s.text,
+                        bold=s.bold,
+                        italic=s.italic,
+                        code=s.code,
+                        link=s.link,
+                    )
+                )
+                remaining = 0
+        else:
+            out.append(s)
+            remaining = 0
+    return out
+
+
+def _match_callout(spans: Sequence[InlineNode]) -> Optional[Tuple[str, str, List[InlineNode]]]:
+    if not spans:
+        return None
+    first = spans[0]
+    if not (isinstance(first, TextSpan) and first.bold):
+        return None
+    m = _CALLOUT_LEAD_RE.match(first.text)
+    if not m:
+        return None
+    has_colon_in_bold = ":" in first.text
+    rest = list(spans[1:])
+    if not has_colon_in_bold:
+        if not rest or not isinstance(rest[0], TextSpan) or not rest[0].text.lstrip().startswith(":"):
+            return None
+        colon_idx = rest[0].text.find(":")
+        rest = _strip_prefix_from_spans(rest, colon_idx + 1)
+    elif rest and isinstance(rest[0], TextSpan) and rest[0].text.startswith(" "):
+        rest[0] = TextSpan(
+            text=rest[0].text.lstrip(),
+            bold=rest[0].bold,
+            italic=rest[0].italic,
+            code=rest[0].code,
+            link=rest[0].link,
+        )
+    raw_kind = m.group(1).lower()
+    kind = _CALLOUT_KINDS.get(raw_kind, "note")
+    title = first.text.strip().rstrip(":").strip()
+    return kind, title, rest or [TextSpan(text="")]
+
+
+def _parse_mcq_options(lst: ListNode) -> List[McqOption]:
+    options: List[McqOption] = []
+    for idx_opt, item_spans in enumerate(lst.items):
+        plain = _spans_plain_text(item_spans)
+        m = _MCQ_OPT_RE.match(plain)
+        if m:
+            label = (m.group(1) or m.group(2) or "").strip()
+            prefix_len = len(m.group(0)) - len(m.group(3))
+            content = _strip_prefix_from_spans(item_spans, prefix_len)
+            options.append(McqOption(label=label, content=content or [TextSpan(text="")]))
+        elif lst.ordered:
+            options.append(McqOption(label=str(idx_opt + 1), content=list(item_spans)))
+    return options
+
+
+def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR:
+    out: DocumentIR = []
+    i = 0
+    n = len(blocks)
+
+    while i < n:
+        blk = blocks[i]
+
+        # 1. Source attribution directly under a HeadingNode
+        if (
+            isinstance(blk, ParagraphNode)
+            and out
+            and isinstance(out[-1], HeadingNode)
+            and _SOURCE_RE.match(_spans_plain_text(blk.spans))
+        ):
+            m = _SOURCE_RE.match(_spans_plain_text(blk.spans))
+            assert m is not None
+            prefix_len = len(m.group(0)) - len(m.group(1))
+            out.append(
+                SourceAttributionNode(
+                    id=blk.id.replace("par_", "src_", 1),
+                    lang=blk.lang,
+                    spans=_strip_prefix_from_spans(blk.spans, prefix_len) or [TextSpan(text=m.group(1))],
+                )
+            )
+            i += 1
+            continue
+
+        # 2. MCQ composite block ([Q<n>.] ...)
+        if isinstance(blk, ParagraphNode):
+            stem_plain = _spans_plain_text(blk.spans)
+            m_stem = _MCQ_STEM_RE.match(stem_plain)
+            if m_stem:
+                q_num = m_stem.group(1)
+                prefix_len = len(m_stem.group(0)) - len(m_stem.group(2))
+                stem_spans = _strip_prefix_from_spans(blk.spans, prefix_len) or [TextSpan(text=m_stem.group(2))]
+                j = i + 1
+                options: List[McqOption] = []
+                if j < n and isinstance(blocks[j], ListNode):
+                    parsed_opts = _parse_mcq_options(blocks[j])
+                    if parsed_opts:
+                        options = parsed_opts
+                        j += 1
+
+                answers: List[str] = []
+                if j < n and isinstance(blocks[j], ParagraphNode):
+                    ans_plain = _spans_plain_text(blocks[j].spans)
+                    m_ans = _MCQ_ANS_RE.match(ans_plain)
+                    if m_ans:
+                        raw_ans = m_ans.group(1).strip()
+                        if options:
+                            answers = [a.strip() for a in raw_ans.split(",") if a.strip()]
+                        else:
+                            answers = [raw_ans]
+                        j += 1
+
+                explanation: List[List[InlineNode]] = []
+                if j < n and isinstance(blocks[j], ParagraphNode):
+                    exp_plain = _spans_plain_text(blocks[j].spans)
+                    is_other_construct = bool(
+                        _MCQ_STEM_RE.match(exp_plain)
+                        or _MCQ_ANS_RE.match(exp_plain)
+                        or _SOURCE_RE.match(exp_plain)
+                        or _match_callout(blocks[j].spans)
+                    )
+                    if answers and not is_other_construct:
+                        m_exp = _MCQ_EXPL_RE.match(exp_plain)
+                        if m_exp:
+                            exp_prefix = len(m_exp.group(0)) - len(m_exp.group(1))
+                            exp_spans = _strip_prefix_from_spans(blocks[j].spans, exp_prefix)
+                            explanation.append(exp_spans or [TextSpan(text=m_exp.group(1))])
+                        else:
+                            explanation.append(list(blocks[j].spans))
+                        j += 1
+
+                if not options and len(answers) == 1 and _NUMERIC_ANS_RE.match(answers[0]):
+                    mcq_kind = "numerical"
+                elif len(answers) > 1:
+                    mcq_kind = "multi"
+                else:
+                    mcq_kind = "single"
+
+                mcq_node = McqNode(
+                    id=blk.id.replace("par_", "mcq_", 1),
+                    lang=blk.lang,
+                    kind=mcq_kind,
+                    question_number=q_num,
+                    stem=stem_spans,
+                    options=options,
+                    answers=answers,
+                    explanation=explanation,
+                )
+                validate_mcq(mcq_node)
+                out.append(mcq_node)
+                i = j
+                continue
+
+        # 3. Authored Callout (**Note:**, **Warning:**, **Tip:**, **గమనిక:**, etc.)
+        if isinstance(blk, ParagraphNode):
+            callout_match = _match_callout(blk.spans)
+            if callout_match is not None:
+                c_kind, c_title, c_spans = callout_match
+                out.append(
+                    CalloutNode(
+                        id=blk.id.replace("par_", "cal_", 1),
+                        lang=blk.lang,
+                        kind=c_kind,  # type: ignore[arg-type]
+                        title=c_title,
+                        spans=c_spans,
+                    )
+                )
+                i += 1
+                continue
+
+        # 4. End-of-document Promotion section (explicitly excluding References/Bibliography)
+        if isinstance(blk, HeadingNode) and i >= max(0, n - 2) and i + 1 < n:
+            hdg_text = _spans_plain_text(blk.spans).strip()
+            hdg_lower = hdg_text.lower()
+            is_bib = any(kw in hdg_lower for kw in _BIB_HEADING_KEYWORDS)
+            is_promo = any(kw in hdg_lower for kw in _PROMO_HEADING_KEYWORDS)
+            nxt = blocks[i + 1]
+            if is_promo and not is_bib and isinstance(nxt, (ListNode, ParagraphNode)):
+                items = nxt.items if isinstance(nxt, ListNode) else [nxt.spans]
+                has_links = any(
+                    isinstance(sp, TextSpan) and bool(sp.link)
+                    for item in items
+                    for sp in item
+                )
+                if has_links:
+                    out.append(
+                        PromotionNode(
+                            id=blk.id.replace("hdg_", "prm_", 1),
+                            lang=blk.lang,
+                            heading=hdg_text,
+                            links=[list(item) for item in items],
+                        )
+                    )
+                    i += 2
+                    continue
+
+        out.append(blk)
+        i += 1
+
+    return out
 
 
 def parse_markdown_to_ir(
     markdown_text: str, default_lang: str = "en", figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
+    ade_typed: bool = False,
 ) -> DocumentIR:
     """Parse Markdown to blocks, stripping front matter and preserving the list API.
 
@@ -569,6 +882,7 @@ def parse_markdown_to_ir(
     become inline SVG ImageNode assets. Pass figure_font_paths for non-system fonts.
     `auto` degrades runtime errors; `strict` raises all errors; `diagnostic` also
     degrades malformed/unsupported input without exposing raw source to readers.
+    Pass `ade_typed=True` to opt into ADE-1.0.0 typed nodes (Phase 2).
 
     Document-level contract lints always block regardless of figure policy:
     raw HTML and `:::` container-fence lines raise `IngestionContractError`
@@ -576,7 +890,8 @@ def parse_markdown_to_ir(
     """
     body, _, line_offset = _split_front_matter(markdown_text)
     return _parse_markdown_body_to_ir(
-        body, default_lang, figure_font_paths, figure_policy, line_offset=line_offset
+        body, default_lang, figure_font_paths, figure_policy,
+        line_offset=line_offset, ade_typed=ade_typed,
     )
 
 
@@ -585,11 +900,13 @@ def parse_markdown_to_manifest(
     default_lang: Optional[str] = None,
     figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
+    ade_typed: bool = False,
 ) -> DocumentManifest:
     """Parse Markdown and leading YAML metadata into a validated DocumentManifest.
 
     `figure_font_paths` supplies fonts for declarative SVG labels; it may also
     be configured with the UAPE_FONT_PATHS environment variable.
+    Pass `ade_typed=True` to opt into ADE-1.0.0 typed nodes (Phase 2).
 
     Document-level contract lints always block regardless of figure policy:
     raw HTML and `:::` container-fence lines raise `IngestionContractError`
@@ -601,6 +918,6 @@ def parse_markdown_to_manifest(
         fields["default_lang"] = default_lang
     blocks = _parse_markdown_body_to_ir(
         body, fields.get("default_lang", "en"), figure_font_paths, figure_policy,
-        line_offset=line_offset,
+        line_offset=line_offset, ade_typed=ade_typed,
     )
     return DocumentManifest(blocks=blocks, **fields)

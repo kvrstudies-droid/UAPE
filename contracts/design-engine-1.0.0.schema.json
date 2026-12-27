@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "uape/design-engine-1.0.0",
+  "title": "UAPE Automatic Design Engine (ADE-1.0.0)",
+  "description": "Phase 1 contract schema for ADE-1.0.0 semantic roles, design tokens, page geometry, and design-plan provenance.",
+  "$defs": {
+    "DesignRole": {
+      "type": "string",
+      "enum": [
+        "title",
+        "heading",
+        "subheading",
+        "body",
+        "code-block",
+        "list",
+        "table",
+        "mcq",
+        "callout",
+        "source-attribution",
+        "figure",
+        "stem",
+        "math-display",
+        "math-inline",
+        "promotion"
+      ]
+    },
+    "McqPartRole": {
+      "type": "string",
+      "enum": [
+        "mcq-stem",
+        "mcq-option",
+        "mcq-answer",
+        "mcq-explanation"
+      ]
+    },
+    "PagePreset": {
+      "type": "string",
+      "enum": ["a4", "a5", "letter", "legal", "mobile", "custom"]
+    },
+    "ContentType": {
+      "type": "string",
+      "enum": ["chapter", "section", "appendix"]
+    },
+    "AdeFailureCode": {
+      "type": "string",
+      "enum": [
+        "ADE-CLS-001",
+        "ADE-MCQ-001",
+        "ADE-MCQ-002",
+        "ADE-MCQ-003",
+        "ADE-MCQ-004"
+      ]
+    },
+    "MediaTarget": {
+      "type": "string",
+      "enum": ["print", "digital"]
+    },
+    "SurfaceMode": {
+      "type": "string",
+      "enum": ["light", "dark_vibrant"]
+    },
+    "GradientSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_colour_role", "end_colour_role", "angle_deg"],
+      "properties": {
+        "start_colour_role": { "type": "string", "minLength": 1 },
+        "end_colour_role": { "type": "string", "minLength": 1 },
+        "angle_deg": { "type": "number", "minimum": 0, "maximum": 360 }
+      }
+    },
+    "PageGeometry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "preset",
+        "trim_w_pt",
+        "trim_h_pt",
+        "margin_top_pt",
+        "margin_bottom_pt",
+        "margin_left_pt",
+        "margin_right_pt",
+        "usable_w_pt",
+        "usable_h_pt"
+      ],
+      "properties": {
+        "preset": { "$ref": "#/$defs/PagePreset" },
+        "orientation": { "type": "string", "enum": ["portrait", "landscape"], "default": "portrait" },
+        "trim_w_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "trim_h_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "margin_top_pt": { "type": "number", "minimum": 0 },
+        "margin_bottom_pt": { "type": "number", "minimum": 0 },
+        "margin_left_pt": { "type": "number", "minimum": 0 },
+        "margin_right_pt": { "type": "number", "minimum": 0 },
+        "usable_w_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "usable_h_pt": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "DesignTokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "font_size_pt",
+        "weight",
+        "slant",
+        "leading_mult",
+        "gap_before_pt",
+        "gap_after_pt",
+        "alignment",
+        "keep_together",
+        "page_break_policy",
+        "colour_role"
+      ],
+      "properties": {
+        "role": {
+          "anyOf": [
+            { "$ref": "#/$defs/DesignRole" },
+            { "$ref": "#/$defs/McqPartRole" }
+          ]
+        },
+        "sub_role": { "type": ["string", "null"], "default": null },
+        "font_size_pt": { "type": "number", "exclusiveMinimum": 0 },
+        "weight": { "type": "string", "enum": ["regular", "medium", "bold"] },
+        "slant": { "type": "string", "enum": ["normal", "italic"] },
+        "leading_mult": { "type": "number", "exclusiveMinimum": 0 },
+        "gap_before_pt": { "type": "number", "minimum": 0 },
+        "gap_after_pt": { "type": "number", "minimum": 0 },
+        "alignment": { "type": "string", "enum": ["left", "center", "right", "justify"] },
+        "keep_together": { "type": "boolean" },
+        "page_break_policy": {
+          "type": "string",
+          "enum": ["auto", "avoid_inside", "sticky_with_next", "sticky_with_prev", "break_before"]
+        },
+        "colour_role": { "type": "string", "minLength": 1 },
+        "surface_mode": { "$ref": "#/$defs/SurfaceMode", "default": "light" },
+        "gradient": {
+          "anyOf": [{ "$ref": "#/$defs/GradientSpec" }, { "type": "null" }],
+          "default": null
+        },
+        "corner_radius_pt": { "type": "number", "minimum": 0, "default": 0.0 },
+        "accessibility_rules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    },
+    "DesignPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "ade_version",
+        "token_set",
+        "ir_sha256",
+        "content_type",
+        "media_target",
+        "lang",
+        "geometry",
+        "block_tokens"
+      ],
+      "properties": {
+        "contract": { "const": "ade" },
+        "ade_version": { "const": "1.0.0" },
+        "token_set": { "type": "string", "minLength": 1 },
+        "ir_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "content_type": { "$ref": "#/$defs/ContentType" },
+        "media_target": { "$ref": "#/$defs/MediaTarget" },
+        "lang": { "type": "string", "minLength": 2 },
+        "geometry": { "$ref": "#/$defs/PageGeometry" },
+        "block_tokens": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/DesignTokens" }
+        }
+      },
+      "if": {
+        "properties": { "media_target": { "const": "print" } },
+        "required": ["media_target"]
+      },
+      "then": {
+        "properties": {
+          "block_tokens": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "surface_mode": { "const": "light" },
+                "gradient": { "type": "null" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [{ "$ref": "#/$defs/DesignPlan" }]
+}

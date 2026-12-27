@@ -99,6 +99,64 @@ class DiagnosticCalloutNode(BaseBlock):
     figure_id: Optional[str] = None
 
 
+class TitleNode(BaseBlock):
+    type: Literal["title"] = "title"
+    spans: List[InlineNode]
+    content_type: Literal["chapter", "section", "appendix"] = "section"
+
+
+class CodeBlockNode(BaseBlock):
+    type: Literal["code_block"] = "code_block"
+    code: str
+    language: Optional[str] = None
+
+
+class MathBlockNode(BaseBlock):
+    type: Literal["math_block"] = "math_block"
+    latex: str
+
+
+class McqOption(BaseModel):
+    label: str
+    content: List[InlineNode]
+
+
+class McqNode(BaseBlock):
+    type: Literal["mcq"] = "mcq"
+    kind: Literal["single", "multi", "numerical"] = "single"
+    question_number: str
+    stem: List[InlineNode]
+    options: List[McqOption] = Field(default_factory=list)
+    answers: List[str] = Field(default_factory=list)
+    explanation: List[List[InlineNode]] = Field(default_factory=list)
+
+
+class CalloutNode(BaseBlock):
+    type: Literal["callout"] = "callout"
+    kind: Literal[
+        "note",
+        "warning",
+        "info",
+        "tip",
+        "example",
+        "definition",
+        "theorem",
+    ] = "note"
+    title: str = ""
+    spans: List[InlineNode]
+
+
+class SourceAttributionNode(BaseBlock):
+    type: Literal["source_attribution"] = "source_attribution"
+    spans: List[InlineNode]
+
+
+class PromotionNode(BaseBlock):
+    type: Literal["promotion"] = "promotion"
+    heading: str
+    links: List[List[InlineNode]]
+
+
 DocumentBlock = Annotated[
     Union[
         HeadingNode,
@@ -108,6 +166,13 @@ DocumentBlock = Annotated[
         ImageNode,
         StemPlotNode,
         DiagnosticCalloutNode,
+        TitleNode,
+        CodeBlockNode,
+        MathBlockNode,
+        McqNode,
+        CalloutNode,
+        SourceAttributionNode,
+        PromotionNode,
     ],
     Field(discriminator="type"),
 ]

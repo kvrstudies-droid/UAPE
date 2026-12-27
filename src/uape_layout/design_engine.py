@@ -1,0 +1,202 @@
+"""UAPE Automatic Design Engine (ADE-1.0.0) — Phase 2 role classifier & validators.
+
+Stdlib-only module (CE-1.0.0 pattern): no third-party imports, deterministic,
+fail-closed on unknown IR constructs (`ADE-CLS-001`) and invalid MCQ parts
+(`ADE-MCQ-001`..`004`).
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Any, FrozenSet, List, Optional, Sequence, Tuple
+
+
+class AdeFailure(str, Enum):
+    CLS = "ADE-CLS-001"
+    MCQ_NO_OPTIONS = "ADE-MCQ-001"
+    MCQ_BAD_ANSWER = "ADE-MCQ-002"
+    MCQ_BAD_MATH = "ADE-MCQ-003"
+    MCQ_TOO_FEW_OPTIONS = "ADE-MCQ-004"
+
+
+class AdeError(ValueError):
+    """Fail-closed ADE error carrying a registered `ADE-*` code."""
+
+    def __init__(self, code: AdeFailure, message: str) -> None:
+        super().__init__(f"{code.value}: {message}")
+        self.code = code
+        self.message = message
+
+
+ADE_ROLES: FrozenSet[str] = frozenset(
+    {
+        "title",
+        "heading",
+        "subheading",
+        "body",
+        "code-block",
+        "list",
+        "table",
+        "mcq",
+        "callout",
+        "source-attribution",
+        "figure",
+        "stem",
+        "math-display",
+        "math-inline",
+        "promotion",
+    }
+)
+
+
+def _balanced_braces(latex: str) -> bool:
+    depth = 0
+    escaped = False
+    for ch in latex:
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
+def validate_mcq_explanation_math(explanation: Sequence[Sequence[Any]]) -> None:
+    """Validate MathSpan items in MCQ explanation; fail closed with ADE-MCQ-003."""
+    for para in explanation:
+        for span in para:
+            kind = getattr(span, "kind", None)
+            if kind != "math":
+                continue
+            latex = (getattr(span, "latex", "") or "").strip()
+            if not latex or not _balanced_braces(latex):
+                raise AdeError(
+                    AdeFailure.MCQ_BAD_MATH,
+                    f"malformed math in MCQ explanation: {latex!r}",
+                )
+
+
+def validate_mcq(block: Any) -> None:
+    """Validate an McqNode's parts against R-ADE-MCQ-001."""
+    kind = getattr(block, "kind", "single")
+    options = list(getattr(block, "options", []) or [])
+    answers = [str(a).strip() for a in (getattr(block, "answers", []) or []) if str(a).strip()]
+    explanation = list(getattr(block, "explanation", []) or [])
+
+    if kind in ("single", "multi"):
+        if len(options) == 0:
+            raise AdeError(
+                AdeFailure.MCQ_NO_OPTIONS,
+                f"choice-based MCQ {getattr(block, 'question_number', '?')!r} has no options",
+            )
+        if len(options) < 2:
+            raise AdeError(
+                AdeFailure.MCQ_TOO_FEW_OPTIONS,
+                f"choice-based MCQ {getattr(block, 'question_number', '?')!r} has fewer than 2 options ({len(options)})",
+            )
+        option_labels = {
+            str(getattr(opt, "label", "")).strip().upper()
+            for opt in options
+            if str(getattr(opt, "label", "")).strip()
+        }
+        for ans in answers:
+            if ans.upper() not in option_labels:
+                raise AdeError(
+                    AdeFailure.MCQ_BAD_ANSWER,
+                    f"answer label {ans!r} not among option labels {sorted(option_labels)}",
+                )
+    elif kind != "numerical":
+        raise AdeError(AdeFailure.CLS, f"unknown MCQ kind: {kind!r}")
+
+    if explanation:
+        validate_mcq_explanation_math(explanation)
+
+
+def _is_bold_leadin_item(item: Sequence[Any]) -> bool:
+    if not item:
+        return False
+    first = item[0]
+    return getattr(first, "kind", None) == "text" and bool(getattr(first, "bold", False))
+
+
+def classify_ade_block(block: Any) -> Tuple[str, Optional[str]]:
+    """Map an IR block 1:1 to `(role, sub_role)` in the closed ADE-1.0.0 role set.
+
+    Unknown block types fail closed with `ADE-CLS-001`.
+    """
+    btype = getattr(block, "type", None)
+
+    if btype == "title":
+        return ("title", getattr(block, "content_type", "section"))
+
+    if btype == "heading":
+        level = int(getattr(block, "level", 1))
+        if level == 1:
+            return ("heading", "heading-1")
+        if 2 <= level <= 6:
+            return ("subheading", f"heading-{level}")
+        raise AdeError(AdeFailure.CLS, f"invalid heading level: {level!r}")
+
+    if btype == "paragraph":
+        return ("body", None)
+
+    if btype == "code_block":
+        lang = getattr(block, "language", None)
+        return ("code-block", str(lang) if lang else None)
+
+    if btype == "list":
+        if bool(getattr(block, "ordered", False)):
+            return ("list", "list-ordered")
+        items = list(getattr(block, "items", []) or [])
+        if items and all(_is_bold_leadin_item(it) for it in items):
+            return ("list", "list-definition-leadin")
+        return ("list", "list-unordered")
+
+    if btype == "table":
+        return ("table", None)
+
+    if btype == "mcq":
+        validate_mcq(block)
+        return ("mcq", str(getattr(block, "kind", "single")))
+
+    if btype == "callout":
+        return ("callout", str(getattr(block, "kind", "note")))
+
+    if btype == "source_attribution":
+        return ("source-attribution", None)
+
+    if btype == "image":
+        return ("figure", None)
+
+    if btype == "stem_plot":
+        return ("stem", None)
+
+    if btype == "math_block":
+        return ("math-display", None)
+
+    if btype == "promotion":
+        return ("promotion", None)
+
+    if btype == "diagnostic":
+        return ("callout", "diagnostic")
+
+    raise AdeError(
+        AdeFailure.CLS,
+        f"unmappable IR block type {btype!r} ({type(block).__name__})",
+    )
+
+
+def classify_ade_document(blocks: Sequence[Any]) -> List[Tuple[str, str, Optional[str]]]:
+    """Classify every block in a DocumentIR into `(id, role, sub_role)`."""
+    result: List[Tuple[str, str, Optional[str]]] = []
+    for blk in blocks:
+        role, sub_role = classify_ade_block(blk)
+        result.append((str(getattr(blk, "id", "")), role, sub_role))
+    return result
