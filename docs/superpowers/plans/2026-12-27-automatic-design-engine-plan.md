@@ -4,11 +4,11 @@ UNVERIFIED
 
 **Repository:** `kvrstudies-droid/UAPE`
 **Branch:** `arena/71fec5d4-uape` (base `b4cedc9` of `main`)
-**Plan status:** Ready for repository-owner review — **planning purpose only; no code is authorized by this document**
+**Plan status:** Phase 1 & Phase 2 implemented under owner authorization ("PROCEED TO EXCUTE", 2026-12-27T18:17:15Z); Phase 3–5 remain gated on PR #77 approval & merge
 **Methodology:** `.agents-proposed/` skills (6-gate `frame · design · build · verify · ship`, ADR-before-code, weighted decision gate, evidence-over-claims, fail-closed semantics) applied to the active `repo-governance` skill v4.0
 **Date:** 2026-12-27
 
-> This plan preserves existing UAPE governance, accepted ADRs (ADR-0002/0003/0004/0005/0015), contracts (CWC, FA, LCC, CE), and engineering invariants (determinism, offline, fail-closed, byte-identity default). It does not authorize commits to `main`, contract semantic changes without separate scoped review, or any build step.
+> This plan preserves existing UAPE governance, accepted ADRs (ADR-0002/0003/0004/0005/0015), contracts (CWC, FA, LCC, CE), and engineering invariants (determinism, offline, fail-closed, byte-identity default). It does not authorize commits to `main`, contract semantic changes without separate scoped review, or unapproved Phase 3–5 build steps.
 
 ## 0. Scope declaration
 

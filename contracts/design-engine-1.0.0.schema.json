@@ -173,6 +173,24 @@
           "type": "object",
           "additionalProperties": { "$ref": "#/$defs/DesignTokens" }
         }
+      },
+      "if": {
+        "properties": { "media_target": { "const": "print" } },
+        "required": ["media_target"]
+      },
+      "then": {
+        "properties": {
+          "block_tokens": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "surface_mode": { "const": "light" },
+                "gradient": { "type": "null" }
+              }
+            }
+          }
+        }
       }
     }
   },

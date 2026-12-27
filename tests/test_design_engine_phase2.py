@@ -160,3 +160,48 @@ def test_mcq_negative_controls_ade_mcq_001_to_004():
     with pytest.raises(design_engine.AdeError) as e3:
         design_engine.classify_ade_block(q_bad_math)
     assert e3.value.code == design_engine.AdeFailure.MCQ_BAD_MATH
+
+
+def test_default_path_byte_identity():
+    """F3: parse_markdown_to_ir(..., ade_typed=False) matches pre-ADE default IR."""
+    pytest.importorskip("yaml")
+    pytest.importorskip("markdown_it")
+    from uape_layout.parsers.markdown_parser import parse_markdown_to_ir
+
+    sample = (
+        "# Chapter 1\n\n"
+        "Source: NCERT Class X\n\n"
+        "**Note:** Keep units consistent.\n\n"
+        "```python\nx = 1\n```\n\n"
+        "$$\nE = mc^2\n$$\n\n"
+        "[Q1.] What is $R$?\n\n"
+        "- A) $3\\,\\Omega$\n- B) $6\\,\\Omega$\n\n"
+        "Ans: B\n\n"
+        "By Ohm's law.\n\n"
+        "## Follow Us\n\n"
+        "- [Telegram](https://t.me/example)\n"
+    )
+    ir_default = parse_markdown_to_ir(sample)
+    ir_explicit_false = parse_markdown_to_ir(sample, ade_typed=False)
+    assert [b.model_dump() for b in ir_default] == [b.model_dump() for b in ir_explicit_false]
+    # Pre-ADE default path emits no ADE-only node types
+    assert all(
+        b.type in {"heading", "paragraph", "list", "table", "image", "stem_plot", "diagnostic"}
+        for b in ir_default
+    )
+
+
+def test_promotion_window_negative_control():
+    """F6: promo heading + links NOT at end of doc (followed by trailing block) stays unclassified."""
+    pytest.importorskip("yaml")
+    pytest.importorskip("markdown_it")
+    from uape_layout.parsers.markdown_parser import parse_markdown_to_ir
+
+    sample = (
+        "## Join Our Community\n\n"
+        "- [Telegram](https://t.me/example)\n\n"
+        "Trailing closing paragraph.\n"
+    )
+    ir = parse_markdown_to_ir(sample, ade_typed=True)
+    assert [b.type for b in ir] == ["heading", "list", "paragraph"]
+
