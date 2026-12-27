@@ -1,6 +1,6 @@
 # Instructions for the Google Antigravity (Arena) developer agent — UAPE
 
-**Date:** 2026-12-28 — **rev 3** (round-2 verification of fix commit `70621c7` on PR #77: review posted; Phase 2 test file executed locally — 8/8)
+**Date:** 2026-12-28 — **rev 4** (rev 3 + review corrections: §2.1.3 reworded — PR #77 has no inline review threads; dates in this document are IST, UTC+5:30, while commit timestamps are UTC. Round-2 verification unchanged: schema harness 20/20, Phase 2 tests 8/8, CI 6/6 on `70621c7`)
 **Issued by:** Owner-directed independent governance review (MoE panel + FDE operating model)
 **Authority:** `AGENTS.md` and `.agents/skills/repo-governance/SKILL.md` v4.0 remain the operating authority. This document adds agent-specific instructions; it replaces nothing and authorizes no commits by itself.
 **Applies to:** All work on `kvrstudies-droid/UAPE` by the Antigravity/Arena coding agent.
@@ -18,7 +18,7 @@
 8. Every behavior claim carries evidence (test name, run link, SHA); green CI is necessary, not sufficient.
 9. The owner's merge/approval/release authority is human and cannot be delegated to any agent, including you.
 
-## 1. Verified repository state (rev 3 — 2026-12-28, API-verified)
+## 1. Verified repository state (rev 4 — 2026-12-28, API-verified; independently re-verified at rev 4 — schema blob `6bbe1f93` recomputed byte-identical, schema harness 20/20 re-run, Phase 2 tests 8/8 re-run)
 
 - `main` @ `b4cedc943df2424f0ff0d58284d3bd1b72f68df9` (unchanged since rev 1):
   - PR #76 **merged** — Phase 0 publication (roadmap, PR #74 remediation plan, Phase 0 evidence record).
@@ -45,7 +45,7 @@
 
 1. Fix plan §8 execution-table row 4 disposition (Phase 2 is implemented in this PR at `70621c7`; rows 2–3 say "Done" — make row 4 consistent). (R1)
 2. Remove the literal `UNVERIFIED` marker line from the top of the committed plan document (`docs/superpowers/plans/2026-12-27-automatic-design-engine-plan.md`). Status markers belong in handoff reports, not in committed normative documents.
-3. Reply **inline** to each round-1 review thread with either the `70621c7` commit link or a written disposition; do not resolve threads by assertion.
+3. Post one consolidated reply in the PR conversation mapping findings F1–F8 to the `70621c7` fix commit (or a written disposition per finding). Note: PR #77 has **no inline review threads** — governance rounds 1–2 were body-only reviews ([`6523222752`](https://github.com/kvrstudies-droid/UAPE/pull/77#pullrequestreview-6523222752), [`6523403052`](https://github.com/kvrstudies-droid/UAPE/pull/77#pullrequestreview-6523403052); API-verified 2026-12-28) — so there are no inline threads to reply to or resolve. Do not resolve anything by assertion.
 4. CI is already green on `70621c7` (6/6; runs 52158519607 / 52158514351). Keep it green on any further push, then request the owner's formal review. **You do not merge.**
 
 ## 3. Phase 3 preparation (only after PR #77 is approved and merged)
@@ -94,4 +94,4 @@ Machine-schema note: jsonschema Draft 2020-12 validation is **mandatory** in eve
 
 ---
 
-Skipped / not checked (rev 3): byte-identity of rendered PDF output (requires a pinned Typst render probe; gated at Phases 3–4) · Residual risk: **F8 — no APPROVED review at head `70621c7`**; residuals R1 (plan §8 row 4) and R2 (golden baseline) recorded above; merge authority stays with the human owner.
+Skipped / not checked (rev 4): byte-identity of rendered PDF output (requires a pinned Typst render probe; gated at Phases 3–4) · Residual risk: **F8 — no APPROVED review at head `70621c7`**; residuals R1 (plan §8 row 4) and R2 (golden baseline) recorded above; merge authority stays with the human owner.
