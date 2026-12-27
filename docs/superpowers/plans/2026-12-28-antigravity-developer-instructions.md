@@ -1,10 +1,10 @@
 # Instructions for the Google Antigravity (Arena) developer agent — UAPE
 
-**Date:** 2026-12-28 — **rev 2** (updated after independent verification of fix commit `70621c7` on PR #77)
+**Date:** 2026-12-28 — **rev 3** (round-2 verification of fix commit `70621c7` on PR #77: review posted; Phase 2 test file executed locally — 8/8)
 **Issued by:** Owner-directed independent governance review (MoE panel + FDE operating model)
 **Authority:** `AGENTS.md` and `.agents/skills/repo-governance/SKILL.md` v4.0 remain the operating authority. This document adds agent-specific instructions; it replaces nothing and authorizes no commits by itself.
 **Applies to:** All work on `kvrstudies-droid/UAPE` by the Antigravity/Arena coding agent.
-**Status:** The facts in §1–§2 are API-verified against the repository as of 2026-12-28 (PR get/commits/files/check-runs/reviews; schema harness 20/20; head schema blob `6bbe1f93` SHA-verified). Do not edit §1–§2 without a new verification round.
+**Status:** The facts in §1–§2 are API-verified against the repository as of 2026-12-28 (PR get/commits/files/check-runs/reviews; schema harness 20/20; head schema blob `6bbe1f93` SHA-verified; full `tests/test_design_engine_phase2.py` executed locally at head — **8/8 passed**, deps installed: `pyyaml`, `markdown-it-py`, `mdit-py-plugins` + transitive modules). Do not edit §1–§2 without a new verification round.
 
 ## 0. Non-negotiable guardrails (repo law, phrased for the agent)
 
@@ -18,13 +18,13 @@
 8. Every behavior claim carries evidence (test name, run link, SHA); green CI is necessary, not sufficient.
 9. The owner's merge/approval/release authority is human and cannot be delegated to any agent, including you.
 
-## 1. Verified repository state (rev 2 — 2026-12-28, API-verified)
+## 1. Verified repository state (rev 3 — 2026-12-28, API-verified)
 
 - `main` @ `b4cedc943df2424f0ff0d58284d3bd1b72f68df9` (unchanged since rev 1):
   - PR #76 **merged** — Phase 0 publication (roadmap, PR #74 remediation plan, Phase 0 evidence record).
   - PR #73 **merged** — CE-1.0.0 colour engine (ADR-0015), by owner 2026-12-27T12:32Z.
 - **PR #77 open** (ADE-1.0.0): head `70621c7ef37b5079e8e34e0eaa2947611e27f31e` on `arena/71fec5d4-uape`, base `main` @ `b4cedc9`. **8 files, +1561/−14, 8 commits** — Phase 1 (ADR-0016 + contract + schema) **and** Phase 2 (typed IR in `schema.py`, `design_engine.py`, `markdown_parser.py` `ade_typed` opt-in, `tests/test_design_engine_phase2.py`). Head commit `70621c7` is the fix commit addressing review findings (claimed F1/F2/F3/F6/F7 — verified, see §2). CI on head: 6/6 checks green ([run 52158519607](https://github.com/kvrstudies-droid/UAPE/actions/runs/52158519607) / [run 52158514351](https://github.com/kvrstudies-droid/UAPE/actions/runs/52158514351)).
-  - Governance round 1 (COMMENT, findings **F1–F8**) at `df93b2c`: [pullrequestreview-6523222752](https://github.com/kvrstudies-droid/UAPE/pull/77#pullrequestreview-6523222752). Round 2 verification of `70621c7`: comment on the PR (2026-12-28). **No APPROVED review exists at `70621c7` — merge gate unchanged.**
+  - Governance round 1 (COMMENT, findings **F1–F8**) at `df93b2c`: [pullrequestreview-6523222752](https://github.com/kvrstudies-droid/UAPE/pull/77#pullrequestreview-6523222752). Round 2 verification of `70621c7`: [verification comment](https://github.com/kvrstudies-droid/UAPE/pull/77#issuecomment-8128926634) + [round-2 COMMENT review](https://github.com/kvrstudies-droid/UAPE/pull/77#pullrequestreview-6523403052) (2026-12-28). **No APPROVED review exists at `70621c7` — merge gate unchanged.**
 - **PR #74 open** (Studio hardening + Tauri shell): **HOLD** — 3 Critical + 7 Important findings; remediation plan on main (`docs/superpowers/plans/2026-12-27-pr74-reconciliation-remediation-plan.md`).
 - Tracking issues: [#75](https://github.com/kvrstudies-droid/UAPE/issues/75) (roadmap execution) · [#78](https://github.com/kvrstudies-droid/UAPE/issues/78) (ADE-1.0.0 findings + Phase 3–5 gates — **your primary checklist**).
 
@@ -34,10 +34,10 @@
 |---|---|---|---|
 | **F1** PR metadata | Title/body updated to cumulative 8-file scope | **Closed** | Title `feat(ade): Phase 1 contract (ADR-0016) & Phase 2 typed IR / classifier`; body declares 8 files / +1561−14 / 8 commits vs `b4cedc9` — matches `get_files`/`get_commits` exactly |
 | **F2** Plan status | Header reconciled with recorded authorization | **Closed** (residual R1) | Header now states Phase 1+2 under owner authorization 2026-12-27T18:17:15Z; **R1:** plan §8 execution table row 4 still reads "Not started" for Phase 2 — fix in the next docs commit |
-| **F3** Byte-identity test | `test_default_path_byte_identity` added | **Closed at type level** (residual R2) | Fixture covers `$$…$$`, fenced code, `[Q1.]` MCQ, `**Note:**`, `Source:`, end-of-doc promo; asserts default ≡ `ade_typed=False` and no ADE-only node types on the default path. **R2:** upgrade to a pinned golden-baseline bytes/SHA-256 drift test at Phase 3 (§3) |
+| **F3** Byte-identity test | `test_default_path_byte_identity` added | **Closed at type level** (residual R2) | Fixture covers `$$…$$`, fenced code, `[Q1.]` MCQ, `**Note:**`, `Source:`, end-of-doc promo; asserts default ≡ `ade_typed=False` and no ADE-only node types on the default path. **Executed locally at head: passes (8/8 file run)**; green in CI. **R2:** upgrade to a pinned golden-baseline bytes/SHA-256 drift test at Phase 3 (§3) |
 | **F4** Report format | Cumulative scope declared in handoff | **Closed** (process) | The `70621c7` handoff declared cumulative scope + explicit "Skipped / not checked" — §4 format remains mandatory |
 | **F5** Operator docs | Deferred to Phase 3 wiring | **Open** (as declared) | Document parse-time fail-closed `ADE-MCQ-001` under `ade_typed=True` in operator docs at Phase 3 |
-| **F6** Promotion window | `test_promotion_window_negative_control` added | **Closed** | Real assertion: promo heading + link list followed by a trailing block stays `[heading, list, paragraph]` (not classified as promotion) |
+| **F6** Promotion window | `test_promotion_window_negative_control` added | **Closed** | Real assertion: promo heading + link list followed by a trailing block stays `[heading, list, paragraph]` (not classified as promotion); **executed locally at head: passes (8/8 file run)** |
 | **F7** Schema coupling | `if/then` added to `design-engine-1.0.0.schema.json` | **Closed** | Independently re-validated with jsonschema 4.26.0 Draft 2020-12: **20/20** (7 positive + 13 negative), including print+`GradientSpec` rejected, print+`surface_mode:"dark_vibrant"` rejected, the round-1 evidence instance (print+gradient+dark_vibrant) now rejected, and print+`gradient: null` still accepted |
 | **F8** Approval trail | "ready for your formal APPROVED review & merge" | **Open — owner action** | One DISMISSED review; governance round 1 COMMENT; **no APPROVED review at `70621c7`. The agent does not merge.** |
 
@@ -46,7 +46,7 @@
 1. Fix plan §8 execution-table row 4 disposition (Phase 2 is implemented in this PR at `70621c7`; rows 2–3 say "Done" — make row 4 consistent). (R1)
 2. Remove the literal `UNVERIFIED` marker line from the top of the committed plan document (`docs/superpowers/plans/2026-12-27-automatic-design-engine-plan.md`). Status markers belong in handoff reports, not in committed normative documents.
 3. Reply **inline** to each round-1 review thread with either the `70621c7` commit link or a written disposition; do not resolve threads by assertion.
-4. Confirm CI is green on the final head (6/6 as of `70621c7`), then request the owner's formal review. **You do not merge.**
+4. CI is already green on `70621c7` (6/6; runs 52158519607 / 52158514351). Keep it green on any further push, then request the owner's formal review. **You do not merge.**
 
 ## 3. Phase 3 preparation (only after PR #77 is approved and merged)
 
@@ -94,4 +94,4 @@ Machine-schema note: jsonschema Draft 2020-12 validation is **mandatory** in eve
 
 ---
 
-Skipped / not checked (rev 2): byte-identity of rendered PDF output (requires a local Typst runtime; gated at Phases 3–4) · Residual risk: **F8 — no APPROVED review at head `70621c7`**; residuals R1 (plan §8 row 4) and R2 (golden baseline) recorded above; merge authority stays with the human owner.
+Skipped / not checked (rev 3): byte-identity of rendered PDF output (requires a pinned Typst render probe; gated at Phases 3–4) · Residual risk: **F8 — no APPROVED review at head `70621c7`**; residuals R1 (plan §8 row 4) and R2 (golden baseline) recorded above; merge authority stays with the human owner.
