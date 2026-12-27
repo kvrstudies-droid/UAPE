@@ -43,11 +43,14 @@ Without the middle two layers, the protocol's semantic richness is **inert**: th
 | **Callout / note** (`**Note:**`, `**Warning:**` bold lead-ins) | plain paragraphs (protocol: no alert syntax exists) | none (no `note`/`callout` block role for authored content) | `DiagnosticCalloutNode` (`schema.py:91`) exists but is a *pipeline failure* node, not an authored callout; authored callouts get zero design treatment |
 | **Title / document title** | YAML front matter `document_title` (protocol §6) → `typst_renderer.py` `doc_title` | none (metadata only, running header) | No title design role — no display-typeface, size, or spacing policy for the document title block |
 | **Table** | `TableNode` (`schema.py:53`) → `master.typ:201-211` | `table` | Header row is always `strong` — no zebra/stripe, width, or wrap policy as a design role |
-| **Figure / `fletcher` / `vega-lite` / `python-stem`** | `ImageNode`/`StemPlotNode` → `master.typ:213-249` | `figure` / `stem` | Caption styling is Typst default; no caption design role |
-| **Math** | `MathSpan` (`schema.py:15`) → `mitex`/`mi` (`master.typ:148-152`) | `math` | No display-vs-inline size/leading policy as a role |
+| **Code blocks** (```` ```python ````, ```` ```bash ````, ```` ```sql ````) | `markdown_parser.py:470-476` wraps non-figure fences in `ParagraphNode` with a single `TextSpan(code=True)` | `body` (no `CodeBlockNode` exists) | Fenced code blocks are indistinguishable from prose paragraphs at block level — no monospace container, background, padding, or keep-together/overflow policy |
+| **Figure / `fletcher` / `vega-lite` / `python-stem`** | `ImageNode`/`StemPlotNode` → `master.typ:213-249` | `figure` / `stem` | Caption styling is Typst default; no caption design role (`inline-svg` uses `supplement: none`, imported images use Typst numbering) |
+| **Math** (`$…$` / `$$…$$`) | `MathSpan` (`schema.py:15`); `math_block` (`markdown_parser.py:407-415`) is wrapped in `ParagraphNode` | `math` in `ROLE_TO_FA_ROLE`, but `classify_block()` returns `body` for `math_block`! | Display math blocks never receive the `math` role; no display-vs-inline size/leading/centering policy |
+| **Source attribution** (`Source: …` under heading) | plain `ParagraphNode` (protocol §4) | none | No `source-attribution` role — renders as ordinary body text instead of muted/italic attribution |
+| **Rejected / dropped LLM habits** (protocol §1–§2) | HTML & `:::` abort (`IngestionContractError`); unsupported diagrams abort/degrade; `>` blockquotes, `---` HR, indented code, and `$$…$$ (eq-1)` are silently dropped; `~~strike~~`, `==hl==`, `[^1]`, task/def lists print literal | none | External LLMs frequently emit these; parser boundary must stay explicit so ADE never guesses or silently styles forbidden syntax |
 | **Colour** | CE-1.0.0 (`contracts/color-engine-1.0.0.md`, ADR-0015) → `sys.inputs.color_tokens` → `master.typ tok()` | CE roles (paper/ink/line/danger/…) | CE is colour-only; it has no content-role awareness — the ADE must map design roles to CE colour roles |
 
-**Core finding:** the protocol's semantic universe is larger than the engine's role universe. The engine today understands 8 content roles (`heading, body, list, table, figure, stem, callout, math, caption` per `contracts/layout-composition-1.0.0.md:45-58`) but the protocol authoring universe includes **title, subheading tiers, span emphasis, MCQ (with its seven identified parts), note, callout, and promotions** — constructs that currently pass through with no design decision of their own. The 8-role list is not sustainable as an external-LLM authoring contract (owner directive, 2026-12-27); the plan replaces it with a protocol-complete, closed role set (§5.1.2) and decomposes the MCQ into its identified parts (§5.1.1) so Typst and Python control each part precisely.
+**Core finding:** the protocol's semantic universe is larger than the engine's role universe. The engine today understands 8 content roles (`heading, body, list, table, figure, stem, callout, math, caption` per `contracts/layout-composition-1.0.0.md:45-58`) — and even `math` is unreachable for `$$…$$` blocks because `markdown_parser.py` wraps them in `ParagraphNode` — while the protocol authoring universe includes **title, subheading tiers, span emphasis, fenced code blocks, display math, MCQ (single-choice, multi-select, numerical, with identified parts), source attribution, note/callout, and promotions**. The 8-role list is not sustainable as an external-LLM authoring contract (owner directive, 2026-12-27); the plan replaces it with a protocol-complete, closed role set (§5.1.2), decomposes the MCQ into its identified parts (§5.1.1), and covers all external LLM authoring styles (§5.1.3).
 
 ## 3. Council positions (MoE convergence, planning lens)
 
@@ -86,41 +89,46 @@ One canonical role per protocol construct, mapped 1:1 from IR nodes/spans. Unkno
 
 | Protocol construct | New/confirmed design role | Source |
 |---|---|---|
-| document title (front matter) | `title` | `document_title` → new `TitleNode` (optional) |
-| `#`–`######` | `heading` (level-aware: `heading-1`…`heading-6` sub-roles) | `HeadingNode.level` |
-| subheading | `subheading` (a `heading` with level ≥ 2, distinct typographic tier) | level policy |
+| document title (front matter) | `title` (scaled by `content_type`: `chapter` / `section` / `appendix`) | `document_title` / `title` → new `TitleNode` (optional) |
+| `#` primary section heading | `heading` (`heading-1` sub-role) | `HeadingNode.level == 1` |
+| `##`–`######` subheadings | `subheading` (`heading-2`…`heading-6` sub-roles — distinct typographic tier; 1:1 with `level ≥ 2`, no overlap with `heading-1`) | `HeadingNode.level >= 2` |
 | paragraph | `body` | `ParagraphNode` |
 | bold / italic / code / link spans | span-level emphasis flags (`strong`, `emph`, `code`, `link`) — design tokens for weight/slant, **no new block role** | `TextSpan` |
-| MCQ | `mcq` (a composite block, decomposed into its identified parts — see §5.1.1) | new `McqNode` (typed: stem, options, answer, explanation) |
-| callout (`**Note:**`/`**Warning:**`) | `callout` (authored; distinct from `diagnostic`) | new `CalloutNode` (severity: note/warning/info) |
-| note | `note` (a `callout` sub-role) | `CalloutNode.kind` |
-| list | `list` (+ ordered/unordered sub-role) | `ListNode` |
-| table | `table` (+ header/body sub-roles) | `TableNode` |
-| figure (incl. fence figures) | `figure` (+ `caption`) | `ImageNode`/`StemPlotNode` |
-| math | `math` (+ `math-display`/`math-inline`) | `MathSpan.display` |
+| fenced code block (```` ```python ````, ```` ```bash ````, …) | `code-block` (plain monospace container; optional `language` tag) | new `CodeBlockNode` (replacing `ParagraphNode` wrapping) |
+| MCQ / assessment (`[Q1.]`, options, `Ans:`, explanation) | `mcq` (composite block decomposed into identified parts — see §5.1.1; supports `single-choice`, `multi-select`, `numerical`, `true-false`) | new `McqNode` (typed: kind, stem, options, answers, explanation) |
+| callout (`**Note:**`, `**Warning:**`, `**Tip:**`, `**Example:**`, `**Definition:**`, `**Theorem:**`, Telugu equivalents) | `callout` (authored; distinct from pipeline `diagnostic`, with `note`/`warning`/`info`/`tip`/`example`/`definition`/`theorem` sub-roles) | new `CalloutNode` (kind, title, body) |
+| source attribution (`Source: …` under heading) | `source-attribution` | new `SourceAttributionNode` |
+| list | `list` (`list-ordered`, `list-unordered`, `list-definition-leadin` for `- **Term:** desc`) | `ListNode` |
+| table (incl. figure-fallback tables) | `table` (`table-header`, `table-body`, plus alignment/density policy) | `TableNode` |
+| figure (standalone image + registered fence figures) | `figure` (+ `caption`, preserving `inline-svg` vs imported numbering) | `ImageNode` |
+| `python-stem` plot | `stem` | `StemPlotNode` |
+| math (`$…$` / `$$…$$`) | `math-display` (block, new `MathBlockNode`) and `math-inline` (span, `MathSpan.display == False`) | `MathBlockNode` / `MathSpan` |
+| promotion / community links (protocol §5) | `promotion` (deterministic end-of-document link-only section rule) | new `PromotionNode` (or `SectionRole` tag) |
 
-### 5.1.1 MCQ: a composite block with identified parts
+### 5.1.1 MCQ & Assessments: composite block with identified parts and all LLM styles
 
-An MCQ is **not** one atomic block. It decomposes into **seven uniquely identified parts**, each individually addressable by Typst and Python so each can be controlled precisely:
+An MCQ is **not** one atomic block. It decomposes into **uniquely identified parts**, each individually addressable by Typst and Python so each can be controlled precisely:
 
-| # | Part | Authoring form (CWC protocol §4) | Design role | Per-part controls |
+| # | Part | Authoring form (CWC protocol §4 + LLM variants) | Design role | Per-part controls |
 |---|---|---|---|---|
 | 1 | **Stem** | `[Q1.] A 12 V battery drives 2 A through a lamp. Its resistance is:` | `mcq-stem` | keep-with-options (never orphaned from its options); emphasis-safe weight; math typesetting |
-| 2 | **Option 1 / A** | `- A) $3\,\Omega$` | `mcq-option` (with `mcq-option-a` variant) | label alignment (letter + content); wrap policy; minimum line length |
-| 3 | **Option 2 / B** | `- B) $6\,\Omega$` | `mcq-option` (`mcq-option-b`) | same option policy; visual balance against other options |
-| 4 | **Option 3 / C** | `- C) $12\,\Omega$` | `mcq-option` (`mcq-option-c`) | same option policy |
-| 5 | **Option 4 / D** | `- D) $24\,\Omega$` | `mcq-option` (`mcq-option-d`) | same option policy |
-| 6 | **Correct answer** | `Ans: B` | `mcq-answer` | **distinct typographic emphasis** (bold lead + accent colour role via CE-1.0.0); never mixed into the stem |
-| 7 | **Explanation** | `By Ohm's law, $R = \frac{V}{I} = \frac{12}{2} = 6\,\Omega$.` | `mcq-explanation` | body weight, indented under the answer; keep-with-answer; may carry math |
+| 2..N | **Options (2–6+)** | `- A) $3\,\Omega$` (also `A.`, `(A)`, `**A)**`, `1.` after `[Q1.]`, Telugu `(అ)`/`(ఆ)`/`(ఇ)`/`(ఈ)`) | `mcq-option` (with `mcq-option-<label>` e.g. `mcq-option-a`…`-d`+) | label alignment (letter + content); wrap policy; minimum line length; visual balance across options |
+| N+1 | **Correct answer(s)** | `Ans: B`, `Ans: A, C`, `Ans: 42.5` (also `**Ans:**`, `Answer:`, `Correct Answer:`, `సమాధానం:`) | `mcq-answer` | **distinct typographic emphasis** (bold lead + accent colour role via CE-1.0.0); never mixed into the stem; placement token (`inline_after_question` \| `end_of_section_key` \| `hidden_student_copy`) |
+| N+2 | **Explanation** | `By Ohm's law, $R = \frac{V}{I} = \frac{12}{2} = 6\,\Omega$.` (or `Explanation:` / `Solution:` lead-in) | `mcq-explanation` | body weight, indented under the answer; keep-with-answer; may carry math |
 
 **Why this decomposition is mandatory (owner directive, 2026-12-27):**
 
 1. **Each part is unique and individually identified.** Treating an MCQ as one blob means Typst and Python cannot address the stem, an option, the answer, or the explanation separately. Only with the parts typed can the engine apply *precise* control: the stem must never be split from its options across a page break, each option keeps its letter-label alignment, the answer gets its own emphasis, and the explanation nests under it.
 2. **The parts are enforceable invariants, not style.** The protocol already promises "pagination keeps the question, its options, and its answer in one page group" — that promise is only assertable if the parser emits typed parts. A page-group invariant over an atomic block is unverifiable.
-3. **Option labels are data.** Option letters (`A`–`D`) are semantic identifiers — the answer key references them. They must be parsed as fields (not buried in the option text) so the answer `Ans: B` resolves against a real option letter, and so the engine can validate that the answer letter exists among the options.
-4. **Determinism and negative controls.** Each part carries its own failure mode: stem without options (`ADE-MCQ-001`), answer letter not among the options (`ADE-MCQ-002`), explanation referencing math that fails (`ADE-MCQ-003`). A single atomic node cannot express these.
+3. **Option labels are data.** Option labels (`A`–`D`+, `1`–`4`, `(అ)`–`(ఈ)`) are semantic identifiers — the answer key references them. They must be parsed as fields (not buried in the option text) so `Ans: B` or multi-select `Ans: A, C` resolves against real option labels, and so the engine can validate that every answer label exists among the options.
+4. **All assessment styles covered without false rejection:**
+   - **Single-choice (`Ans: B`):** 2–6+ options, 1 answer label resolved against options.
+   - **Multi-select (`Ans: A, C`):** protocol §4 explicitly permits comma-separated answers; `answers: List[str]` validates *every* label against the parsed options.
+   - **Numerical / short-answer (`Ans: 42.5`):** protocol §4 explicitly permits numeric answers with **zero options**; classified as `kind="numerical"`, exempt from `ADE-MCQ-001`/`ADE-MCQ-004` (which apply only to choice-based questions).
+   - **True / False (2 options):** minimum option count is 2 (`ADE-MCQ-004`), so 2-option questions remain valid.
+5. **Determinism and negative controls.** Each part carries its own failure mode: choice-based stem without options (`ADE-MCQ-001`), answer label not among the options (`ADE-MCQ-002`), explanation referencing math that fails (`ADE-MCQ-003`), choice-based question with fewer than 2 options (`ADE-MCQ-004`). A single atomic node cannot express these.
 
-**IR representation:** `McqNode` carries `stem` (spans), `options: List[McqOption]` (each `{label: "A", content: spans}`), `answer: str` (the option letter), and `explanation: List[spans]` (optional). The parser derives `mcq-option-a`…`-d` from the option labels at classification time; an MCQ with a different option count (e.g. 3 options) stays valid — the labels, not the count, are the identity.
+**IR representation:** `McqNode` carries `kind: Literal["single", "multi", "numerical"]`, `question_number: str` (e.g. `"Q1"`), `stem` (spans), `options: List[McqOption]` (each `{label: "A", content: spans}`), `answers: List[str]` (parsed option labels or numeric/short-answer value), and `explanation: List[spans]` (optional). The parser normalizes option markers (`- A)`, `- A.`, `- (A)`, `**A)**`) into canonical labels and derives `mcq-option-<label>` at classification time; an MCQ with 2, 3, 4, or 5+ options stays valid — the labels, not a hardcoded count of 4, are the identity.
 
 ### 5.1.2 The expanded role set and why the 8-role list is not sustainable
 
@@ -128,37 +136,59 @@ The current 8-role list (`heading, body, list, table, figure, stem, callout, mat
 
 **Why 8 roles fail an external-LLM authoring surface:**
 
-1. **Semantic loss at the boundary.** An external LLM following the CWC protocol can *write* a title, a subheading, an MCQ, a note, or a callout — constructs the 8-role list cannot name. The author is forced to emit semantics the engine has no role for, and the engine is forced to demote or ignore them. A contract the author can satisfy but the engine cannot honor is not a contract.
-2. **The protocol and the role list disagree.** The protocol defines constructs (title, subheading tiers, MCQ with identified parts, note/callout) that have no corresponding role. Every such construct is a silent semantic gap — the document *parses* but the intended design never happens.
-3. **Role granularity, not role count, is the real requirement.** The issue is not merely "8 is too few" — it is that the role set must cover **every construct the protocol permits an author to emit**, and must be closed (fail-closed on anything outside it). A sustainable list is one where: for every construct in the protocol, there is exactly one role; for every role, there is a token set; and anything else fails closed with a named code.
-4. **Authoring-style stability.** External LLMs converge on a stable style when the role vocabulary is stable, explicit, and machine-checked. An ambiguous or incomplete role list produces divergent authoring styles (different MCQ formatting, inconsistent callout phrasing) that the engine then cannot normalize deterministically.
+1. **Semantic loss at the boundary.** An external LLM following the CWC protocol can *write* a title, a subheading, a fenced code block, display math, an MCQ (single, multi-select, or numerical), source attribution, a note/callout, or a promotion section — constructs the 8-role list cannot name (or misclassifies as `body`). The author is forced to emit semantics the engine has no role for, and the engine is forced to demote or ignore them. A contract the author can satisfy but the engine cannot honor is not a contract.
+2. **The protocol and the role list disagree.** The protocol defines constructs (title, subheading tiers, MCQ with identified parts, `Source:`, note/callout, code blocks, display math) that have no corresponding role. Every such construct is a silent semantic gap — the document *parses* but the intended design never happens.
+3. **Role granularity, not role count, is the real requirement.** The issue is not merely "8 is too few" — it is that the role set must cover **every construct the protocol permits an author to emit**, and must be closed (fail-closed on anything outside it) with **strict 1:1 mapping** (no ambiguous overlap such as `heading-2` vs `subheading`). A sustainable list is one where: for every construct in the protocol, there is exactly one role; for every role, there is a token set; and anything else fails closed with a named code.
+4. **Authoring-style stability.** External LLMs converge on a stable style when the role vocabulary is stable, explicit, and machine-checked. An ambiguous or incomplete role list produces divergent authoring styles (different MCQ formatting, inconsistent callout phrasing, colon-inside vs colon-outside bold lead-ins) that the engine then cannot normalize deterministically.
 
 **The expanded, protocol-complete role set (v1.0.0):**
 
 | Role | Block/span | Covers (protocol) | Status |
 |---|---|---|---|
-| `title` | block | document title (front matter `document_title`) | new |
-| `heading` (+ `heading-1`…`heading-6` sub-roles) | block | `#`–`######`, never skipping levels | existing, level-aware |
-| `subheading` | block | heading level ≥ 2 (a distinct typographic tier, not a body heading) | new |
+| `title` | block | document title (front matter `document_title`/`title`, scaled by `content_type`) | new |
+| `heading` (`heading-1`) | block | `#` top-level section heading | existing, level-pinned (level 1) |
+| `subheading` (`heading-2`…`heading-6`) | block | `##`–`######` subheadings, never skipping levels (1:1 with level ≥ 2) | new (replaces level ≥ 2 overlap) |
 | `body` | block | plain paragraphs | existing |
 | `strong` / `emph` / `code` / `link` | span-level | `**bold**`, `*italic*`, `` `inline code` ``, `[label](url)` | new (span emphasis flags, not block roles) |
-| `list` (+ `list-ordered`/`list-unordered`) | block | `-` and `1.` items | existing, sub-typed |
-| `table` (+ `table-header`/`table-body`) | block | GFM pipe tables | existing, sub-typed |
-| `mcq` (+ the 7 part-roles §5.1.1) | composite block | `[Q1.]` stem, options A–D, `Ans:`, explanation | new |
-| `callout` (+ `note`/`warning`/`info` sub-roles) | block | `**Note:**`, `**Warning:**` bold lead-ins | new (authored; distinct from pipeline `diagnostic`) |
-| `figure` (+ `caption`) | block | images and fence figures | existing, sub-typed |
-| `stem` | block | `python-stem` plots | existing |
-| `math` (+ `math-display`/`math-inline`) | span | `$…$` / `$$…$$` | existing, sub-typed |
-| `promotion` | block | marketing/community links section (protocol §5) | new |
+| `code-block` | block | non-figure fenced blocks (```` ```python ````, ```` ```bash ````, ```` ```sql ````) | new (`CodeBlockNode`) |
+| `list` (`list-ordered`/`list-unordered`/`list-definition-leadin`) | block | `-`, `1.`, and `- **Term:** desc` items | existing, sub-typed |
+| `table` (`table-header`/`table-body`) | block | GFM pipe tables + figure-fallback tables | existing, sub-typed |
+| `mcq` (+ `mcq-stem`, `mcq-option-*`, `mcq-answer`, `mcq-explanation`) | composite block | `[Q1.]` stem, options, `Ans:` (`B`, `A, C`, `42.5`), explanation | new (`McqNode`) |
+| `callout` (`note`/`warning`/`info`/`tip`/`example`/`definition`/`theorem`) | block | bold lead-ins (`**Note:**`, `**Note**:`, Telugu `**గమనిక:**`, etc.) | new (authored; distinct from pipeline `diagnostic`) |
+| `source-attribution` | block | `Source: …` directly under a heading | new (`SourceAttributionNode`) |
+| `figure` (+ `caption`) | block | standalone images and registered fence figures (`fletcher`, `vega-lite`, Stable/Arena) | existing, sub-typed |
+| `stem` | block | `python-stem` plots (no adjacent metadata block) | existing |
+| `math-display` | block | `$$…$$` display math blocks | existing role, newly reachable (`MathBlockNode`) |
+| `math-inline` | span | `$…$` inline math spans | existing, sub-typed |
+| `promotion` | block | end-of-document marketing/community links section (protocol §5) | new |
 
 **Closure rule (R-ADE-ROLE-001):** every construct the CWC protocol permits MUST map to exactly one role; every role MUST have a versioned token set; an emitted construct with no role MUST fail closed (`ADE-CLS-001`) rather than demoted. The role set is versioned with the design-engine contract — adding a role is a minor bump, removing or re-semanticizing one is a major bump (ADR + migration note, mirroring CWC §12).
+
+### 5.1.3 External LLM Authoring-Style Coverage Matrix
+
+External LLMs produce predictable authoring styles (and predictable edge-case habits). The ADE covers **every** permitted style deterministically at the parser/IR boundary and keeps forbidden styles fail-closed:
+
+| External LLM authoring style | Examples in the wild | Parser normalization / IR | ADE role & design treatment |
+|---|---|---|---|
+| **Prose & hierarchy** | `chapter` / `section` / `appendix`, `#`…`######`, `te:`/`en:` title maps | `TitleNode` + `HeadingNode` (1–6) + `ParagraphNode` | `title` (scaled by `content_type`), `heading-1`, `subheading` (`heading-2`..`6`), `body` |
+| **Bilingual Telugu + English** | Mixed Telugu/Latin prose, `language_mode: te-IN`, `font_primary_te: "Tiro Telugu"` | `lang` + script detection on spans/blocks | Script-aware leading/line-height tokens (extra room for Telugu vowel signs/conjuncts) + FA role (`body-te` / `classical-te` / `body-latin`) |
+| **Pedagogical callouts** | `**Note:**`, `**Note**:`, `**Warning:**`, `**Tip:**`, `**Example 1:**`, `**Definition:**`, `**Theorem:**`, `**గమనిక:**` | Case-insensitive allowlist, colon inside or outside `**…**` → `CalloutNode(kind, title, spans)` | `callout` sub-role (`note`, `warning`, `tip`, `example`, `definition`, `theorem`) → tinted box + left accent rule + icon/label weight; non-allowlisted bold lead-ins stay `body` |
+| **Definition-style lists** | `- **Term:** explanation` (LLM workaround for forbidden def lists) | `ListNode` with `list-definition-leadin` sub-type when every item opens with bold lead-in | Bold term weight + hanging indent / spacing token |
+| **Assessments (all 4 kinds)** | Single (`Ans: B`), Multi (`Ans: A, C`), Numerical (`Ans: 42.5`), True/False (`A) True`, `B) False`), `A.`/`(A)`/`**A)**`/`(అ)`, `Answer:`/`సమాధానం:` | `McqNode(kind, question_number, stem, options, answers, explanation)` | `mcq` composite + per-part tokens (`mcq-stem`, `mcq-option-*`, `mcq-answer`, `mcq-explanation`) + answer-key placement policy |
+| **Source attribution** | `Source: NCERT Class X, Ch. 12` under heading | `SourceAttributionNode` | `source-attribution` (smaller scale, italic/muted ink, tight `gap_after` to heading) |
+| **Code & technical blocks** | ```` ```python ````, ```` ```bash ````, ```` ```sql ````, ```` ```json ````, inline `` `code` `` | `CodeBlockNode(code, language)` (separate from inline `TextSpan(code=True)`) | `code-block` (monospace box, subtle surface fill, `keep_together` for short snippets, wrap/overflow guard) |
+| **Tables** | Key-value 2-col tables, numeric comparison tables, figure-fallback tables | `TableNode` (column content-type hint: numeric vs text) | `table-header` + `table-body` (zebra stripe, header rule, right-align numeric columns, proportional width hints) |
+| **Figures & schematics** | `![alt](path "cap")`, `fletcher`, `vega-lite`, `python-stem`, Stable/Arena fences | `ImageNode` (with `Fig-ID`/`Alt-Text`/`Caption`) or `StemPlotNode` (no metadata block) | `figure` + `caption` (preserving `inline-svg` vs numbered figure distinction) or `stem` |
+| **Mathematics** | Inline `$E=mc^2$`, block `$$…$$`, currency `\$100` / `$500` | `MathBlockNode` (`$$…$$`) vs `MathSpan(display=False)` | `math-display` (centered, vertical padding, keep-with-lead) vs `math-inline` |
+| **Promotions / community links** | End-of-doc section with `[Telegram](url)`, `[YouTube](url)` one per line | `PromotionNode` (only when near doc end, ≥1 link-only list/lines, explicit promo heading; negative-controlled against References/Bibliography) | `promotion` (compact card/footer-band styling, separated from teaching prose) |
+| **Forbidden / dropped Markdown** | Raw HTML, `:::` fences, `mermaid`/`tikz`, `~~strike~~`, `==hl==`, `[^1]`, `- [ ]`, `> quote`, `---` HR, `$$…$$ (eq-1)` | Ingestion/figure gates reject HTML, `:::`, and unsupported diagrams; `>`/`---`/indented code/labeled `$$` remain parser-boundary gaps | **No silent ADE styling**: forbidden syntax fails at CWC/ingestion; literal-printed extensions stay `body` |
 
 ### 5.2 Design-token resolver
 
 Each role resolves to a **design-token set** — deterministic, versioned, offline:
 
 ```
-role ──► DesignTokens{
+(role, lang/script, content_type) ──► DesignTokens{
   type_scale, weight, slant, leading, gap_after_pt,
   alignment, keep_together, page_break_policy,
   colour_role (maps to CE-1.0.0 CE roles),
@@ -166,9 +196,10 @@ role ──► DesignTokens{
 }
 ```
 
+- **Script & `content_type` awareness:** Token resolution accepts `lang` (e.g. `te` vs `en`, giving Telugu prose appropriate leading for vowel signs/conjuncts and honouring `font_primary_te`) and `content_type` (`chapter` | `section` | `appendix` for `title` scale).
 - Tokens are **data, not code**: a versioned JSON/schema artifact (CWC/LCC pattern — generated schema + drift test), so a design change is a new token-set name + parity test, never a silent edit.
 - **Absent tokens ⇒ legacy Typst defaults ⇒ byte-identical render** (the ADR-0015 `tok(key, legacy-fallback)` pattern; probe before consuming in `master.typ`).
-- Colour mapping: ADE roles map to CE colour roles (e.g. `callout` → `danger_tint`/`danger`; `mcq-answer` → `accent`), consuming `resolve_theme()` output — the ADE never invents colours (ADR-0015 rule, unchanged).
+- Colour mapping: ADE roles map to CE colour roles (e.g. `callout` → `danger_tint`/`danger` or `accent_tint`/`accent`; `mcq-answer` → `accent`; `code-block` → `surface_muted`), consuming `resolve_theme()` output — the ADE never invents colours (ADR-0015 rule, unchanged).
 
 ### 5.3 Design-plan artifact
 
@@ -186,10 +217,10 @@ Provenance (`engine_version`, `ade_version`, `ir_sha256`, token-set name) travel
 
 - Unknown construct / unmappable role → fail closed with an `ADE-*` code (new taxonomy, mirroring `LCC-CLS-001`). Registered v1.0.0 codes:
   - `ADE-CLS-001` — construct has no design role (the closure rule R-ADE-ROLE-001).
-  - `ADE-MCQ-001` — MCQ stem without options (options MUST be present and non-empty).
-  - `ADE-MCQ-002` — answer letter not among the option labels (e.g. `Ans: E` when only A–D exist).
+  - `ADE-MCQ-001` — choice-based MCQ stem without options (options MUST be present and non-empty; numerical `Ans: 42.5` is classified `kind="numerical"` and exempt).
+  - `ADE-MCQ-002` — any answer label in `answers` not among the option labels (e.g. `Ans: E` or `Ans: A, E` when only A–D exist).
   - `ADE-MCQ-003` — explanation carries math that fails to typeset.
-  - `ADE-MCQ-004` — option count below the minimum (fewer than 2 options).
+  - `ADE-MCQ-004` — choice-based MCQ option count below the minimum (fewer than 2 options).
 - Token-set absent → legacy defaults (byte-identity), never an error.
 - Accessibility violation (e.g. bold-only emphasis conveying meaning, or a `strong`/`emph` flag with no textual redundancy) → audit flag, not silent pass.
 - Runtime failure degrades like existing figures: bounded "design unavailable" notice; import QA verdict fails.
@@ -198,11 +229,11 @@ Provenance (`engine_version`, `ade_version`, `ir_sha256`, token-set name) travel
 
 ### Phase 1 — Decision gate + contract skeleton (Tier 2)
 - **Activities:** Commit this plan as a Scope Declaration; draft **ADR-0016** (Automatic Design Engine — semantic role layer) with the decision gate above; draft the design-role taxonomy + design-token schema (new `contracts/design-engine-1.0.0.md` + `.schema.json`, additive — **no semantic change to CWC/FA/LCC/CE**).
-- **Exit gate:** ADR accepted before any code; taxonomy maps every protocol construct 1:1 with a rationale; token schema validates; negative-control plan documented (unknown role, absent token set, MCQ without options).
+- **Exit gate:** ADR accepted before any code; taxonomy maps every protocol construct 1:1 with a rationale; token schema validates; negative-control plan documented (unknown role, absent token set, MCQ without options, multi-select bad label, numerical exemption).
 
 ### Phase 2 — Typed IR + role classification (Tier 2)
-- **Activities:** Add optional typed nodes to `schema.py` (`TitleNode`, `McqNode`, `CalloutNode`) — **additive, optional, byte-compatible** (absent ⇒ current behavior); extend `classify_block` with the **expanded role set** (§5.1.2) — every protocol construct maps to exactly one role, unknown fails closed (`ADE-CLS-001`); parse the MCQ convention into its **seven identified parts** (§5.1.1: stem, options A–D, answer, explanation) in `markdown_parser.py`, with option letters as parsed fields so the answer key resolves against real options; parse callout lead-ins and the promotion-links section; keep the existing 8 roles untouched in behavior.
-- **Exit gate:** Positive + negative controls per new node and per MCQ part — stem-without-options (`ADE-MCQ-001`), answer-letter-not-among-options (`ADE-MCQ-002`), malformed explanation math (`ADE-MCQ-003`), unknown construct (`ADE-CLS-001`); page-group invariant test (stem + options + answer never split across a page break); full suite green; default-path byte-identity probe green (ADR-0005 `test_default_path_byte_identity` pattern).
+- **Activities:** Add optional typed nodes to `schema.py` (`TitleNode`, `CodeBlockNode`, `MathBlockNode`, `McqNode`, `CalloutNode`, `SourceAttributionNode`, `PromotionNode`) — **additive, optional, byte-compatible** (absent ⇒ current behavior); extend `classify_block` with the **expanded role set** (§5.1.2) — every protocol construct maps 1:1 to exactly one role (no `heading-2` vs `subheading` overlap), unknown fails closed (`ADE-CLS-001`); parse the MCQ convention into its **identified parts** (§5.1.1: stem, normalized options, `answers: List[str]`, explanation) in `markdown_parser.py` across single-choice, multi-select (`Ans: A, C`), numerical (`Ans: 42.5`), and Telugu labels; parse callout lead-ins (colon inside/outside bold, English + Telugu allowlist), `Source:` attributions, and end-of-doc `promotion` sections; keep the existing 8 roles untouched in behavior.
+- **Exit gate:** Positive + negative controls per new node, per MCQ part, and per external LLM style — choice stem-without-options (`ADE-MCQ-001`), multi-select/single bad answer label (`ADE-MCQ-002`), malformed explanation math (`ADE-MCQ-003`), <2 options (`ADE-MCQ-004`), numerical `Ans: 42.5` accepted with 0 options, `References` section NOT misclassified as `promotion`, unknown construct (`ADE-CLS-001`), `CodeBlockNode` + `MathBlockNode` separated from `ParagraphNode`; page-group invariant test (stem + options + answer never split across a page break); full suite green; default-path byte-identity probe green (ADR-0005 `test_default_path_byte_identity` pattern).
 
 ### Phase 3 — Token resolver + design plan (Tier 2)
 - **Activities:** Implement the design-token resolver (role → tokens) as a stdlib-only module (the CE-1.0.0 module pattern — lazily exported, AST-controlled); emit the design-plan artifact; wire `design_plan → layout_state` through the existing overrides channel.
