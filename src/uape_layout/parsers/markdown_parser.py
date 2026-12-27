@@ -568,7 +568,12 @@ def _parse_markdown_body_to_ir(
 
             col_count = max(len(headers), max((len(r) for r in rows), default=0))
             if col_count > 0:
-                widths = [1.0] * col_count
+                if ade_typed:
+                    from uape_layout.design_engine_tokens import compute_proportional_column_widths
+
+                    widths = compute_proportional_column_widths(headers, rows, col_count=col_count)
+                else:
+                    widths = [1.0] * col_count
                 blocks.append(
                     TableNode(
                         id=_deterministic_id("tbl", block_counter, f"cols:{col_count}:rows:{len(rows)}"),
