@@ -305,9 +305,9 @@ Provenance (`engine_version`, `ade_version`, `ir_sha256`, token-set name) travel
 
 | Order | Task | Depends on | Disposition |
 |---:|---|---|---|
-| 1 | Owner reviews this plan + Scope Declaration | — | Ready for review |
-| 2 | Draft ADR-0016 (decision gate §4) | Owner approval | Not started |
-| 3 | Draft design-role taxonomy + token schema (Phase 1 contract skeleton) | ADR-0016 | Not started |
+| 1 | Owner reviews this plan + Scope Declaration | — | Done (confirmed 2026-12-27) |
+| 2 | Draft ADR-0016 (decision gate §4) | Owner approval | Done (`docs/adr-0016-automatic-design-engine.md`) |
+| 3 | Draft design-role taxonomy + token schema (Phase 1 contract skeleton) | ADR-0016 | Done (`contracts/design-engine-1.0.0.md` + `.schema.json`) |
 | 4 | Implement Phase 2 typed IR + classification + controls | Phase 1 gate | Not started |
 | 5 | Implement Phase 3 token resolver + design plan | Phase 2 gate | Not started |
 | 6 | Phase 4 renderer consumption (probe-gated) + CE mapping | Phase 3 gate | Not started |
