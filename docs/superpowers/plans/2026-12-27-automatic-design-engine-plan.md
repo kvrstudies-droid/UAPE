@@ -196,10 +196,32 @@ Each role resolves to a **design-token set** — deterministic, versioned, offli
 }
 ```
 
-- **Script & `content_type` awareness:** Token resolution accepts `lang` (e.g. `te` vs `en`, giving Telugu prose appropriate leading for vowel signs/conjuncts and honouring `font_primary_te`) and `content_type` (`chapter` | `section` | `appendix` for `title` scale).
+- **Script & `content_type` awareness:** Token resolution accepts `lang` (e.g. `te` vs `en`, giving Telugu prose appropriate leading for vowel signs/conjuncts and honouring `font_primary_te`) and `content_type` (`chapter` | `section` | `appendix` for `title` scale) and `page_preset` (`a4` | `a5` | `letter` | `legal` | `mobile`).
 - Tokens are **data, not code**: a versioned JSON/schema artifact (CWC/LCC pattern — generated schema + drift test), so a design change is a new token-set name + parity test, never a silent edit.
 - **Absent tokens ⇒ legacy Typst defaults ⇒ byte-identical render** (the ADR-0015 `tok(key, legacy-fallback)` pattern; probe before consuming in `master.typ`).
 - Colour mapping: ADE roles map to CE colour roles (e.g. `callout` → `danger_tint`/`danger` or `accent_tint`/`accent`; `mcq-answer` → `accent`; `code-block` → `surface_muted`), consuming `resolve_theme()` output — the ADE never invents colours (ADR-0015 rule, unchanged).
+
+### 5.2.1 Typst + Python Dimensional, Algorithmic & Creative Design Rules
+
+Acting as a joint **Typst v0.15 + Python typesetting council**, the engine does not assign static, disconnected numbers per role. It applies **coupled dimensional and algorithmic rules** over the *same* element properties (`type_scale`, `leading`, `gap_after_pt`, `column_widths`, `columns`, `keep_together`, `inset`, `stroke`) so every page preset (`a4`, `a5`, `letter`, `legal`, `mobile`) and every real-world user story (exam prep on a `108mm × 192mm` phone vs print A4 textbook) renders with optical balance:
+
+1. **Modular Typographic Scale (Deterministic Ratio Engine):**
+   - Sizes derive from `(base_size_pt, scale_ratio, page_preset)` snapped to a `0.25pt` grid (`round(val * 4) / 4`): e.g., `a4`/`letter` base `10.5pt` with Minor Third (`1.20`) vs `mobile` base `9.5pt` (`master.typ:131`) with Major Second (`1.125`), so `title > heading-1 > subheading (h2..h6) > body > caption/source-attribution` stays strictly monotonic without overflowing narrow `mobile` margins (`7mm`).
+2. **Coupled Typographic Triangle (`Size × Measure × Leading`) & Baseline Rhythm:**
+   - Leading and `gap_after_pt` are quantized to multiples/half-multiples of the body baseline (`base_leading_pt`), keeping vertical rhythm coherent across blocks and collapsing adjacent gaps via Typst `v(..., weak: true)` (`master.typ:298`).
+   - **Telugu optical compensation:** When `lang == "te"` or Telugu script density is high, `leading_mult` scales (`~1.15×`) to clear stacked conjuncts and vowel signs (`ి`, `ీ`, `ు`, `ూ`) without colliding with adjacent lines.
+3. **Adaptive MCQ Option Grid (`1-up` / `2-up` / `4-up` via `measure()`):**
+   - *User story:* Short options like `- A) $3\,\Omega$ … - D) $24\,\Omega$` (protocol §4) waste half a page in a 1-column list on A4, while long sentence options wrap awkwardly in 2 columns.
+   - *Algorithm:* Typst `measure()` (or Python width hint + Typst `layout(avail => ...)` confirmation) checks `max(option_width_pt)` against `avail.width`: if all options fit `≤ 0.22 * avail.width` on `a4`/`letter` → **4-up (`1×4` grid)**; if `≤ 0.46 * avail.width` → **2-up (`2×2` grid)**; otherwise (and always when `mobile` options exceed `0.45 * avail.width`) → **1-up (`4×1` list)** with aligned label gutters.
+4. **Budgeted Keep-Together & Split-Threshold (`breakable: false` vs Page Fill):**
+   - *User story:* An MCQ with a 20-line worked explanation should not force a 55% blank gap on the previous page.
+   - *Algorithm:* `mcq-stem + mcq-option-* + mcq-answer` form a hard `sticky` / `breakable: false` group when total measured height ≤ `0.65 * body_height_pt`; `mcq-explanation` carries a soft `keep-with-answer` preference (`sticky` lead-in, breakable body) when the full 7-part composite would exceed the page-fill threshold. Similarly, `source-attribution` is `sticky` with its preceding heading, and `heading` / `subheading` enforce **Gestalt proximity** (`gap_before_pt >= 1.5 * gap_after_pt`) so headings sit visually closer to what they introduce.
+5. **Proportional Table Column Packing (Replacing Equal `1fr`):**
+   - `markdown_parser.py:543` currently sets `widths = [1.0] * col_count`. Python computes content-aware `column_widths` from each column's token lengths and type (tight, right-aligned numeric columns; wider, left-aligned prose columns; minimum header-word floor so headers never shatter mid-word), and triggers `LCC-OVF-001` / compact-scale fallback on `mobile` when `sum(min_col_widths) > avail.width`.
+6. **Code-Block Measure & Overflow Guard:**
+   - `code-block` checks max line length against `avail.width` (`~80 ch` on `a4` vs `~46 ch` on `mobile`) and applies a deterministic `type_scale` step-down or soft-wrap indicator (`↵`) rather than clipping off-page, with `breakable: false` for short snippets (`≤ 12` lines).
+7. **Layout-Energy Coupling (`LCC §14`):**
+   - Typst's `costs: (hyphenation: 100%, widow: 100%, orphan: 100%, runt: 100%)` and `linebreaks: "optimized"` (`master.typ:116-122`) work with ADE's `gap_after_pt` and `leading_mult` overrides; measured `<probe>` and `<p_bound>` positions feed directly into `layout_composition.py`'s layout-energy objective (`LCC-ENG-001`), so design-token choices never introduce orphans, collisions, or unflagged whitespace gaps.
 
 ### 5.3 Design-plan artifact
 
@@ -236,12 +258,12 @@ Provenance (`engine_version`, `ade_version`, `ir_sha256`, token-set name) travel
 - **Exit gate:** Positive + negative controls per new node, per MCQ part, and per external LLM style — choice stem-without-options (`ADE-MCQ-001`), multi-select/single bad answer label (`ADE-MCQ-002`), malformed explanation math (`ADE-MCQ-003`), <2 options (`ADE-MCQ-004`), numerical `Ans: 42.5` accepted with 0 options, `References` section NOT misclassified as `promotion`, unknown construct (`ADE-CLS-001`), `CodeBlockNode` + `MathBlockNode` separated from `ParagraphNode`; page-group invariant test (stem + options + answer never split across a page break); full suite green; default-path byte-identity probe green (ADR-0005 `test_default_path_byte_identity` pattern).
 
 ### Phase 3 — Token resolver + design plan (Tier 2)
-- **Activities:** Implement the design-token resolver (role → tokens) as a stdlib-only module (the CE-1.0.0 module pattern — lazily exported, AST-controlled); emit the design-plan artifact; wire `design_plan → layout_state` through the existing overrides channel.
-- **Exit gate:** `plan_reproducible_bytes` control green (same inputs ⇒ same plan bytes); token-set parity test (new token-set name + parity, frozen legacy set); drift test green.
+- **Activities:** Implement the design-token resolver `(role, lang/script, content_type, page_preset) → tokens` as a stdlib-only module (the CE-1.0.0 module pattern — lazily exported, AST-controlled), including modular typographic scale (`0.25pt` grid), Telugu optical leading compensation, Gestalt heading proximity (`gap_before >= 1.5 * gap_after`), and proportional `TableNode.column_widths` calculation; emit the design-plan artifact; wire `design_plan → layout_state` through the existing overrides channel.
+- **Exit gate:** `plan_reproducible_bytes` control green (same inputs ⇒ same plan bytes); token-set parity test (new token-set name + parity, frozen legacy set); `page_preset` (`a4` vs `mobile`) monotonic scale test; proportional table width test; drift test green.
 
 ### Phase 4 — Renderer consumption + CE mapping (Tier 2/3, probe-gated)
-- **Activities:** Consume tokens in `master.typ` via `tok(key, legacy-fallback)` (probe-gated like ADR-0015 §8.3 — pinned compiler, seeded packages); map ADE roles → CE colour roles; MCQ keep-together via the pagination group policy the protocol already promises.
-- **Exit gate:** Byte-identity probe with tokens absent (identical SHA-256); with tokens present, measured effect (e.g. MCQ stem/option/answer on one page group); CE parity tests green; PDF/A-2u QA unchanged.
+- **Activities:** Consume tokens in `master.typ` via `tok(key, legacy-fallback)` and `get-override(...)` (probe-gated like ADR-0015 §8.3 — pinned compiler, seeded packages); map ADE roles → CE colour roles; implement adaptive MCQ option grid (`1-up`/`2-up`/`4-up` via `measure()`), budgeted keep-together (`stem + options + answer` ≤ `0.65 * body_height_pt`, breakable long explanation), and `code-block` overflow guard.
+- **Exit gate:** Byte-identity probe with tokens absent (identical SHA-256); with tokens present, measured effect (short-option MCQ renders 2-up/4-up on A4 and 1-up on mobile; `stem+options+answer` stay on one page group; `heading` proximity ratio holds); CE parity tests green; PDF/A-2u QA unchanged.
 
 ### Phase 5 — Verification + rollout (Tier 3)
 - **Activities:** Wire ADE checks into the dual channel (`typst.query` structure + pymupdf positions — the ADR-0005 "what landed where" discipline); add ADE controls to the six-stage CI; Studio surface (Page Setup) exposes token-set choice behind the operator gate.
