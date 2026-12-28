@@ -139,6 +139,39 @@ def validate_repo(root: Path) -> list[str]:
                 if not resolved.exists():
                     errors.append(f"{md_file.relative_to(root)}: broken relative link {rel_target!r}")
 
+    workflows_dir = root / ".github" / "workflows"
+    if workflows_dir.is_dir():
+        sha40_uses_re = re.compile(r"uses:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+)@([^\s#]+)")
+        pipe_shell_re = re.compile(r"\b(curl|wget)\b[^\n|]*\|\s*(sh|bash|zsh)\b", re.IGNORECASE)
+        sha40_re = re.compile(r"^[0-9a-f]{40}$")
+        for wf in sorted(workflows_dir.glob("*.y*ml")):
+            wf_text = wf.read_text(encoding="utf-8")
+            rel = wf.relative_to(root)
+            if not re.search(r"^permissions:\s*$", wf_text, re.MULTILINE):
+                errors.append(f"{rel}: missing top-level permissions block")
+            for m in sha40_uses_re.finditer(wf_text):
+                action, ref = m.group(1), m.group(2)
+                if not sha40_re.match(ref):
+                    errors.append(f"{rel}: action {action}@{ref} must be pinned to a 40-char commit SHA")
+            if pipe_shell_re.search(wf_text):
+                errors.append(f"{rel}: pipe-to-shell detected")
+            in_run = False
+            run_indent = 0
+            for raw_line in wf_text.splitlines():
+                stripped = raw_line.lstrip()
+                indent = len(raw_line) - len(stripped)
+                if stripped.startswith(("run:", "- run:")):
+                    in_run = True
+                    run_indent = indent
+                    if "github.event." in stripped:
+                        errors.append(f"{rel}: untrusted github.event.* interpolation in run:")
+                    continue
+                if in_run:
+                    if stripped and indent <= run_indent and not stripped.startswith("#"):
+                        in_run = False
+                    elif "github.event." in stripped:
+                        errors.append(f"{rel}: untrusted github.event.* interpolation in run:")
+
     return errors
 
 

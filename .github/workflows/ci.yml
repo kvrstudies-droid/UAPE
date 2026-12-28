@@ -111,6 +111,11 @@ jobs:
           set -euo pipefail
           python -m uape_layout.layout_composition check
           python -m pytest tests/test_layout_composition.py tests/test_feature_parity.py -q
+      - name: Skills and workflow governance gate (Phase 2/3)
+        run: |
+          set -euo pipefail
+          python scripts/validate_skills.py
+          python -m pytest tests/test_skills_governance.py -q
       - name: Print preflight PDF/X demo (Ghostscript, ADR-0008 R-LCC-15.6)
         run: |
           set -euo pipefail
