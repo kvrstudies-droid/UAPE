@@ -65,7 +65,7 @@ class StudioUI:
         return self.adapter.state
 
     # ---- the single write gate (every widget funnels through here) ----
-    def write(self, tab: str, control_id: str, path: str, value: Any) -> None:
+    def write(self, tab: str, control_id: str, path: str, value: Any) -> bool:
         old = self.adapter.state  # draft/commit: rollback on ANY failure (never a half-write)
         try:
             if value == {"_reset": True}:
@@ -89,10 +89,11 @@ class StudioUI:
                     ui.notify(f"{control_id}: {str(exc)[:160]}", type="negative")
             except RuntimeError:
                 pass  # non-UI context (tests): rollback already logged
-            return
+            return False
         self.refresh()
+        return True
 
-    def write_batch(self, tab: str, changes: List[tuple]) -> None:
+    def write_batch(self, tab: str, changes: List[tuple]) -> bool:
         """Apply several controls through the SAME audited gate (INV-017/020:
         every value still goes through ``OperatorStateAdapter.set_control``) but
         with ONE state save and ONE UI refresh — preset switches are atomic
@@ -117,8 +118,9 @@ class StudioUI:
                     ui.notify(f"{tab}: {str(exc)[:160]}", type="negative")
             except RuntimeError:
                 pass  # non-UI context (tests): rollback already logged
-            return
+            return False
         self.refresh()
+        return True
 
     def refresh(self) -> None:
         alive = []
