@@ -6,6 +6,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/) and [Semantic Ver
 ## [Unreleased]
 
 ### Added
+- Desktop & Studio shipment-readiness track (PR #89–#95):
+  - Wave 1–4 desktop shell & sidecar hardening (F1–F10): aligned `GET /state` DTOs, routed resets through `reset_section()`, removed fake sidecar stub in favor of `scripts/build_desktop_sidecar.py`, confined `/export/pdf` with 4xx error mapping, fixed readiness races (`SidecarReadyState` + pre-bound listening socket + `lifespan`), made shutdown idempotent with least-privilege Tauri capabilities, removed `localStorage` token persistence, serialized sidecar state with `RLock` + `validate_field` parity, fixed Track A atomicity/asset staging, and hardened `PreviewPane.tsx` PDF.js lifecycle + feature error boundaries.
+  - `.github/workflows/desktop-ci.yml`: `desktop-frontend`, `desktop-rust`, `sidecar-integration`, and `desktop-windows-sidecar` (`scripts/smoke_desktop_sidecar.py` on `windows-latest`).
+  - Phase 2–5 governance & shipment artifacts: adopted first-party MIT skills (`doc-grounding`, `ops-and-release`, `contracts-and-state`) with `.agents/skills/PROVENANCE.md`, `scripts/validate_skills.py` + `tests/test_skills_governance.py` (wired into `ci.yml`), Phase 3 governance audit (`docs/verification/phase3-governance-audit-2026-12-28.md`), and Phase 5 per-channel shipment readiness matrix (`docs/verification/phase5-shipment-readiness-2026-12-28.md`).
 - Automatic colour engine CE-1.0.0 (ADR-0015): single stdlib-only engine
   (`src/uape_layout/color_engine.py`) — sRGB interchange, OKLCH generation with
   gamut mapping, exact CIEDE2000 + WCAG 2.2 audit, Machado CVD simulation,
