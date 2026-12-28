@@ -91,6 +91,14 @@ def scheme_of(url: str) -> str:
     return urlsplit(url.strip()).scheme.lower()
 
 
+def _block_inline_spans(block: object) -> List[object]:
+    spans = list(getattr(block, "spans", None) or [])
+    if getattr(block, "type", None) == "promotion":
+        for item in getattr(block, "links", None) or []:
+            spans.extend(item)
+    return spans
+
+
 def extract_links_from_manifest(manifest: DocumentManifest, source_id: str) -> LinkExtractionState:
     """Parse/import-time link harvest.  Pure string work — INV-008: no fetch."""
     state = LinkExtractionState(source_id=source_id)
@@ -98,7 +106,7 @@ def extract_links_from_manifest(manifest: DocumentManifest, source_id: str) -> L
     candidates: List[LinkCandidate] = []
 
     for block in manifest.blocks:
-        spans: Sequence[object] = getattr(block, "spans", None) or []
+        spans: Sequence[object] = _block_inline_spans(block)
         for span_index, span in enumerate(spans):
             if not isinstance(span, TextSpan) or not span.link:
                 continue

@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "$id": "uape/color-engine-1.0.0",
+  "title": "UAPE Automatic Colour Engine (CE-1.0.0)",
+  "description": "Machine schema for ColorEngineConfig and ThemeTokens in src/uape_layout/color_engine.py. Drift-controlled by tests/test_color_engine.py against the dataclass fields (CWC/LCC pattern).",
+  "$defs": {
+    "hex6": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "ColorEngineConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "preset": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "okabe_ito",
+            "viridis_discrete",
+            "brand_harmonized",
+            "uape_categorical",
+            "uape_sequential",
+            "uape_diverging"
+          ],
+          "default": "auto"
+        },
+        "n_categorical": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12,
+          "default": 6
+        },
+        "paper": { "$ref": "#/$defs/hex6", "default": "#FFFFFF" },
+        "ink": {
+          "anyOf": [{ "$ref": "#/$defs/hex6" }, { "type": "null" }],
+          "default": null
+        },
+        "accent": {
+          "anyOf": [{ "$ref": "#/$defs/hex6" }, { "type": "null" }],
+          "default": null
+        },
+        "dominant_lab": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            { "type": "null" }
+          ],
+          "default": null
+        }
+      }
+    },
+    "ThemeTokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engine_version": { "type": "string" },
+        "preset": { "type": "string" },
+        "paper": { "$ref": "#/$defs/hex6" },
+        "ink": { "$ref": "#/$defs/hex6" },
+        "accent": { "$ref": "#/$defs/hex6" },
+        "accent_ink": { "$ref": "#/$defs/hex6" },
+        "muted": { "$ref": "#/$defs/hex6" },
+        "line": { "$ref": "#/$defs/hex6" },
+        "tint": { "$ref": "#/$defs/hex6" },
+        "danger": { "$ref": "#/$defs/hex6" },
+        "danger_tint": { "$ref": "#/$defs/hex6" },
+        "danger_ink": { "$ref": "#/$defs/hex6" },
+        "categorical": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hex6" }
+        },
+        "sequential": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hex6" }
+        },
+        "diverging": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/hex6" }
+        }
+      }
+    }
+  }
+}

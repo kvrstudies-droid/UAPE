@@ -29,6 +29,49 @@
   }
 }
 
+// ADE-1.0.0 (ADR-0016): opt-in design-plan tokens via layout_state.
+// Absent ade_plan => legacy defaults => byte-identical render (R-ADE-DEF-001).
+#let has-ade = "ade_plan" in layout-state and layout-state.ade_plan != none
+#let ade-plan = if has-ade { layout-state.ade_plan } else { (:) }
+#let ade-tokens = if "ade_tokens" in layout-state and layout-state.ade_tokens != none {
+  layout-state.ade_tokens
+} else {
+  (:)
+}
+#let get-ade-token(block-id, key, default-val) = {
+  if block-id in ade-tokens {
+    let entry = ade-tokens.at(block-id)
+    if key in entry and entry.at(key) != none {
+      entry.at(key)
+    } else {
+      default-val
+    }
+  } else {
+    default-val
+  }
+}
+
+// CE-1.0.0 (ADR-0015): optional colour-engine tokens via sys.inputs,
+// same zero-injection pattern as layout_state.  Absent/empty tokens keep
+// the frozen legacy literals below, so the default render is unchanged.
+#let color-tokens = if "color_tokens" in sys.inputs and sys.inputs.color_tokens != "" {
+  json(bytes(sys.inputs.color_tokens))
+} else {
+  (:)
+}
+
+#let tok(key, fallback) = {
+  if key in color-tokens and color-tokens.at(key) != none {
+    rgb(color-tokens.at(key))
+  } else {
+    fallback
+  }
+}
+
+// CE-1.0.0: body ink follows the optional ink token; absent tokens keep
+// the Typst default black (probe-verified byte-identical default render).
+#set text(fill: tok("ink", black))
+
 #let doc-title = if "doc_title" in sys.inputs and sys.inputs.doc_title != "" {
   sys.inputs.doc_title
 } else if "doc_title" in manifest {
@@ -39,9 +82,17 @@
 
 #let default-lang = if "default_lang" in manifest { manifest.default_lang } else { "en" }
 #let default-region = if "region" in manifest { manifest.region } else { "US" }
+#let page-preset = if "page_preset" in manifest and manifest.page_preset != none {
+  manifest.page_preset
+} else {
+  "a4"
+}
 
 #set page(
   paper: "a4",
+  // CE-1.0.0: page fill only when a paper token is supplied (probe-verified
+  // byte-identical when absent: fill stays none).
+  fill: if "paper" in color-tokens { rgb(color-tokens.at("paper")) } else { none },
   margin: (top: 2.5cm, bottom: 2.5cm, left: 2.8cm, right: 2.8cm),
   header: context {
     if counter(page).get().first() > 1 [
@@ -51,7 +102,7 @@
         align(right)[#counter(page).display()],
       )
       #v(3pt)
-      #line(length: 100%, stroke: 0.5pt + luma(140))
+      #line(length: 100%, stroke: 0.5pt + tok("line", luma(140)))
     ]
   },
 )
@@ -93,6 +144,33 @@
   linebreaks: "optimized",
 )
 
+#show: body => if page-preset == "mobile" {
+  set page(
+    width: 108mm,
+    height: 192mm,
+    margin: (top: 8mm, bottom: 8mm, left: 7mm, right: 7mm),
+  )
+  set text(size: 9.5pt)
+  body
+} else if page-preset == "a5" {
+  if has-ade {
+    set page(paper: "a5", margin: (top: 16mm, bottom: 16mm, left: 16mm, right: 16mm))
+    set text(size: 10pt)
+    body
+  } else {
+    set page(paper: "a5")
+    body
+  }
+} else if page-preset == "letter" {
+  set page(paper: "us-letter")
+  body
+} else if page-preset == "legal" {
+  set page(paper: "us-legal")
+  body
+} else {
+  body
+}
+
 #let render-spans(spans) = {
   for span in spans {
     if span.kind == "math" {
@@ -130,7 +208,16 @@
   set par(leading: 0.65em * lead-mult)
 
   if block.type == "heading" {
-    heading(level: block.level, render-spans(block.spans))
+    if has-ade and block.id in ade-tokens {
+      let gb = float(get-ade-token(block.id, "gap_before_pt", 0.0))
+      let fs = float(get-ade-token(block.id, "font_size_pt", 11.0))
+      if gb > 0.0 {
+        v(gb * 1pt, weak: true)
+      }
+      heading(level: block.level, text(size: fs * 1pt)[#render-spans(block.spans)])
+    } else {
+      heading(level: block.level, render-spans(block.spans))
+    }
   } else if block.type == "paragraph" {
     context {
       let pos = here().position()
@@ -204,10 +291,128 @@
         width: 100%,
         inset: 10pt,
         radius: 3pt,
-        fill: rgb("#FFF4F4"),
-        stroke: (left: 3pt + rgb("#C62828")),
+        fill: tok("danger_tint", rgb("#FFF4F4")),
+        stroke: (left: 3pt + tok("danger", rgb("#C62828"))),
         [#message],
       )
+    }
+  } else if block.type == "title" {
+    let fs = float(get-ade-token(block.id, "font_size_pt", 20.0))
+    std.block(width: 100%, below: 12pt)[
+      #text(size: fs * 1pt, weight: "bold")[#render-spans(block.spans)]
+    ]
+  } else if block.type == "code_block" {
+    let fs = float(get-ade-token(block.id, "font_size_pt", 9.25))
+    let lines = block.code.split("\n").len()
+    std.block(
+      width: 100%,
+      inset: 8pt,
+      radius: 3pt,
+      fill: tok("surface_muted", rgb("#F3F4F6")),
+      stroke: 0.5pt + tok("line", luma(200)),
+      breakable: lines > 12,
+    )[
+      #set text(size: fs * 1pt)
+      #raw(block.code, block: true)
+    ]
+  } else if block.type == "math_block" {
+    align(center)[#mitex(block.latex)]
+  } else if block.type == "source_attribution" {
+    let fs = float(get-ade-token(block.id, "font_size_pt", 9.0))
+    text(size: fs * 1pt, fill: tok("muted", luma(90)))[#emph(render-spans(block.spans))]
+  } else if block.type == "callout" {
+    let is-warn = block.kind == "warning"
+    let border-c = if is-warn { tok("danger", rgb("#C62828")) } else { tok("accent", rgb("#0B57D0")) }
+    let fill-c = if is-warn { tok("danger_tint", rgb("#FFF4F4")) } else { tok("surface_muted", rgb("#F3F4F6")) }
+    let lead = if block.title != "" { block.title } else { block.kind }
+    std.block(
+      width: 100%,
+      inset: 9pt,
+      radius: 3pt,
+      fill: fill-c,
+      stroke: (left: 3pt + border-c),
+      breakable: false,
+    )[
+      #strong[#lead:] #render-spans(block.spans)
+    ]
+  } else if block.type == "mcq" {
+    let usable-h = if has-ade and "geometry" in ade-plan { float(ade-plan.geometry.usable_h_pt) } else { 700.0 }
+    let budget-h = 0.65 * usable-h * 1pt
+    let opt-items = block.options.map(opt => [#strong[#opt.label)] #render-spans(opt.content)])
+    let core = [
+      #strong[\[#block.question_number.\]] #render-spans(block.stem)
+      #if opt-items.len() > 0 {
+        v(4pt, weak: true)
+        layout(avail => context {
+          let max-w = calc.max(..opt-items.map(it => measure(it).width.pt()))
+          let cols = if page-preset != "mobile" and max-w <= avail.width.pt() * 0.22 and opt-items.len() >= 4 {
+            (1fr, 1fr, 1fr, 1fr)
+          } else if page-preset != "mobile" and max-w <= avail.width.pt() * 0.46 and opt-items.len() >= 2 {
+            (1fr, 1fr)
+          } else {
+            (1fr,)
+          }
+          grid(columns: cols, column-gutter: 8pt, row-gutter: 4pt, ..opt-items)
+        })
+      }
+      #if block.answers.len() > 0 {
+        v(4pt, weak: true)
+        text(weight: "bold", fill: tok("accent", rgb("#0B57D0")))[Ans: #block.answers.join(", ")]
+      }
+    ]
+    layout(avail => context {
+      let core-h = measure(width: avail.width, core).height
+      std.block(width: 100%, breakable: core-h > budget-h)[#core]
+    })
+    if block.explanation.len() > 0 {
+      v(4pt, weak: true)
+      pad(left: 10pt)[
+        #for exp-para in block.explanation {
+          render-spans(exp-para)
+          parbreak()
+        }
+      ]
+    }
+  } else if block.type == "promotion" {
+    let is-digital = has-ade and "media_target" in ade-plan and ade-plan.media_target == "digital"
+    if is-digital {
+      let g-fill = gradient.linear(
+        tok("grad_start", rgb("#0F172A")),
+        tok("grad_end", rgb("#1E293B")),
+        angle: 135deg,
+      )
+      std.block(
+        width: 100%,
+        inset: 12pt,
+        radius: 6pt,
+        fill: g-fill,
+        breakable: false,
+      )[
+        #set text(fill: tok("ink", rgb("#F8FAFC")))
+        #strong[#block.heading]
+        #v(6pt, weak: true)
+        #for item in block.links {
+          box(
+            inset: (x: 8pt, y: 4pt),
+            radius: 4pt,
+            stroke: 0.5pt + tok("accent", rgb("#38BDF8")),
+          )[#render-spans(item) →]
+          h(6pt)
+        }
+      ]
+    } else {
+      std.block(
+        width: 100%,
+        inset: 10pt,
+        radius: 3pt,
+        fill: tok("surface_muted", rgb("#F8FAFC")),
+        stroke: 0.75pt + tok("line", luma(140)),
+        breakable: false,
+      )[
+        #strong[#block.heading]
+        #v(4pt, weak: true)
+        #list(..block.links.map(item => render-spans(item)))
+      ]
     }
   }
 }
@@ -289,8 +494,13 @@
       idx + 1 < ordered-blocks.len()
       and ordered-blocks.at(idx + 1).type in ("paragraph", "list")
     )
+    let ade-contour-ok = if has-ade and "geometry" in ade-plan {
+      (float(ade-plan.geometry.usable_w_pt) - pad-w) >= 110.0
+    } else {
+      true
+    }
 
-    if block.wrap_mode == "contour" and block.occupancy_grid != none and has-flow {
+    if block.wrap_mode == "contour" and block.occupancy_grid != none and has-flow and ade-contour-ok {
       let flow-blocks = ()
       let lookahead = idx + 1
       while (

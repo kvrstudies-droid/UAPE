@@ -118,6 +118,7 @@ arena = [
 
 [project.scripts]
 uape-figure-harness = "uape_layout.rendering_harness:main"
+uape-render = "uape_layout.cli:main"
 
 [tool.setuptools]
 py-modules = [

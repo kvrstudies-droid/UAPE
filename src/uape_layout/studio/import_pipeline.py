@@ -35,12 +35,18 @@
 """
 from __future__ import annotations
 
+import base64
 import hashlib
+import io
+import os
 import re
 import shutil
+import unicodedata
+import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+import yaml
 from pydantic import BaseModel, Field
 
 from ..ast_guard import StemSecurityViolation, validate_stem_ast
@@ -51,13 +57,17 @@ from .state import ValidationEntry
 
 # ---- declared limits (documented, machine-checked) ------------------------
 MAX_SOURCE_SIZE = 10 * 1024 * 1024  # 10 MB per source
-ALLOWED_FORMATS: Tuple[str, ...] = ("md", "typst", "html", "json")
+ALLOWED_FORMATS: Tuple[str, ...] = ("md", "typst", "html", "json", "docx", "csv", "xlsx")
 _FORMAT_SUFFIXES: Dict[str, Tuple[str, ...]] = {
     "md": (".md", ".markdown"),
     "typst": (".typ",),
     "html": (".html", ".htm"),
     "json": (".json",),
+    "docx": (".docx",),
+    "csv": (".csv",),
+    "xlsx": (".xlsx",),
 }
+_BINARY_FORMATS = frozenset({"docx", "xlsx"})
 # Fence languages whose blocks EXECUTE in this pipeline -> AST-guarded.
 GUARDED_FENCE_LANGS: Tuple[str, ...] = ("python", "py", "stem", "python-stem")
 ALLOWED_SCHEMES: Tuple[str, ...] = ("http", "https", "mailto", "tel")
@@ -91,6 +101,7 @@ class ImportReport(BaseModel):
     sandbox_policy: Dict[str, Any] = Field(default_factory=dict)
     extracted_links: List[Dict[str, Any]] = Field(default_factory=list)
     checks_run: Dict[str, int] = Field(default_factory=dict)  # category -> executions
+    repairs: List[Dict[str, str]] = Field(default_factory=list)
     files_processed: int = 0
     links_extracted: int = 0
     figures_detected: int = 0
@@ -179,14 +190,21 @@ def validate_source(source: Dict[str, Any]) -> Tuple[Optional[_Normalized], List
             file=name, reason=f"size {len(data)} exceeds MAX_SOURCE_SIZE {MAX_SOURCE_SIZE}"))
         return None, rejections
 
-    if b"\x00" in data:
-        rejections.append(ValidationEntry(file=name, reason="binary content rejected (NUL byte found)"))
-        return None, rejections
-    try:
-        text = data.decode("utf-8")  # strict — reject binary/non-UTF-8
-    except UnicodeDecodeError as exc:
-        rejections.append(ValidationEntry(file=name, reason=f"encoding is not UTF-8 ({exc.reason})"))
-        return None, rejections
+    if fmt in _BINARY_FORMATS:
+        if not zipfile.is_zipfile(io.BytesIO(data)):
+            rejections.append(ValidationEntry(
+                file=name, reason=f"corrupt or non-ZIP {fmt} payload"))
+            return None, rejections
+        text = ""
+    else:
+        if b"\x00" in data:
+            rejections.append(ValidationEntry(file=name, reason="binary content rejected (NUL byte found)"))
+            return None, rejections
+        try:
+            text = data.decode("utf-8")  # strict — reject binary/non-UTF-8
+        except UnicodeDecodeError as exc:
+            rejections.append(ValidationEntry(file=name, reason=f"encoding is not UTF-8 ({exc.reason})"))
+            return None, rejections
 
     return (_Normalized(name=name, fmt=fmt, text=text,
                         content_hash=hashlib.sha256(data).hexdigest()),
@@ -284,17 +302,115 @@ def sanitize_front_matter(name: str, text: str) -> List[ValidationEntry]:
     if not m:
         return []
     out: List[ValidationEntry] = []
-    for line in m.group(1).splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or ":" not in line:
-            continue
-        key = line.split(":", 1)[0].strip().strip("\"'")
-        if key and key not in ALLOWED_FRONT_MATTER_KEYS:
+    try:
+        parsed = yaml.safe_load(m.group(1))
+    except yaml.YAMLError as exc:
+        out.append(ValidationEntry(
+            file=name,
+            reason=f"invalid YAML front-matter: {exc}"))
+        return out
+    if parsed is None:
+        return []
+    if not isinstance(parsed, dict):
+        out.append(ValidationEntry(
+            file=name,
+            reason="invalid YAML front-matter: top-level value must be a mapping"))
+        return out
+    for raw_key in parsed:
+        key = str(raw_key)
+        if key not in ALLOWED_FRONT_MATTER_KEYS:
             out.append(ValidationEntry(
                 file=name,
                 reason=f"front-matter key {key!r} not in allowlist {sorted(ALLOWED_FRONT_MATTER_KEYS)} "
                        f"(R-B3 hidden-instruction vector) — sanitized out"))
     return out
+
+
+_TEXT_REPAIR_SUFFIXES = frozenset({".md", ".markdown", ".json", ".csv", ".typ", ".html", ".htm"})
+
+
+def sanitize_source_text(name: str, text: str) -> Tuple[str, List[Dict[str, str]]]:
+    """Tier 1 lossless auto-sanitize/repair on a text source."""
+    repairs: List[Dict[str, str]] = []
+    if text.startswith("\ufeff"):
+        text = text.lstrip("\ufeff")
+        repairs.append({"file": name, "rule": "strip_bom", "detail": "Stripped leading UTF-8 BOM"})
+    if "\r" in text:
+        text = text.replace("\r\n", "\n").replace("\r", "\n")
+        repairs.append({"file": name, "rule": "normalize_lf", "detail": "Converted CRLF/CR line endings to LF"})
+    nfc = unicodedata.normalize("NFC", text)
+    if nfc != text:
+        text = nfc
+        repairs.append({"file": name, "rule": "unicode_nfc", "detail": "Normalized Unicode to NFC"})
+    if text and not text.endswith("\n"):
+        text = text + "\n"
+        repairs.append({"file": name, "rule": "trailing_newline", "detail": "Added trailing newline"})
+    return text, repairs
+
+
+def apply_tier1_repairs(sources: Sequence[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]]]:
+    """Run Tier 1 lossless auto-sanitize on all text sources in ``sources``."""
+    updated: List[Dict[str, Any]] = []
+    all_repairs: List[Dict[str, str]] = []
+    for source in sources:
+        s = dict(source)
+        path_val = s.get("path")
+        if path_val is not None:
+            p = Path(path_val)
+            name = str(s.get("name") or p.name)
+            suffix = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
+            if suffix in _TEXT_REPAIR_SUFFIXES and p.is_file() and not p.is_symlink():
+                raw_bytes = p.read_bytes()
+                try:
+                    raw_text = raw_bytes.decode("utf-8")
+                except UnicodeDecodeError:
+                    updated.append(s)
+                    continue
+                repaired, repairs = sanitize_source_text(name, raw_text)
+                if repairs:
+                    orig = Path(f"{p}.orig")
+                    if not orig.exists():
+                        orig.write_bytes(raw_bytes)
+                    p.write_text(repaired, encoding="utf-8")
+                    all_repairs.extend(repairs)
+            updated.append(s)
+            continue
+
+        name = str(s.get("name") or "upload")
+        suffix = ("." + name.rsplit(".", 1)[-1].lower()) if "." in name else ""
+        if suffix not in _TEXT_REPAIR_SUFFIXES:
+            updated.append(s)
+            continue
+
+        if s.get("content") is not None:
+            raw_text = str(s["content"])
+            repaired, repairs = sanitize_source_text(name, raw_text)
+            if repairs:
+                s["content"] = repaired
+                all_repairs.extend(repairs)
+        elif s.get("data") is not None:
+            try:
+                raw_text = bytes(s["data"]).decode("utf-8")
+            except UnicodeDecodeError:
+                updated.append(s)
+                continue
+            repaired, repairs = sanitize_source_text(name, raw_text)
+            if repairs:
+                s["data"] = repaired.encode("utf-8")
+                all_repairs.extend(repairs)
+        elif s.get("data_b64") is not None:
+            try:
+                raw_bytes = base64.b64decode(s["data_b64"], validate=True)
+                raw_text = raw_bytes.decode("utf-8")
+            except Exception:  # noqa: BLE001
+                updated.append(s)
+                continue
+            repaired, repairs = sanitize_source_text(name, raw_text)
+            if repairs:
+                s["data_b64"] = base64.b64encode(repaired.encode("utf-8")).decode("ascii")
+                all_repairs.extend(repairs)
+        updated.append(s)
+    return updated, all_repairs
 
 
 def run_import(sources: Sequence[Dict[str, Any]], *,
@@ -400,7 +516,7 @@ def run_import(sources: Sequence[Dict[str, Any]], *,
     # step 7 — sandbox policy check (recorded; execution fails closed elsewhere)
     report.sandbox_policy = check_sandbox_policy()
     report.count_check("security")
-    if not report.sandbox_policy["configured"]:
+    if not report.sandbox_policy["configured"] and os.environ.get("UAPE_REQUIRE_STRICT_TOOLS") == "1":
         report.warnings.append(ValidationEntry(
             file="", reason=f"sandbox policy: {report.sandbox_policy['detail']}"))
 

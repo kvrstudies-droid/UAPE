@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="748" viewBox="0 0 760 748"><rect width="100%" height="100%" fill="#FFFFFF"/><text x="10" y="18" font-size="15" font-family="monospace">UAPE colour engine CE-1.0.0 — evidence swatches (labels, not colour alone)</text><text x="10" y="24" font-size="13" font-family="monospace">okabe_ito</text>
+<rect x="10" y="30" width="61" height="34" fill="#E69F00"/><text x="13" y="78" font-size="10" font-family="monospace">#E69F00</text>
+<rect x="73" y="30" width="61" height="34" fill="#56B4E9"/><text x="76" y="78" font-size="10" font-family="monospace">#56B4E9</text>
+<rect x="136" y="30" width="61" height="34" fill="#009E73"/><text x="139" y="78" font-size="10" font-family="monospace">#009E73</text>
+<rect x="199" y="30" width="61" height="34" fill="#F0E442"/><text x="202" y="78" font-size="10" font-family="monospace">#F0E442</text>
+<rect x="262" y="30" width="61" height="34" fill="#0072B2"/><text x="265" y="78" font-size="10" font-family="monospace">#0072B2</text>
+<rect x="325" y="30" width="61" height="34" fill="#D55E00"/><text x="328" y="78" font-size="10" font-family="monospace">#D55E00</text>
+<rect x="388" y="30" width="61" height="34" fill="#CC79A7"/><text x="391" y="78" font-size="10" font-family="monospace">#CC79A7</text>
+<rect x="451" y="30" width="61" height="34" fill="#000000"/><text x="454" y="78" font-size="10" font-family="monospace">#000000</text>
+<text x="10" y="88" font-size="13" font-family="monospace">viridis_discrete</text>
+<rect x="10" y="94" width="100" height="34" fill="#440154"/><text x="13" y="142" font-size="10" font-family="monospace">#440154</text>
+<rect x="112" y="94" width="100" height="34" fill="#3B528B"/><text x="115" y="142" font-size="10" font-family="monospace">#3B528B</text>
+<rect x="214" y="94" width="100" height="34" fill="#21918C"/><text x="217" y="142" font-size="10" font-family="monospace">#21918C</text>
+<rect x="316" y="94" width="100" height="34" fill="#5EC962"/><text x="319" y="142" font-size="10" font-family="monospace">#5EC962</text>
+<rect x="418" y="94" width="100" height="34" fill="#FDE725"/><text x="421" y="142" font-size="10" font-family="monospace">#FDE725</text>
+<text x="10" y="152" font-size="13" font-family="monospace">brand_harmonized</text>
+<rect x="10" y="158" width="83" height="34" fill="#1B365D"/><text x="13" y="206" font-size="10" font-family="monospace">#1B365D</text>
+<rect x="95" y="158" width="83" height="34" fill="#008080"/><text x="98" y="206" font-size="10" font-family="monospace">#008080</text>
+<rect x="180" y="158" width="83" height="34" fill="#D95F02"/><text x="183" y="206" font-size="10" font-family="monospace">#D95F02</text>
+<rect x="265" y="158" width="83" height="34" fill="#7570B3"/><text x="268" y="206" font-size="10" font-family="monospace">#7570B3</text>
+<rect x="350" y="158" width="83" height="34" fill="#66A61E"/><text x="353" y="206" font-size="10" font-family="monospace">#66A61E</text>
+<rect x="435" y="158" width="83" height="34" fill="#E7298A"/><text x="438" y="206" font-size="10" font-family="monospace">#E7298A</text>
+<text x="10" y="216" font-size="13" font-family="monospace">uape_categorical</text>
+<rect x="10" y="222" width="61" height="34" fill="#3F8827"/><text x="13" y="270" font-size="10" font-family="monospace">#3F8827</text>
+<rect x="73" y="222" width="61" height="34" fill="#007463"/><text x="76" y="270" font-size="10" font-family="monospace">#007463</text>
+<rect x="136" y="222" width="61" height="34" fill="#009BC1"/><text x="139" y="270" font-size="10" font-family="monospace">#009BC1</text>
+<rect x="199" y="222" width="61" height="34" fill="#3049A4"/><text x="202" y="270" font-size="10" font-family="monospace">#3049A4</text>
+<rect x="262" y="222" width="61" height="34" fill="#9F62BF"/><text x="265" y="270" font-size="10" font-family="monospace">#9F62BF</text>
+<rect x="325" y="222" width="61" height="34" fill="#A3345E"/><text x="328" y="270" font-size="10" font-family="monospace">#A3345E</text>
+<rect x="388" y="222" width="61" height="34" fill="#E37545"/><text x="391" y="270" font-size="10" font-family="monospace">#E37545</text>
+<rect x="451" y="222" width="61" height="34" fill="#5A4400"/><text x="454" y="270" font-size="10" font-family="monospace">#5A4400</text>
+<text x="10" y="280" font-size="13" font-family="monospace">uape_sequential</text>
+<rect x="10" y="286" width="83" height="34" fill="#100030"/><text x="13" y="334" font-size="10" font-family="monospace">#100030</text>
+<rect x="95" y="286" width="83" height="34" fill="#00324F"/><text x="98" y="334" font-size="10" font-family="monospace">#00324F</text>
+<rect x="180" y="286" width="83" height="34" fill="#006260"/><text x="183" y="334" font-size="10" font-family="monospace">#006260</text>
+<rect x="265" y="286" width="83" height="34" fill="#389437"/><text x="268" y="334" font-size="10" font-family="monospace">#389437</text>
+<rect x="350" y="286" width="83" height="34" fill="#C6A72B"/><text x="353" y="334" font-size="10" font-family="monospace">#C6A72B</text>
+<rect x="435" y="286" width="83" height="34" fill="#FFCAB3"/><text x="438" y="334" font-size="10" font-family="monospace">#FFCAB3</text>
+<text x="10" y="344" font-size="13" font-family="monospace">uape_diverging</text>
+<rect x="10" y="350" width="70" height="34" fill="#834C00"/><text x="13" y="398" font-size="10" font-family="monospace">#834C00</text>
+<rect x="82" y="350" width="70" height="34" fill="#B57B41"/><text x="85" y="398" font-size="10" font-family="monospace">#B57B41</text>
+<rect x="154" y="350" width="70" height="34" fill="#D9B28E"/><text x="157" y="398" font-size="10" font-family="monospace">#D9B28E</text>
+<rect x="226" y="350" width="70" height="34" fill="#F2EEE3"/><text x="229" y="398" font-size="10" font-family="monospace">#F2EEE3</text>
+<rect x="298" y="350" width="70" height="34" fill="#96C0E3"/><text x="301" y="398" font-size="10" font-family="monospace">#96C0E3</text>
+<rect x="370" y="350" width="70" height="34" fill="#4D90C3"/><text x="373" y="398" font-size="10" font-family="monospace">#4D90C3</text>
+<rect x="442" y="350" width="70" height="34" fill="#006096"/><text x="445" y="398" font-size="10" font-family="monospace">#006096</text>
+<text x="10" y="408" font-size="13" font-family="monospace">theme categorical (auto, n=6)</text>
+<rect x="10" y="414" width="83" height="34" fill="#D86069"/><text x="13" y="462" font-size="10" font-family="monospace">#D86069</text>
+<rect x="95" y="414" width="83" height="34" fill="#674600"/><text x="98" y="462" font-size="10" font-family="monospace">#674600</text>
+<rect x="180" y="414" width="83" height="34" fill="#699E32"/><text x="183" y="462" font-size="10" font-family="monospace">#699E32</text>
+<rect x="265" y="414" width="83" height="34" fill="#005F61"/><text x="268" y="462" font-size="10" font-family="monospace">#005F61</text>
+<rect x="350" y="414" width="83" height="34" fill="#3673CB"/><text x="353" y="462" font-size="10" font-family="monospace">#3673CB</text>
+<rect x="435" y="414" width="83" height="34" fill="#854299"/><text x="438" y="462" font-size="10" font-family="monospace">#854299</text>
+<text x="10" y="472" font-size="13" font-family="monospace">theme sequential (n=6)</text>
+<rect x="10" y="478" width="83" height="34" fill="#100030"/><text x="13" y="526" font-size="10" font-family="monospace">#100030</text>
+<rect x="95" y="478" width="83" height="34" fill="#00324F"/><text x="98" y="526" font-size="10" font-family="monospace">#00324F</text>
+<rect x="180" y="478" width="83" height="34" fill="#006260"/><text x="183" y="526" font-size="10" font-family="monospace">#006260</text>
+<rect x="265" y="478" width="83" height="34" fill="#389437"/><text x="268" y="526" font-size="10" font-family="monospace">#389437</text>
+<rect x="350" y="478" width="83" height="34" fill="#C6A72B"/><text x="353" y="526" font-size="10" font-family="monospace">#C6A72B</text>
+<rect x="435" y="478" width="83" height="34" fill="#FFCAB3"/><text x="438" y="526" font-size="10" font-family="monospace">#FFCAB3</text>
+<text x="10" y="536" font-size="13" font-family="monospace">theme diverging (n=7)</text>
+<rect x="10" y="542" width="70" height="34" fill="#834C00"/><text x="13" y="590" font-size="10" font-family="monospace">#834C00</text>
+<rect x="82" y="542" width="70" height="34" fill="#B57B41"/><text x="85" y="590" font-size="10" font-family="monospace">#B57B41</text>
+<rect x="154" y="542" width="70" height="34" fill="#D9B28E"/><text x="157" y="590" font-size="10" font-family="monospace">#D9B28E</text>
+<rect x="226" y="542" width="70" height="34" fill="#F2EEE3"/><text x="229" y="590" font-size="10" font-family="monospace">#F2EEE3</text>
+<rect x="298" y="542" width="70" height="34" fill="#96C0E3"/><text x="301" y="590" font-size="10" font-family="monospace">#96C0E3</text>
+<rect x="370" y="542" width="70" height="34" fill="#4D90C3"/><text x="373" y="590" font-size="10" font-family="monospace">#4D90C3</text>
+<rect x="442" y="542" width="70" height="34" fill="#006096"/><text x="445" y="590" font-size="10" font-family="monospace">#006096</text>
+<text x="10" y="600" font-size="13" font-family="monospace">theme scalars paper/ink/accent/muted/line/tint/danger</text>
+<rect x="10" y="606" width="70" height="34" fill="#FFFFFF"/><text x="13" y="654" font-size="10" font-family="monospace">#FFFFFF</text>
+<rect x="82" y="606" width="70" height="34" fill="#081018"/><text x="85" y="654" font-size="10" font-family="monospace">#081018</text>
+<rect x="154" y="606" width="70" height="34" fill="#0072B2"/><text x="157" y="654" font-size="10" font-family="monospace">#0072B2</text>
+<rect x="226" y="606" width="70" height="34" fill="#66717C"/><text x="229" y="654" font-size="10" font-family="monospace">#66717C</text>
+<rect x="298" y="606" width="70" height="34" fill="#B2B8BD"/><text x="301" y="654" font-size="10" font-family="monospace">#B2B8BD</text>
+<rect x="370" y="606" width="70" height="34" fill="#E7F4FF"/><text x="373" y="654" font-size="10" font-family="monospace">#E7F4FF</text>
+<rect x="442" y="606" width="70" height="34" fill="#C62828"/><text x="445" y="654" font-size="10" font-family="monospace">#C62828</text>
+<text x="10" y="664" font-size="13" font-family="monospace">sequential as grayscale (luminance)</text>
+<rect x="10" y="670" width="54" height="34" fill="#010101"/><text x="13" y="718" font-size="10" font-family="monospace">#010101</text>
+<rect x="66" y="670" width="54" height="34" fill="#040404"/><text x="69" y="718" font-size="10" font-family="monospace">#040404</text>
+<rect x="122" y="670" width="54" height="34" fill="#0A0A0A"/><text x="125" y="718" font-size="10" font-family="monospace">#0A0A0A</text>
+<rect x="178" y="670" width="54" height="34" fill="#161616"/><text x="181" y="718" font-size="10" font-family="monospace">#161616</text>
+<rect x="234" y="670" width="54" height="34" fill="#272727"/><text x="237" y="718" font-size="10" font-family="monospace">#272727</text>
+<rect x="290" y="670" width="54" height="34" fill="#3E3E3E"/><text x="293" y="718" font-size="10" font-family="monospace">#3E3E3E</text>
+<rect x="346" y="670" width="54" height="34" fill="#595959"/><text x="349" y="718" font-size="10" font-family="monospace">#595959</text>
+<rect x="402" y="670" width="54" height="34" fill="#7B7B7B"/><text x="405" y="718" font-size="10" font-family="monospace">#7B7B7B</text>
+<rect x="458" y="670" width="54" height="34" fill="#AAAAAA"/><text x="461" y="718" font-size="10" font-family="monospace">#AAAAAA</text>
+</svg>

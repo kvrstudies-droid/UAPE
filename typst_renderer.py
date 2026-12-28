@@ -21,10 +21,16 @@ def resolve_master_template(template_path: Optional[Path] = None) -> Path:
     if template_path is not None:
         return Path(template_path).resolve()
 
-    candidates = (
-        Path(__file__).resolve().parent / "master.typ",
-        Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "master.typ",
-    )
+    from uape_layout.resources import is_frozen, resolve_data_path
+
+    if is_frozen():
+        candidates: tuple[Path, ...] = (resolve_data_path("master.typ"),)
+    else:
+        candidates = (
+            resolve_data_path("master.typ"),
+            Path(__file__).resolve().parent / "master.typ",
+            Path(sysconfig.get_path("data")) / "share" / "uape_layout" / "master.typ",
+        )
     for candidate in candidates:
         if candidate.is_file():
             return candidate.resolve()
@@ -107,6 +113,7 @@ class TypstMasterRenderer:
         archival_pdfa: bool = False,
         collect_probes: bool = True,
         figure_policy: Optional[FigurePolicy] = None,
+        color_tokens: Optional[Any] = None,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
@@ -117,6 +124,42 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
+        # CE-1.0.0 (ADR-0015): colour tokens are opt-in, exactly like
+        # layout_state.  When color_tokens is None no sys_input is added
+        # and master.typ uses its frozen legacy literals — the default
+        # render stays byte-identical.  When supplied (ThemeTokens or a
+        # plain dict of '#RRGGBB' scalars) values are engine-validated
+        # here and fail closed before any compile.
+        if color_tokens is not None:
+            from uape_layout.color_engine import (
+                ColorEngineError,
+                ThemeTokens,
+                audit_theme,
+                normalize_hex,
+            )
+
+            if isinstance(color_tokens, ThemeTokens):
+                # CE-1.0.0 (PR #73 fix #2): a structured theme must pass
+                # the engine audit (incl. ink-on-tint legibility on both
+                # papers) before it may reach the template.  Plain dicts
+                # are the caller's responsibility (hex-validated below).
+                audit = audit_theme(color_tokens)
+                if not audit["ok"]:
+                    raise FigureOutputError(
+                        f"color_tokens theme failed CE audit: {audit['errors']}"
+                    )
+                token_dict = color_tokens.to_typst_dict()
+            elif isinstance(color_tokens, dict):
+                token_dict = dict(color_tokens)
+            else:
+                raise FigureOutputError(
+                    f"color_tokens must be ThemeTokens or dict, got {type(color_tokens).__name__}"
+                )
+            try:
+                token_dict = {str(k): normalize_hex(str(v)) for k, v in token_dict.items()}
+            except ColorEngineError as exc:
+                raise FigureOutputError(f"invalid color_tokens: {exc}") from exc
+            sys_inputs["color_tokens"] = json.dumps(token_dict, sort_keys=True, separators=(",", ":"))
 
         compile_kwargs: Dict[str, Any] = {
             "input": str(self.staged_template),
@@ -189,6 +232,7 @@ class TypstMasterRenderer:
                     replace(stage3_result, manifest=fallback_manifest, diagnostics=diagnostics),
                     output_pdf_path=output_pdf_path, layout_state=fallback_layout if fallback_layout is not None else layout_state,
                     archival_pdfa=archival_pdfa, collect_probes=collect_probes, figure_policy="strict",
+                    color_tokens=color_tokens,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")
