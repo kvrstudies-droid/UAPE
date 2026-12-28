@@ -310,6 +310,7 @@ def build_archival_book(
     figure_policy: FigurePolicy = "auto",
     raise_on_figure_diagnostics: bool = False,
     color_tokens: Optional[Any] = None,
+    layout_state: Optional[Dict[str, Any]] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -448,10 +449,17 @@ def build_archival_book(
             merged_overrides.setdefault(ch_order[0], {})["page_break_before"] = True
         merged_block_order.extend(ch_order)
 
+    if layout_state:
+        for bid, ov in (layout_state.get("overrides") or {}).items():
+            merged_overrides.setdefault(str(bid), {}).update(dict(ov))
     merged_layout_state: Dict[str, Any] = {
         "overrides": merged_overrides,
         "block_order": merged_block_order,
     }
+    if layout_state:
+        for k, v in layout_state.items():
+            if k not in ("overrides", "block_order"):
+                merged_layout_state[k] = v
 
     # Final book-wide Stage 2 + Stage 3 asset refresh (applying any converged palette overrides)
     policy = SandboxPolicy(mode=sandbox_mode)  # type: ignore[arg-type]

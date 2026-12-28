@@ -135,6 +135,7 @@ def collect_blocks_from_files(
     assets_dir: Path,
     *,
     figure_policy: FigurePolicy = "auto",
+    ade_typed: bool = False,
 ) -> tuple[list, list, dict]:
     """Ingest an explicit sequence of supported files into IR blocks."""
     blocks: list = []
@@ -152,6 +153,7 @@ def collect_blocks_from_files(
                 file_blocks = parse_markdown_to_ir(
                     path.read_text(encoding="utf-8"),
                     figure_policy=figure_policy,
+                    ade_typed=ade_typed,
                 )
             elif ext == DOCX:
                 file_blocks = parse_docx_to_ir(path, assets_dir=assets_dir, rel_prefix="assets")
@@ -178,6 +180,7 @@ def collect_blocks(
     assets_dir: Path,
     *,
     figure_policy: FigurePolicy = "auto",
+    ade_typed: bool = False,
 ) -> tuple[list, list, dict]:
     """Scan `import_dir` in sorted filename order and ingest all supported files."""
     files = sorted(
@@ -190,7 +193,7 @@ def collect_blocks(
     )
     if not files:
         raise SystemExit(f"no ingestible files in {import_dir} (expected .md/.docx/.csv/.xlsx/.json)")
-    return collect_blocks_from_files(files, assets_dir, figure_policy=figure_policy)
+    return collect_blocks_from_files(files, assets_dir, figure_policy=figure_policy, ade_typed=ade_typed)
 
 
 def _diagnostic_file_names(d, block_files: dict) -> list[str]:
@@ -228,6 +231,8 @@ def render_blocks_to_pdf(
     strict_qa: bool = False,
     block_files: Optional[dict] = None,
     extra_manifest_fields: Optional[Dict[str, Any]] = None,
+    ade: bool = False,
+    media_target: Optional[str] = None,
 ) -> tuple[BookBuildResult, dict]:
     """Build an archival PDF from IR blocks and run the prepress QA gate."""
     out_pdf = Path(output_pdf_path).resolve()
@@ -246,6 +251,31 @@ def render_blocks_to_pdf(
     manifest = DocumentManifest(**manifest_kwargs)
     print(f"manifest: title={manifest.doc_title!r} blocks={len(manifest.blocks)}")
 
+    ade_layout_state: Optional[Dict[str, Any]] = None
+    effective_palette: Optional[Dict[str, str]] = None
+    if ade:
+        from uape_layout.design_engine_tokens import (
+            DEFAULT_DARK_VIBRANT_PALETTE,
+            DEFAULT_LIGHT_PALETTE,
+            build_design_plan,
+            design_plan_to_layout_state,
+        )
+
+        effective_media = media_target or ("digital" if manifest.page_preset == "mobile" else "print")
+        effective_palette = (
+            dict(DEFAULT_DARK_VIBRANT_PALETTE)
+            if effective_media == "digital"
+            else dict(DEFAULT_LIGHT_PALETTE)
+        )
+        ade_plan = build_design_plan(
+            manifest.blocks,
+            page_preset=manifest.page_preset,
+            media_target=effective_media,
+            lang=manifest.default_lang,
+            palette=effective_palette,
+        )
+        ade_layout_state = design_plan_to_layout_state(ade_plan)
+
     vendored_dir = root_dir.parent / "vendored_packages"
     vendored = vendor_typst_packages(vendored_dir)
     pkg_dir = vendored_dir if vendored else None
@@ -261,6 +291,8 @@ def render_blocks_to_pdf(
         max_outer_passes=4,
         archival_pdfa=True,
         figure_policy=figure_policy,  # type: ignore[arg-type]
+        layout_state=ade_layout_state,
+        color_tokens=effective_palette,
     )
     pdf = result.output_pdf_path
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()

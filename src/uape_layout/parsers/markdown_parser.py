@@ -845,29 +845,39 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                 continue
 
         # 4. End-of-document Promotion section (explicitly excluding References/Bibliography)
-        if isinstance(blk, HeadingNode) and i >= max(0, n - 2) and i + 1 < n:
+        if isinstance(blk, HeadingNode) and i + 1 < n:
             hdg_text = _spans_plain_text(blk.spans).strip()
             hdg_lower = hdg_text.lower()
             is_bib = any(kw in hdg_lower for kw in _BIB_HEADING_KEYWORDS)
             is_promo = any(kw in hdg_lower for kw in _PROMO_HEADING_KEYWORDS)
-            nxt = blocks[i + 1]
-            if is_promo and not is_bib and isinstance(nxt, (ListNode, ParagraphNode)):
-                items = nxt.items if isinstance(nxt, ListNode) else [nxt.spans]
-                has_links = any(
-                    isinstance(sp, TextSpan) and bool(sp.link)
-                    for item in items
-                    for sp in item
-                )
-                if has_links:
+            if is_promo and not is_bib:
+                j = i + 1
+                promo_items: List[List[InlineNode]] = []
+                while j < n:
+                    cand = blocks[j]
+                    if isinstance(cand, ListNode):
+                        if any(isinstance(sp, TextSpan) and bool(sp.link) for it in cand.items for sp in it):
+                            promo_items.extend([list(it) for it in cand.items])
+                            j += 1
+                            continue
+                        break
+                    if isinstance(cand, ParagraphNode):
+                        if any(isinstance(sp, TextSpan) and bool(sp.link) for sp in cand.spans):
+                            promo_items.append(list(cand.spans))
+                            j += 1
+                            continue
+                        break
+                    break
+                if promo_items and j == n:
                     out.append(
                         PromotionNode(
                             id=blk.id.replace("hdg_", "prm_", 1),
                             lang=blk.lang,
                             heading=hdg_text,
-                            links=[list(item) for item in items],
+                            links=promo_items,
                         )
                     )
-                    i += 2
+                    i = j
                     continue
 
         out.append(blk)
