@@ -14,22 +14,33 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
   const [diagnostics, setDiagnostics] = useState<ValidationEntry[]>([]);
   const [draft, setDraft] = useState("# Chapter\n\nEdit content here (Tier 2).\n");
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const pickContentFolder = useCallback(async () => {
-    // B3.3: Tauri native directory/multi-file dialog — a .md file and its
-    // assets/ subfolder are staged together by the sidecar.
-    const selected = await open({ directory: true, multiple: false });
-    if (typeof selected === "string") {
-      setDraft((d) => `${d}\n<!-- staged folder: ${selected} -->\n`);
+    setBusy(true);
+    setError(null);
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (typeof selected === "string" && selected.trim()) {
+        await api.stageFolder(selected);
+        await onChanged();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
-  }, []);
+  }, [onChanged]);
 
   const runTier1 = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       const res = await api.sanitize("draft.md", draft);
       setDiagnostics(res.entries);
       await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -37,11 +48,14 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
 
   const runFullImport = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       const rep = await api.runImport();
       setReport(rep);
       setDiagnostics([...rep.errors, ...rep.rejections]);
       await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -49,12 +63,18 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
 
   return (
     <div className="space-y-4" aria-label="Import & Tier-1/2 Fix">
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Import error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Stage content</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => void pickContentFolder()}>
+          <Button onClick={() => void pickContentFolder()} disabled={busy}>
             <FolderUp className="size-4" /> Choose content folder (native dialog)
           </Button>
           <Button variant="outline" onClick={() => void runTier1()} disabled={busy}>

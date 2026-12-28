@@ -40,14 +40,18 @@ function LengthField({ label, value, path, onCommit, readOnly }: {
 export function PageSetup({ state, onChanged }: { state: StudioState; onChanged: () => void }) {
   const page = state.page;
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const commit = useCallback(
     async (path: string, value: unknown) => {
       setBusy(true);
+      setError(null);
       try {
         // INV-017/020: every mutation goes through the single write gate.
         await api.setControl("page_setup", path, path, value);
         onChanged();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err));
       } finally {
         setBusy(false);
       }
@@ -56,22 +60,35 @@ export function PageSetup({ state, onChanged }: { state: StudioState; onChanged:
   );
 
   const applyPreset = async (media: string) => {
-    // Preset switch is atomic server-side (write_batch in StudioUI parity)
-    await commit("page.media", media);
-    const w = { a4: [210, 297], a5: [148, 210], letter: [215.9, 279.4], legal: [215.9, 355.6] }[media];
-    if (w) {
-      const [tw, th] = w as [number, number];
-      const landscape = page.orientation === "landscape";
-      await api.setControl("page_setup", "page.trim.width", "page.trim.width",
-        { value: landscape ? th : tw, unit: "mm" });
-      await api.setControl("page_setup", "page.trim.height", "page.trim.height",
-        { value: landscape ? tw : th, unit: "mm" });
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setControl("page_setup", "page.media", "page.media", media);
+      const w = { a4: [210, 297], a5: [148, 210], letter: [215.9, 279.4], legal: [215.9, 355.6] }[media];
+      if (w) {
+        const [tw, th] = w as [number, number];
+        const landscape = page.orientation === "landscape";
+        await api.setControl("page_setup", "page.trim.width", "page.trim.width",
+          { value: landscape ? th : tw, unit: "mm" });
+        await api.setControl("page_setup", "page.trim.height", "page.trim.height",
+          { value: landscape ? tw : th, unit: "mm" });
+      }
       onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <div className="space-y-4" aria-label="Page & Typography">
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Page setup error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <Alert>
         <AlertTitle>SCOPE</AlertTitle>
         <AlertDescription>
@@ -137,8 +154,10 @@ export function PageSetup({ state, onChanged }: { state: StudioState; onChanged:
           disabled={busy}
           onClick={() => {
             setBusy(true);
+            setError(null);
             void api.resetSection("page_setup", "page")
               .then(() => onChanged())
+              .catch((err) => setError(err instanceof Error ? err.message : String(err)))
               .finally(() => setBusy(false));
           }}
         >

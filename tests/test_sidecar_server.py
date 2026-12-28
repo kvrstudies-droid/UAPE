@@ -279,3 +279,35 @@ def test_f8_thread_safe_writes_validation_parity_and_preview_stale(client: TestC
     after_seq = client.get("/state", headers=AUTH).json()["audit"]["sequence"]
     assert after_seq == before_seq + 8
 
+
+def test_f10_stage_folder_and_desktop_ui_invariants(client: TestClient, tmp_path: Path) -> None:
+    """F10: /import/stage-folder stages validated files; UI has PDF.js cleanup, unique IDs, and error handling."""
+    folder = tmp_path / "book_src"
+    folder.mkdir()
+    (folder / "ch1.md").write_text("# Chapter 1\n\nBody.\n", encoding="utf-8")
+    (folder / "ignored.exe").write_bytes(b"MZ")
+
+    ok = client.post("/import/stage-folder", headers=AUTH, json={"directory": str(folder)})
+    assert ok.status_code == 200
+    assert ok.json()["staged"] == 1
+    assert ok.json()["sources"][0]["name"] == "ch1.md"
+
+    bad = client.post("/import/stage-folder", headers=AUTH, json={"directory": str(tmp_path / "missing")})
+    assert bad.status_code == 400
+
+    root = Path(__file__).resolve().parent.parent
+    preview_tsx = (root / "apps/desktop/src/components/PreviewPane.tsx").read_text(encoding="utf-8")
+    assert "renderTask?.cancel()" in preview_tsx
+    assert "activeDoc.destroy()" in preview_tsx
+    assert "clearCanvas" in preview_tsx
+    assert "rendered ?" in preview_tsx
+
+    links_tsx = (root / "apps/desktop/src/features/LinksNavigation.tsx").read_text(encoding="utf-8")
+    assert 'id="mhref"' not in links_tsx
+    assert 'id={`${kind}-href`}' in links_tsx
+
+    import_tsx = (root / "apps/desktop/src/features/ImportAndFix.tsx").read_text(encoding="utf-8")
+    assert "api.stageFolder(selected)" in import_tsx
+    assert "<!-- staged folder:" not in import_tsx
+
+

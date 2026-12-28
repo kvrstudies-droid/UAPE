@@ -80,6 +80,10 @@ class SanitizeRequest(BaseModel):
     text: str
 
 
+class StageFolderRequest(BaseModel):
+    directory: str
+
+
 class ExportRequest(BaseModel):
     directory: Optional[str] = None
     filename: str = "export.pdf"
@@ -234,6 +238,53 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
 
         entries = sanitize_front_matter(req.name, req.text)
         return {"file": req.name, "entries": [e.model_dump(mode="json") for e in entries]}
+
+    @app.post("/import/stage-folder", dependencies=[Depends(require_token)])
+    def import_stage_folder(req: StageFolderRequest) -> Dict[str, Any]:
+        """Stage validated source files from an operator-selected folder (F10)."""
+        from uape_layout.studio.import_pipeline import ALLOWED_FORMATS, MAX_SOURCE_SIZE
+
+        folder_text = (req.directory or "").strip()
+        if not folder_text:
+            raise HTTPException(status_code=400, detail="directory must not be empty")
+        folder = Path(folder_text)
+        if folder.is_symlink() or not folder.is_dir():
+            raise HTTPException(status_code=400, detail="selected path must be a non-symlink directory")
+
+        staged_rows: list[Dict[str, Any]] = []
+        for entry in sorted(folder.iterdir(), key=lambda p: p.name):
+            if entry.is_symlink() or not entry.is_file():
+                continue
+            ext = entry.suffix.lower().lstrip(".")
+            if ext not in ALLOWED_FORMATS:
+                continue
+            raw = entry.read_bytes()
+            if len(raw) > MAX_SOURCE_SIZE:
+                raise HTTPException(status_code=400, detail=f"source '{entry.name}' exceeds size limit")
+            staged_rows.append({
+                "name": entry.name,
+                "format": ext,
+                "path": str(entry.resolve()),
+                "content": raw.decode("utf-8", errors="replace"),
+            })
+        if not staged_rows:
+            raise HTTPException(status_code=400, detail="no supported source files found in folder")
+
+        with state_lock:
+            old = adapter.state
+            try:
+                existing = [dict(s) for s in adapter.state.import_.sources]
+                adapter.set_control(
+                    tab="import",
+                    control="import.sources",
+                    path="import.sources",
+                    value=existing + staged_rows,
+                )
+                adapter.save_state()
+            except Exception as exc:  # noqa: BLE001
+                adapter.state = old
+                raise HTTPException(status_code=400, detail=f"stage folder rejected: {str(exc)[:160]}") from exc
+            return {"staged": len(staged_rows), "sources": adapter.state.import_.sources}
 
     @app.post("/import/run", dependencies=[Depends(require_token)])
     def import_run() -> Dict[str, Any]:
