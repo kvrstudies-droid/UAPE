@@ -178,6 +178,11 @@ jobs:
           set -euo pipefail
           python -m pytest tests/test_vision_critic_vcc.py tests/test_fig_canov_critic.py -q
 
+      - name: Automatic design engine gate (ADE-1.0.0)
+        run: |
+          set -euo pipefail
+          python -m pytest tests/test_design_engine_phase2.py tests/test_golden_baseline_default_path.py tests/test_design_engine_tokens.py tests/test_design_engine_geometry.py tests/test_design_engine_inc4.py tests/test_design_engine_inc6.py tests/test_design_engine_phase4.py tests/test_design_engine_phase5.py -q
+
       - name: Sandbox policy T1-T7 live gate (bwrap + seccomp; non-skippable)
         # B6: live bwrap-positive + seccomp verification.  UAPE_REQUIRE_BWRAP=1
         # turns any skip of the live checks into a hard failure: this gate must
