@@ -13,13 +13,17 @@ export function ExportQa({ onChanged }: { onChanged: () => void }) {
   const [pdfa, setPdfa] = useState(true);
   const [receipt, setReceipt] = useState<ExportReceipt | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const exportPdf = useCallback(async () => {
     setBusy(true);
+    setError(null);
     try {
       const out = await api.exportPdf(filename, pdfa);
       setReceipt(out);
       await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
     }
@@ -27,6 +31,12 @@ export function ExportQa({ onChanged }: { onChanged: () => void }) {
 
   return (
     <div className="space-y-4" aria-label="Export & QA">
+      {error && (
+        <Alert variant="destructive">
+          <AlertTitle>Export failed</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Export</CardTitle>

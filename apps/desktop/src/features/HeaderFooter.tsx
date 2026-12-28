@@ -19,21 +19,32 @@ interface SegmentRow {
 export function HeaderFooter({ part, onChanged }: { part: Part; onChanged: () => void }) {
   const [text, setText] = useState("");
   const [enabled, setEnabled] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const addSegment = useCallback(async () => {
-    const state = await api.getState();
-    const cfg = (part === "header" ? (state as unknown as Record<string, unknown>)["header"] : (state as unknown as Record<string, unknown>)["footer"]) as
-      | { enabled: boolean; segments: SegmentRow[] }
-      | undefined;
-    const segments = cfg?.segments ?? [];
-    const next = [...segments, { id: `s${segments.length + 1}`, text }];
-    await api.setControl(part, `${part}.segments`, `${part}.segments`, next);
-    setText("");
-    onChanged();
+    setError(null);
+    try {
+      const state = await api.getState();
+      const cfg = (part === "header" ? (state as unknown as Record<string, unknown>)["header"] : (state as unknown as Record<string, unknown>)["footer"]) as
+        | { enabled: boolean; segments: SegmentRow[] }
+        | undefined;
+      const segments = cfg?.segments ?? [];
+      const next = [...segments, { id: `s${segments.length + 1}`, text }];
+      await api.setControl(part, `${part}.segments`, `${part}.segments`, next);
+      setText("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, [part, text, onChanged]);
 
   return (
     <div className="space-y-4" aria-label={`${part} configuration`}>
+      {error && (
+        <p role="alert" className="rounded border border-destructive bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <Card>
         <CardHeader className="flex-row items-center justify-between">
           <CardTitle className="capitalize">{part}</CardTitle>
@@ -43,7 +54,10 @@ export function HeaderFooter({ part, onChanged }: { part: Part; onChanged: () =>
               aria-label={`${part} enabled`}
               onCheckedChange={(v) => {
                 setEnabled(v);
-                void api.setControl(part, `${part}.enabled`, `${part}.enabled`, v).then(onChanged);
+                setError(null);
+                void api.setControl(part, `${part}.enabled`, `${part}.enabled`, v)
+                  .then(onChanged)
+                  .catch((err) => setError(err instanceof Error ? err.message : String(err)));
               }}
             />
             <Badge variant="secondary">{enabled ? "enabled" : "disabled"}</Badge>

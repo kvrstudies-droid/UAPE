@@ -15,32 +15,41 @@ function ManualLinkForm({ kind, onChanged }: { kind: "marketing" | "community"; 
   const [label, setLabel] = useState("");
   const stageOptions = kind === "marketing" ? ["capture", "lead", "intent", "carry"] : ["telegram", "whatsapp", "youtube", "other"];
   const [stage, setStage] = useState(stageOptions[0]);
+  const [error, setError] = useState<string | null>(null);
 
   const add = useCallback(async () => {
+    setError(null);
     const scheme = href.split(":")[0]?.toLowerCase() ?? "";
-    if (!ALLOWED_SCHEMES.includes(scheme)) return; // bounded: scheme allowlist, client echoes the gate
-    const rows = await api.getState();
-    const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
-    const id = `${kind === "marketing" ? "m" : "c"}${current.length + 1}`;
-    const row: CandidateRow = {
-      id,
-      source: "manual",
-      anchor_text: label || href,
-      href,
-      state: "candidate", // never auto-accepted (INV-007)
-      order: current.length + 1,
-      classification: { hint: kind, operator: null },
-    };
-    if (kind === "marketing") {
-      row.funnel_stage = stage;
-      row.utm = {};
-    } else {
-      row.platform = stage;
+    if (!ALLOWED_SCHEMES.includes(scheme)) {
+      setError(`URL scheme must be one of: ${ALLOWED_SCHEMES.join(", ")}`);
+      return;
     }
-    await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, [...current, row]);
-    setHref("");
-    setLabel("");
-    onChanged();
+    try {
+      const rows = await api.getState();
+      const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
+      const id = `${kind === "marketing" ? "m" : "c"}${current.length + 1}`;
+      const row: CandidateRow = {
+        id,
+        source: "manual",
+        anchor_text: label || href,
+        href,
+        state: "candidate", // never auto-accepted (INV-007)
+        order: current.length + 1,
+        classification: { hint: kind, operator: null },
+      };
+      if (kind === "marketing") {
+        row.funnel_stage = stage;
+        row.utm = {};
+      } else {
+        row.platform = stage;
+      }
+      await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, [...current, row]);
+      setHref("");
+      setLabel("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, [href, label, stage, kind, onChanged]);
 
   return (
@@ -49,19 +58,24 @@ function ManualLinkForm({ kind, onChanged }: { kind: "marketing" | "community"; 
         <CardTitle>Add link manually (candidate — never auto-accepted)</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
+        {error && (
+          <p role="alert" className="rounded border border-destructive bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            {error}
+          </p>
+        )}
         <div className="grid gap-2 md:grid-cols-3">
           <div className="space-y-1.5">
-            <Label htmlFor="mhref">href</Label>
-            <Input id="mhref" value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://…" />
+            <Label htmlFor={`${kind}-href`}>href</Label>
+            <Input id={`${kind}-href`} value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://…" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="mlabel">label</Label>
-            <Input id="mlabel" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <Label htmlFor={`${kind}-label`}>label</Label>
+            <Input id={`${kind}-label`} value={label} onChange={(e) => setLabel(e.target.value)} />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="mstage">{kind === "marketing" ? "funnel stage" : "platform"}</Label>
+            <Label htmlFor={`${kind}-stage`}>{kind === "marketing" ? "funnel stage" : "platform"}</Label>
             <Select value={stage} onValueChange={setStage}>
-              <SelectTrigger id="mstage" className="w-full" aria-label={kind === "marketing" ? "Funnel stage" : "Platform"}>
+              <SelectTrigger id={`${kind}-stage`} className="w-full" aria-label={kind === "marketing" ? "Funnel stage" : "Platform"}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -79,16 +93,27 @@ function ManualLinkForm({ kind, onChanged }: { kind: "marketing" | "community"; 
 }
 
 export function LinksNavigation({ state, onChanged }: { state: StudioState; onChanged: () => void }) {
+  const [error, setError] = useState<string | null>(null);
   const accept = useCallback(async (kind: "marketing" | "community", index: number) => {
-    const rows = await api.getState();
-    const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
-    current[index] = { ...current[index], state: "accepted" };
-    await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, current);
-    onChanged();
+    setError(null);
+    try {
+      const rows = await api.getState();
+      const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
+      current[index] = { ...current[index], state: "accepted" };
+      await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, current);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, [onChanged]);
 
   return (
     <div className="space-y-4" aria-label="Links & Navigation">
+      {error && (
+        <p role="alert" className="rounded border border-destructive bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
       {(["marketing", "community"] as const).map((kind) => (
         <div key={kind} className="space-y-3">
           <h3 className="text-lg font-semibold capitalize">{kind} candidates</h3>

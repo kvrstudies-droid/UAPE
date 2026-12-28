@@ -217,6 +217,12 @@ export const api = {
       body: JSON.stringify({ name, text }),
     }),
 
+  stageFolder: (directory: string) =>
+    request<{ staged: number; sources: Array<Record<string, unknown>> }>("/import/stage-folder", {
+      method: "POST",
+      body: JSON.stringify({ directory }),
+    }),
+
   runImport: () => request<ImportReport>("/import/run", { method: "POST" }),
 
   renderPreview: (pdfa = false) =>

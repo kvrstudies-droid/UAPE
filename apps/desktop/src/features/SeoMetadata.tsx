@@ -10,32 +10,52 @@ import { api, type StudioState } from "@/lib/api";
 export function SeoMetadata({ state, onChanged }: { state: StudioState; onChanged: () => void }) {
   const [title, setTitle] = useState("");
   const [keyword, setKeyword] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
   const saveTitle = useCallback(async () => {
-    if (title.trim()) {
+    if (!title.trim()) return;
+    setError(null);
+    try {
       await api.setControl("seo", "seo.title", "seo.title", title.trim());
       onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     }
   }, [title, onChanged]);
 
   const addKeyword = useCallback(async () => {
     if (!keyword.trim()) return;
-    const fresh = await api.getState();
-    const keywords = [...fresh.seo.keywords, keyword.trim()];
-    await api.setControl("seo", "seo.keywords", "seo.keywords", keywords);
-    setKeyword("");
-    onChanged();
+    setError(null);
+    try {
+      const fresh = await api.getState();
+      const keywords = [...fresh.seo.keywords, keyword.trim()];
+      await api.setControl("seo", "seo.keywords", "seo.keywords", keywords);
+      setKeyword("");
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, [keyword, onChanged]);
 
   const removeKeyword = useCallback(async (index: number) => {
-    const fresh = await api.getState();
-    const keywords = fresh.seo.keywords.filter((_, i) => i !== index);
-    await api.setControl("seo", "seo.keywords", "seo.keywords", keywords);
-    onChanged();
+    setError(null);
+    try {
+      const fresh = await api.getState();
+      const keywords = fresh.seo.keywords.filter((_, i) => i !== index);
+      await api.setControl("seo", "seo.keywords", "seo.keywords", keywords);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
   }, [onChanged]);
 
   return (
     <div className="grid gap-4 xl:grid-cols-2" aria-label="SEO & Metadata">
+      {error && (
+        <p role="alert" className="xl:col-span-2 rounded border border-destructive bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {error}
+        </p>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Search (HTML export)</CardTitle>
