@@ -7,9 +7,12 @@ unknown blocks fail closed with `ADE-CLS-001`.
 
 from __future__ import annotations
 
+import hashlib
+import json
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from uape_layout.color_engine import contrast_ratio
 from uape_layout.design_engine import (
     AdeError,
     AdeFailure,
@@ -105,6 +108,79 @@ def validate_gestalt_proximity(tokens: DesignTokens) -> None:
             )
 
 
+DEFAULT_LIGHT_PALETTE: Dict[str, str] = {
+    "paper": "#FFFFFF",
+    "ink": "#111827",
+    "accent": "#0B57D0",
+    "danger": "#C62828",
+    "surface_muted": "#F3F4F6",
+    "line": "#6B7280",
+    "muted": "#4B5563",
+}
+
+DEFAULT_DARK_VIBRANT_PALETTE: Dict[str, str] = {
+    "paper": "#0F172A",
+    "ink": "#F8FAFC",
+    "accent": "#38BDF8",
+    "danger": "#F87171",
+    "surface_muted": "#1E293B",
+    "grad_start": "#0F172A",
+    "grad_end": "#1E293B",
+    "line": "#334155",
+    "muted": "#CBD5E1",
+}
+
+
+def validate_digital_contrast(
+    tokens: DesignTokens,
+    *,
+    media_target: str = "print",
+    palette: Optional[Dict[str, str]] = None,
+) -> None:
+    """Enforce R-ADE-UI-001: print forbids gradient/dark_vibrant; digital checks 4.5:1 WCAG."""
+    if media_target not in ("print", "digital"):
+        raise AdeError(AdeFailure.CLS, f"invalid media_target {media_target!r}")
+    if media_target == "print":
+        if tokens.surface_mode != "light" or tokens.gradient is not None:
+            raise AdeError(
+                AdeFailure.CLS,
+                f"media_target='print' forbids surface_mode={tokens.surface_mode!r} / gradient={tokens.gradient!r}",
+            )
+        return
+
+    pal = palette or (
+        DEFAULT_DARK_VIBRANT_PALETTE
+        if tokens.surface_mode == "dark_vibrant"
+        else DEFAULT_LIGHT_PALETTE
+    )
+    ink_hex = pal.get("ink", "#F8FAFC" if tokens.surface_mode == "dark_vibrant" else "#111827")
+
+    if tokens.surface_mode == "dark_vibrant":
+        surface_hex = pal.get("paper", "#0F172A")
+        ratio = contrast_ratio(ink_hex, surface_hex)
+        if ratio < 4.5:
+            raise AdeError(
+                AdeFailure.CLS,
+                f"dark_vibrant surface contrast {ratio:.2f}:1 < 4.5:1 ({ink_hex} on {surface_hex})",
+            )
+
+    if tokens.gradient is not None:
+        s1_role = tokens.gradient["start_colour_role"]
+        s2_role = tokens.gradient["end_colour_role"]
+        if s1_role not in pal or s2_role not in pal:
+            raise AdeError(
+                AdeFailure.CLS,
+                f"gradient colour role missing from palette: {s1_role!r}, {s2_role!r}",
+            )
+        r1 = contrast_ratio(ink_hex, pal[s1_role])
+        r2 = contrast_ratio(ink_hex, pal[s2_role])
+        if min(r1, r2) < 4.5:
+            raise AdeError(
+                AdeFailure.CLS,
+                f"gradient endpoint contrast {min(r1, r2):.2f}:1 < 4.5:1",
+            )
+
+
 def resolve_role_tokens(
     role: str,
     sub_role: Optional[str] = None,
@@ -112,8 +188,12 @@ def resolve_role_tokens(
     lang: str = "en",
     content_type: str = "section",
     page_preset: str = "a4",
+    media_target: str = "print",
+    palette: Optional[Dict[str, str]] = None,
 ) -> DesignTokens:
     """Resolve a closed `(role, sub_role)` pair into deterministic `DesignTokens`."""
+    if media_target not in ("print", "digital"):
+        raise AdeError(AdeFailure.CLS, f"invalid media_target {media_target!r}")
     base_pt = _base_size_for_preset(page_preset)
     leading_base = 1.15 if lang.lower().startswith("te") else 1.0
 
@@ -310,7 +390,31 @@ def resolve_role_tokens(
         )
 
     if role == "promotion":
-        return DesignTokens(
+        if media_target == "digital":
+            tok = DesignTokens(
+                role="promotion",
+                sub_role=sub_role,
+                font_size_pt=_snap_quarter_pt(base_pt * 0.95),
+                weight="regular",
+                slant="normal",
+                leading_mult=leading_base,
+                gap_before_pt=10.0,
+                gap_after_pt=8.0,
+                alignment="left",
+                keep_together=True,
+                page_break_policy="avoid_inside",
+                colour_role="accent",
+                surface_mode="dark_vibrant",
+                gradient={
+                    "start_colour_role": "grad_start",
+                    "end_colour_role": "grad_end",
+                    "angle_deg": 135,
+                },
+                corner_radius_pt=6.0,
+            )
+            validate_digital_contrast(tok, media_target=media_target, palette=palette)
+            return tok
+        tok = DesignTokens(
             role="promotion",
             sub_role=sub_role,
             font_size_pt=_snap_quarter_pt(base_pt * 0.95),
@@ -323,8 +427,12 @@ def resolve_role_tokens(
             keep_together=True,
             page_break_policy="avoid_inside",
             colour_role="accent",
-            corner_radius_pt=6.0,
+            surface_mode="light",
+            gradient=None,
+            corner_radius_pt=0.0,
         )
+        validate_digital_contrast(tok, media_target=media_target, palette=palette)
+        return tok
 
     raise AdeError(AdeFailure.CLS, f"unknown design role {role!r} at token resolver")
 
@@ -453,12 +561,20 @@ def resolve_block_tokens(
     *,
     content_type: str = "section",
     page_preset: str = "a4",
+    media_target: str = "print",
+    palette: Optional[Dict[str, str]] = None,
 ) -> DesignTokens:
     """Classify an IR block via `classify_ade_block` and resolve its `DesignTokens`."""
     role, sub_role = classify_ade_block(block)
     lang = str(getattr(block, "lang", "en") or "en")
     return resolve_role_tokens(
-        role, sub_role, lang=lang, content_type=content_type, page_preset=page_preset
+        role,
+        sub_role,
+        lang=lang,
+        content_type=content_type,
+        page_preset=page_preset,
+        media_target=media_target,
+        palette=palette,
     )
 
 
@@ -467,12 +583,93 @@ def resolve_document_tokens(
     *,
     content_type: str = "section",
     page_preset: str = "a4",
+    media_target: str = "print",
+    palette: Optional[Dict[str, str]] = None,
 ) -> List[Tuple[str, DesignTokens]]:
     """Resolve `DesignTokens` for every block in a `DocumentIR`."""
     return [
         (
             str(getattr(blk, "id", "")),
-            resolve_block_tokens(blk, content_type=content_type, page_preset=page_preset),
+            resolve_block_tokens(
+                blk,
+                content_type=content_type,
+                page_preset=page_preset,
+                media_target=media_target,
+                palette=palette,
+            ),
         )
         for blk in blocks
     ]
+
+
+def _canonical_ir_sha256(blocks: Sequence[Any]) -> str:
+    payload = [
+        blk.model_dump(mode="json") if hasattr(blk, "model_dump") else str(blk)
+        for blk in blocks
+    ]
+    raw = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def build_design_plan(
+    blocks: Sequence[Any],
+    *,
+    token_set: str = "ade-v1",
+    content_type: str = "section",
+    page_preset: str = "a4",
+    media_target: Optional[str] = None,
+    lang: str = "en",
+    palette: Optional[Dict[str, str]] = None,
+) -> Dict[str, Any]:
+    """Build a schema-conformant, deterministic ADE-1.0.0 `DesignPlan` dict."""
+    geom = resolve_page_geometry(page_preset)
+    effective_media = media_target or ("digital" if geom.preset == "mobile" else "print")
+    resolved = resolve_document_tokens(
+        blocks,
+        content_type=content_type,
+        page_preset=page_preset,
+        media_target=effective_media,
+        palette=palette,
+    )
+    block_tokens = {bid: tok.to_dict() for bid, tok in resolved}
+    for tok in (t for _, t in resolved):
+        validate_digital_contrast(tok, media_target=effective_media, palette=palette)
+
+    return {
+        "contract": "ade",
+        "ade_version": "1.0.0",
+        "token_set": token_set,
+        "ir_sha256": _canonical_ir_sha256(blocks),
+        "content_type": content_type,
+        "media_target": effective_media,
+        "lang": lang,
+        "geometry": geom.to_dict(),
+        "block_tokens": block_tokens,
+    }
+
+
+def plan_reproducible_bytes(plan: Dict[str, Any]) -> bytes:
+    """Serialize a `DesignPlan` deterministically (no wall clock, sorted keys)."""
+    return json.dumps(plan, sort_keys=True, separators=(",", ":")).encode("utf-8")
+
+
+def design_plan_to_layout_state(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """Project an ADE `DesignPlan` onto the `layout_state.overrides` channel."""
+    overrides: Dict[str, Dict[str, Any]] = {}
+    for bid, tok in plan.get("block_tokens", {}).items():
+        overrides[bid] = {
+            "leading_mult": tok["leading_mult"],
+            "gap_after_pt": tok["gap_after_pt"],
+            "page_break_before": tok["page_break_policy"] == "break_before",
+        }
+    return {
+        "overrides": overrides,
+        "ade_plan": {
+            "contract": plan["contract"],
+            "ade_version": plan["ade_version"],
+            "token_set": plan["token_set"],
+            "ir_sha256": plan["ir_sha256"],
+            "media_target": plan["media_target"],
+            "geometry": plan["geometry"],
+        },
+    }
