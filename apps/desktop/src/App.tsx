@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { PanelRight } from "lucide-react";
 import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
@@ -6,7 +7,7 @@ import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
 import { PreviewPane } from "@/components/PreviewPane";
 import { Sidebar, type SectionId } from "@/components/Sidebar";
 import { Button } from "@/components/ui/button";
-import { api, setSidecarConfig, type StudioState } from "@/lib/api";
+import { api, clearSidecarConfig, setSidecarConfig, type StudioState } from "@/lib/api";
 import { ExportQa } from "@/features/ExportQa";
 import { HeaderFooter } from "@/features/HeaderFooter";
 import { ImportAndFix } from "@/features/ImportAndFix";
@@ -52,6 +53,7 @@ export function App() {
   const [pdfBase64, setPdfBase64] = useState<string | null>(null);
   const [compiling, setCompiling] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
+  const initializedRef = useRef(false);
 
   const refreshState = useCallback(async () => {
     try {
@@ -75,20 +77,46 @@ export function App() {
     }
   }, []);
 
-  // Tauri core injects the per-launch sidecar config over IPC (never in JS).
+  // Tauri core injects the per-launch sidecar config over IPC (never in JS or localStorage).
   useEffect(() => {
-    let unlisten: (() => void) | undefined;
-    void listen<SidecarReadyPayload>("sidecar-ready", (event) => {
+    const applyReady = (payload: SidecarReadyPayload) => {
+      if (initializedRef.current) return;
+      initializedRef.current = true;
       setSidecarConfig({
-        baseUrl: `http://127.0.0.1:${event.payload.port}`,
-        token: event.payload.token,
+        baseUrl: `http://127.0.0.1:${payload.port}`,
+        token: payload.token,
       });
       void refreshState().then(refreshPreview);
+    };
+
+    let unlistenReady: (() => void) | undefined;
+    let unlistenTerm: (() => void) | undefined;
+    void listen<SidecarReadyPayload>("sidecar-ready", (event) => {
+      applyReady(event.payload);
     }).then((fn) => {
-      unlisten = fn;
-      if (window.__UAPE_SIDECAR__) void refreshState().then(refreshPreview);
+      unlistenReady = fn;
+      // Late-listener catch-up: query Rust-managed SidecarReadyState after listener is registered.
+      void invoke<SidecarReadyPayload | null>("get_sidecar_ready")
+        .then((ready) => {
+          if (ready) applyReady(ready);
+        })
+        .catch(() => {
+          if (window.__UAPE_SIDECAR__) {
+            void refreshState().then(refreshPreview);
+          }
+        });
     });
-    return () => unlisten?.();
+    void listen("sidecar-terminated", () => {
+      initializedRef.current = false;
+      clearSidecarConfig();
+      setPreviewError("Sidecar process terminated unexpectedly.");
+    }).then((fn) => {
+      unlistenTerm = fn;
+    });
+    return () => {
+      unlistenReady?.();
+      unlistenTerm?.();
+    };
   }, [refreshState, refreshPreview]);
 
   return (

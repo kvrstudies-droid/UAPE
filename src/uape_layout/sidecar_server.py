@@ -33,8 +33,9 @@ import json
 import secrets
 import sys
 import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -80,7 +81,7 @@ class SanitizeRequest(BaseModel):
 
 
 class ExportRequest(BaseModel):
-    directory: str = str(SIDECAR_EXPORT_DIR)
+    directory: Optional[str] = None
     filename: str = "export.pdf"
     pdfa: bool = False
 
@@ -105,15 +106,34 @@ def _evidence_path_for(export_dir: Path, idempotency_key: str) -> Path:
     return export_dir / f"evidence-{idempotency_key}.json"
 
 
+_GEOMETRY_PREFIXES = ("page.", "typography.")
+_GEOMETRY_SECTIONS = frozenset({"page", "typography", "page.typography"})
+
+
 def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
-               export_dir: Optional[Path] = None) -> FastAPI:
+               export_dir: Optional[Path] = None,
+               on_ready: Optional[Callable[[], None]] = None) -> FastAPI:
     """Build the sidecar FastAPI app.  ``adapter`` defaults to a fresh
     ``OperatorStateAdapter`` (state file ``studio-state.json`` beside the cwd)."""
     adapter = adapter or OperatorStateAdapter(state_path=Path("studio-state.json"))
     adapter.load_state()
     export_dir = Path(export_dir) if export_dir is not None else SIDECAR_EXPORT_DIR
+    state_lock = threading.RLock()
+    preview_state: Dict[str, Any] = {"stale": False}
 
-    app = FastAPI(title="UAPE Desktop Sidecar", version="0.1.0", docs_url=None, redoc_url=None)
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI):
+        if on_ready is not None:
+            on_ready()
+        yield
+
+    app = FastAPI(
+        title="UAPE Desktop Sidecar",
+        version="0.1.0",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=_lifespan,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(_ALLOWED_ORIGINS),
@@ -128,65 +148,85 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
             raise HTTPException(status_code=401, detail="invalid or missing bearer token")
 
     @app.get("/health")
-    def health() -> Dict[str, str]:
+    def health() -> Dict[str, Any]:
         # No state behind this route — safe without the token (liveness only).
-        return {"status": "ok", "service": "uape-desktop-sidecar"}
+        return {
+            "status": "ok",
+            "service": "uape-desktop-sidecar",
+            "preview_stale": bool(preview_state["stale"]),
+        }
 
     @app.get("/state", dependencies=[Depends(require_token)])
     def get_state() -> Dict[str, Any]:
-        return adapter.state.model_dump(mode="json", by_alias=True)
+        with state_lock:
+            return adapter.state.model_dump(mode="json", by_alias=True)
 
     @app.post("/control", dependencies=[Depends(require_token)])
     def post_control(req: ControlRequest) -> Dict[str, Any]:
         # INV-017/020: the ONLY write gate.  Failures restore the prior state
         # inside set_control's caller contract — mirror StudioUI.write rollback.
         from uape_layout.studio.state import reset_section
+        from uape_layout.studio.validation import validate_field
 
-        old = adapter.state
-        try:
-            if isinstance(req.value, dict) and "_reset" in req.value:
-                if req.value != {"_reset": True} or req.path not in RESETTABLE_SECTIONS:
-                    raise ValueError(f"invalid reset request for section {req.path!r}")
-                adapter.state = reset_section(
-                    adapter.state,
-                    tab=req.tab,
-                    section=req.path,
-                    reason="operator_reset",
-                )
-            else:
-                adapter.set_control(tab=req.tab, control=req.control, path=req.path, value=req.value)
-            adapter.save_state()
-        except Exception as exc:  # noqa: BLE001 — bounded rejection, state unchanged
-            adapter.state = old
-            raise HTTPException(status_code=400, detail=f"control rejected: {str(exc)[:160]}") from exc
-        return {
-            "audit_sequence": adapter.state.audit.sequence,
-            "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,
-        }
+        with state_lock:
+            old = adapter.state
+            try:
+                if isinstance(req.value, dict) and "_reset" in req.value:
+                    if req.value != {"_reset": True} or req.path not in RESETTABLE_SECTIONS:
+                        raise ValueError(f"invalid reset request for section {req.path!r}")
+                    adapter.state = reset_section(
+                        adapter.state,
+                        tab=req.tab,
+                        section=req.path,
+                        reason="operator_reset",
+                    )
+                    if req.path in _GEOMETRY_SECTIONS:
+                        preview_state["stale"] = True
+                else:
+                    findings = validate_field(req.path, req.value)
+                    errors = [f for f in findings if f.severity == "error"]
+                    if errors:
+                        raise ValueError(f"{errors[0].rule}: {errors[0].message}")
+                    adapter.set_control(tab=req.tab, control=req.control, path=req.path, value=req.value)
+                    if req.path.startswith(_GEOMETRY_PREFIXES):
+                        preview_state["stale"] = True
+                adapter.save_state()
+            except Exception as exc:  # noqa: BLE001 — bounded rejection, state unchanged
+                adapter.state = old
+                raise HTTPException(status_code=400, detail=f"control rejected: {str(exc)[:160]}") from exc
+            return {
+                "audit_sequence": adapter.state.audit.sequence,
+                "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,
+                "preview_stale": bool(preview_state["stale"]),
+            }
 
     @app.post("/reset", dependencies=[Depends(require_token)])
     def post_reset(req: ResetRequest) -> Dict[str, Any]:
         """INV-021: canonical section reset with audited reason."""
         from uape_layout.studio.state import reset_section
 
-        old = adapter.state
-        try:
-            if req.section not in RESETTABLE_SECTIONS or not (req.reason or "").strip():
-                raise ValueError(f"invalid reset section {req.section!r}")
-            adapter.state = reset_section(
-                adapter.state,
-                tab=req.tab,
-                section=req.section,
-                reason=req.reason.strip(),
-            )
-            adapter.save_state()
-        except Exception as exc:  # noqa: BLE001
-            adapter.state = old
-            raise HTTPException(status_code=400, detail=f"reset rejected: {str(exc)[:160]}") from exc
-        return {
-            "audit_sequence": adapter.state.audit.sequence,
-            "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,
-        }
+        with state_lock:
+            old = adapter.state
+            try:
+                if req.section not in RESETTABLE_SECTIONS or not (req.reason or "").strip():
+                    raise ValueError(f"invalid reset section {req.section!r}")
+                adapter.state = reset_section(
+                    adapter.state,
+                    tab=req.tab,
+                    section=req.section,
+                    reason=req.reason.strip(),
+                )
+                if req.section in _GEOMETRY_SECTIONS:
+                    preview_state["stale"] = True
+                adapter.save_state()
+            except Exception as exc:  # noqa: BLE001
+                adapter.state = old
+                raise HTTPException(status_code=400, detail=f"reset rejected: {str(exc)[:160]}") from exc
+            return {
+                "audit_sequence": adapter.state.audit.sequence,
+                "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,
+                "preview_stale": bool(preview_state["stale"]),
+            }
 
     @app.post("/import/sanitize", dependencies=[Depends(require_token)])
     def import_sanitize(req: SanitizeRequest) -> Dict[str, Any]:
@@ -197,31 +237,36 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
 
     @app.post("/import/run", dependencies=[Depends(require_token)])
     def import_run() -> Dict[str, Any]:
-        report = adapter.run_import()
-        adapter.save_state()
-        return report
+        with state_lock:
+            report = adapter.run_import()
+            adapter.save_state()
+            return report
 
     @app.post("/render/preview", dependencies=[Depends(require_token)])
     def render_preview(req: RenderRequest) -> Dict[str, Any]:
         from uape_layout.studio.render import compile_typst_pdf, emit_typst_source
-
-        out = adapter.derive(
-            document_title=adapter.state.doc_meta.title or "Untitled Document",
-            current_url=adapter.state.seo.canonical_url or "https://example.invalid/doc")
-        source = emit_typst_source(adapter.state, out["resolved"])
+        import base64
         import tempfile
 
-        with tempfile.TemporaryDirectory(prefix="uape-sidecar-") as tmpdir:
-            typ_path = Path(tmpdir) / "preview.typ"
-            typ_path.write_text(source, encoding="utf-8")
-            pdf_bytes = compile_typst_pdf(typ_path, pdfa=bool(req.pdfa))
-        import base64
-
-        return {
-            "media_type": "application/pdf",
-            "pdf_base64": base64.b64encode(pdf_bytes).decode("ascii"),
-            "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
-        }
+        with state_lock:
+            try:
+                out = adapter.derive(
+                    document_title=adapter.state.doc_meta.title or "Untitled Document",
+                    current_url=adapter.state.seo.canonical_url or "https://example.invalid/doc")
+                source = emit_typst_source(adapter.state, out["resolved"])
+                with tempfile.TemporaryDirectory(prefix="uape-sidecar-") as tmpdir:
+                    typ_path = Path(tmpdir) / "preview.typ"
+                    typ_path.write_text(source, encoding="utf-8")
+                    pdf_bytes = compile_typst_pdf(typ_path, pdfa=bool(req.pdfa))
+            except Exception as exc:  # noqa: BLE001 — stable 4xx instead of raw 500
+                raise HTTPException(status_code=422, detail=f"preview render failed: {str(exc)[:160]}") from exc
+            preview_state["stale"] = False
+            return {
+                "media_type": "application/pdf",
+                "pdf_base64": base64.b64encode(pdf_bytes).decode("ascii"),
+                "sha256": hashlib.sha256(pdf_bytes).hexdigest(),
+                "preview_stale": False,
+            }
 
     @app.post("/export/pdf", dependencies=[Depends(require_token)])
     def export_pdf(req: ExportRequest) -> Dict[str, Any]:
@@ -231,31 +276,43 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
             resolve_export_target,
         )
 
-        out = adapter.derive(
-            document_title=adapter.state.doc_meta.title or "Untitled Document",
-            current_url=adapter.state.seo.canonical_url or "https://example.invalid/doc")
-        target = resolve_export_target(req.directory, req.filename, allowed_root=export_dir)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        source = emit_typst_source(adapter.state, out["resolved"])
-        typ_path = target.with_suffix(".typ")
-        typ_path.write_text(source, encoding="utf-8")
-        pdf_bytes = compile_typst_pdf(typ_path, pdfa=bool(req.pdfa))
-        target.write_bytes(pdf_bytes)
-        idem_key = _out_idempotency_key(adapter.state)
-        payload = {
-            "export_format": "pdfa-2u" if req.pdfa else "pdf",
-            "artifact": str(target),
-            "artifact_sha256": _sha256_file(target),
-            "idempotency_key": idem_key,
-            "resolved_metadata": out["resolved"],
-            "boxes": _pdf_boxes(adapter.state),
-            "state": "draft",  # backend-owned; never advanced by the UI/sidecar
-        }
-        evidence_file = _evidence_path_for(target.parent, idem_key)
-        evidence_file.write_text(_json_dumps(payload), encoding="utf-8")
-        return payload
+        with state_lock:
+            req_dir = str(export_dir) if req.directory is None else req.directory
+            try:
+                target = resolve_export_target(req_dir, req.filename, allowed_root=export_dir)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=f"invalid export target: {str(exc)[:160]}") from exc
+
+            try:
+                out = adapter.derive(
+                    document_title=adapter.state.doc_meta.title or "Untitled Document",
+                    current_url=adapter.state.seo.canonical_url or "https://example.invalid/doc")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                source = emit_typst_source(adapter.state, out["resolved"])
+                typ_path = target.with_suffix(".typ")
+                typ_path.write_text(source, encoding="utf-8")
+                pdf_bytes = compile_typst_pdf(typ_path, pdfa=bool(req.pdfa))
+                target.write_bytes(pdf_bytes)
+            except Exception as exc:  # noqa: BLE001 — stable 4xx instead of raw 500
+                raise HTTPException(status_code=422, detail=f"export compile failed: {str(exc)[:160]}") from exc
+
+            idem_key = _out_idempotency_key(adapter.state)
+            payload = {
+                "export_format": "pdfa-2u" if req.pdfa else "pdf",
+                "artifact": str(target),
+                "artifact_sha256": _sha256_file(target),
+                "idempotency_key": idem_key,
+                "resolved_metadata": out["resolved"],
+                "boxes": _pdf_boxes(adapter.state),
+                "state": "draft",  # backend-owned; never advanced by the UI/sidecar
+            }
+            evidence_file = _evidence_path_for(target.parent, idem_key)
+            evidence_file.write_text(_json_dumps(payload), encoding="utf-8")
+            return payload
 
     app.state.adapter = adapter  # exposed for tests / embedding
+    app.state.lock = state_lock
+    app.state.preview_state = preview_state
     return app
 
 
@@ -318,20 +375,24 @@ def main() -> None:
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
         raise SystemExit("sidecar must bind to loopback (127.0.0.1) — refusing to start")
 
-    token = args.token or secrets.token_urlsafe(32)
-    adapter = OperatorStateAdapter(state_path=Path(args.state_file))
-    app = create_app(adapter, token=token)
-
     import socket
 
-    if args.port == 0:
-        # Reserve an ephemeral port now so the ready line can name it (uvicorn
-        # would otherwise keep config.port at 0 and Rust could not connect).
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            chosen_port = int(sock.getsockname()[1])
-    else:
-        chosen_port = args.port
+    family = socket.AF_INET6 if ":" in args.host else socket.AF_INET
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    sock.bind((args.host, args.port))
+    sock.listen(128)
+    chosen_port = int(sock.getsockname()[1])
+
+    def _emit_ready() -> None:
+        # Rust core reads the FIRST stdout line: {"event":"ready","port":...,"token":...}
+        # Emitted from FastAPI lifespan startup after the socket is bound & listening.
+        print(json.dumps({"event": "ready", "port": chosen_port,
+                          "token": token, "state_file": args.state_file}), flush=True)
+
+    token = args.token or secrets.token_urlsafe(32)
+    adapter = OperatorStateAdapter(state_path=Path(args.state_file))
+    app = create_app(adapter, token=token, on_ready=_emit_ready)
 
     config = uvicorn.Config(app, host=args.host, port=chosen_port,
                             log_level="warning", access_log=False)
@@ -343,10 +404,10 @@ def main() -> None:
     if not args.no_stdin_watcher:
         watch_stdin_for_shutdown(_shutdown)
 
-    # Rust core reads the FIRST stdout line: {"event":"ready","port":...,"token":...}
-    print(json.dumps({"event": "ready", "port": chosen_port,
-                      "token": token, "state_file": args.state_file}), flush=True)
-    server.run()
+    try:
+        server.run(sockets=[sock])
+    finally:
+        sock.close()
 
 
 if __name__ == "__main__":

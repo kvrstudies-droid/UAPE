@@ -27,22 +27,25 @@ const DEV_FALLBACK: SidecarConfig = {
   token: "",
 };
 
+let inMemorySidecarConfig: SidecarConfig | null = null;
+
 export function getSidecarConfig(): SidecarConfig {
-  if (window.__UAPE_SIDECAR__) return window.__UAPE_SIDECAR__;
-  const stored = localStorage.getItem("uape-sidecar-config");
-  if (stored) {
-    try {
-      return JSON.parse(stored) as SidecarConfig;
-    } catch {
-      /* fall through */
-    }
+  if (inMemorySidecarConfig) return inMemorySidecarConfig;
+  if (window.__UAPE_SIDECAR__) {
+    inMemorySidecarConfig = window.__UAPE_SIDECAR__;
+    return inMemorySidecarConfig;
   }
   return DEV_FALLBACK;
 }
 
 export function setSidecarConfig(config: SidecarConfig): void {
+  inMemorySidecarConfig = config;
   window.__UAPE_SIDECAR__ = config;
-  localStorage.setItem("uape-sidecar-config", JSON.stringify(config));
+}
+
+export function clearSidecarConfig(): void {
+  inMemorySidecarConfig = null;
+  delete window.__UAPE_SIDECAR__;
 }
 
 class SidecarError extends Error {

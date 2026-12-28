@@ -17,6 +17,7 @@ use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
 struct SidecarHandle(Mutex<Option<CommandChild>>);
+struct SidecarReadyState(Mutex<Option<SidecarReady>>);
 
 #[derive(Clone, serde::Serialize)]
 struct SidecarReady {
@@ -24,13 +25,19 @@ struct SidecarReady {
     token: String,
 }
 
+#[tauri::command]
+fn get_sidecar_ready(state: tauri::State<'_, SidecarReadyState>) -> Option<SidecarReady> {
+    state.0.lock().ok().and_then(|guard| guard.clone())
+}
+
 fn write_shutdown(handle: &tauri::AppHandle) {
     if let Some(state) = handle.try_state::<SidecarHandle>() {
         if let Ok(mut guard) = state.0.lock() {
-            if let Some(child) = guard.as_mut() {
-                // best-effort clean shutdown; the sidecar exits on this line
-                // (or on EOF when the pipe closes)
+            // Take/drop once so CloseRequested + RunEvent::Exit never double-writes
+            // and closing the stdin handle delivers EOF cleanly.
+            if let Some(mut child) = guard.take() {
                 let _ = child.write(b"shutdown\n");
+                drop(child);
             }
         }
     }
@@ -41,6 +48,8 @@ fn main() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(SidecarHandle(Mutex::new(None)))
+        .manage(SidecarReadyState(Mutex::new(None)))
+        .invoke_handler(tauri::generate_handler![get_sidecar_ready])
         .setup(|app| {
             let handle = app.handle().clone();
             let sidecar = handle.shell().sidecar("uape-sidecar")?;
@@ -70,11 +79,29 @@ fn main() {
                                             .unwrap_or_default()
                                             .to_string(),
                                     };
+                                    if let Some(rs) = handle.try_state::<SidecarReadyState>() {
+                                        if let Ok(mut guard) = rs.0.lock() {
+                                            *guard = Some(ready.clone());
+                                        }
+                                    }
                                     let _ = handle.emit("sidecar-ready", &ready);
                                 }
                             }
                         }
-                        CommandEvent::Terminated(_) => break,
+                        CommandEvent::Terminated(_) => {
+                            if let Some(state) = handle.try_state::<SidecarHandle>() {
+                                if let Ok(mut guard) = state.0.lock() {
+                                    let _ = guard.take();
+                                }
+                            }
+                            if let Some(rs) = handle.try_state::<SidecarReadyState>() {
+                                if let Ok(mut guard) = rs.0.lock() {
+                                    let _ = guard.take();
+                                }
+                            }
+                            let _ = handle.emit("sidecar-terminated", ());
+                            break;
+                        }
                         _ => {}
                     }
                 }
