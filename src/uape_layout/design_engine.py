@@ -200,3 +200,54 @@ def classify_ade_document(blocks: Sequence[Any]) -> List[Tuple[str, str, Optiona
         role, sub_role = classify_ade_block(blk)
         result.append((str(getattr(blk, "id", "")), role, sub_role))
     return result
+
+
+def audit_ade_dual_channel(
+    expected_ids: Sequence[str],
+    probes: Sequence[Any],
+    pdf_page_rects: Sequence[Tuple[float, float]],
+    geometry: Any,
+    *,
+    tol_pt: float = 4.0,
+) -> None:
+    """Cross-check Typst `<probe>` positions against PyMuPDF page rects & PageGeometry.
+
+    Fails closed with `AdeError(AdeFailure.CLS, ...)` if any expected block is
+    missing from `<probe>`, lands on a non-existent PDF page, or overflows
+    `PageGeometry` trim/usable bounds beyond `tol_pt`.
+    """
+    by_id = {str(p.get("id", "")): p for p in probes if isinstance(p, dict)}
+    for eid in expected_ids:
+        if eid not in by_id:
+            raise AdeError(AdeFailure.CLS, f"dual-channel: block {eid!r} missing from <probe>")
+
+    trim_w = float(getattr(geometry, "trim_w_pt", geometry["trim_w_pt"] if isinstance(geometry, dict) else 0.0))
+    trim_h = float(getattr(geometry, "trim_h_pt", geometry["trim_h_pt"] if isinstance(geometry, dict) else 0.0))
+    m_left = float(getattr(geometry, "margin_left_pt", geometry["margin_left_pt"] if isinstance(geometry, dict) else 0.0))
+    m_right = float(getattr(geometry, "margin_right_pt", geometry["margin_right_pt"] if isinstance(geometry, dict) else 0.0))
+    usable_w = float(getattr(geometry, "usable_w_pt", geometry["usable_w_pt"] if isinstance(geometry, dict) else 0.0))
+
+    for p in probes:
+        if not isinstance(p, dict):
+            continue
+        pid = str(p.get("id", ""))
+        page_num = int(p.get("page", 0))
+        if page_num < 1 or page_num > len(pdf_page_rects):
+            raise AdeError(
+                AdeFailure.CLS,
+                f"dual-channel: probe {pid!r} page {page_num} outside PDF page count {len(pdf_page_rects)}",
+            )
+        pdf_w, pdf_h = pdf_page_rects[page_num - 1]
+        if abs(pdf_w - trim_w) > tol_pt or abs(pdf_h - trim_h) > tol_pt:
+            raise AdeError(
+                AdeFailure.CLS,
+                f"dual-channel: PDF page {page_num} ({pdf_w:.1f}x{pdf_h:.1f}pt) disagrees with PageGeometry ({trim_w:.1f}x{trim_h:.1f}pt)",
+            )
+        x = float(p.get("x", 0.0))
+        w = float(p.get("width_pt", 0.0))
+        if x < m_left - tol_pt or (x + w) > (trim_w - m_right + tol_pt) or w > (usable_w + tol_pt):
+            raise AdeError(
+                AdeFailure.CLS,
+                f"dual-channel: probe {pid!r} horizontal span ({x:.1f}+{w:.1f}pt) overflows PageGeometry usable width ({usable_w:.1f}pt)",
+            )
+

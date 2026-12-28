@@ -320,9 +320,9 @@ Provenance (`engine_version`, `ade_version`, `ir_sha256`, token-set name) travel
 | 2 | Draft ADR-0016 (decision gate §4) | Owner approval | Done (`docs/adr-0016-automatic-design-engine.md`) |
 | 3 | Draft design-role taxonomy + token schema (Phase 1 contract skeleton) | ADR-0016 | Done (`contracts/design-engine-1.0.0.md` + `.schema.json`) |
 | 4 | Implement Phase 2 typed IR + classification + controls | Phase 1 gate | Done (PR #77 @ `70621c7`; `8/8` pytest, `20/20` schema, `6/6` CI) |
-| 5 | Implement Phase 3 token resolver + design plan | Phase 2 gate | Not started |
-| 6 | Phase 4 renderer consumption (probe-gated) + CE mapping | Phase 3 gate | Not started |
-| 7 | Phase 5 verification wiring + CI + evidence bundle | Phases 1–4 | Not started |
+| 5 | Implement Phase 3 token resolver + design plan | Phase 2 gate | Done (PR #81, #83, #84, #85, #86; `6/6` CI) |
+| 6 | Phase 4 renderer consumption (probe-gated) + CE mapping | Phase 3 gate | Done (PR #87 @ `d0df688`; `6/6` CI) |
+| 7 | Phase 5 verification wiring + CI + evidence bundle | Phases 1–4 | Done (dual-channel + CI gate + `docs/verification/design-engine-2026-12-28/report.md`) |
 
 ## 9. Evidence references
 
