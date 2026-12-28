@@ -114,3 +114,56 @@ def test_stdin_shutdown_triggers_on_keyword_and_on_eof() -> None:
     os.close(writer2)
     assert done2.wait(timeout=2.0)
     read_end2.close()
+
+
+def test_f1_get_state_matches_desktop_dto_keys(client: TestClient) -> None:
+    """F1: GET /state serializes 'import' and 'doc_meta.title' (matching api.ts)."""
+    body = client.get("/state", headers=AUTH).json()
+    assert "import" in body and "import_" not in body
+    assert "doc_meta" in body and "title" in body["doc_meta"]
+    assert "doc_title" not in body
+    assert "sources" in body["import"] and "validation" in body["import"]
+
+
+def test_f2_reset_routes_through_reset_section_and_rejects_malformed(client: TestClient) -> None:
+    """F2: both POST /reset and POST /control {_reset: True} restore defaults & audit."""
+    client.post("/control", headers=AUTH,
+                json={"tab": "page_setup", "control": "page.media", "path": "page.media", "value": "a5"})
+    assert client.get("/state", headers=AUTH).json()["page"]["media"] == "a5"
+
+    r_ctrl = client.post("/control", headers=AUTH,
+                         json={"tab": "page_setup", "control": "page", "path": "page", "value": {"_reset": True}})
+    assert r_ctrl.status_code == 200
+    assert r_ctrl.json()["last_change"]["control"] == "reset.page"
+    assert client.get("/state", headers=AUTH).json()["page"]["media"] == "a4"
+
+    client.post("/control", headers=AUTH,
+                json={"tab": "page_setup", "control": "page.media", "path": "page.media", "value": "letter"})
+    r_ep = client.post("/reset", headers=AUTH,
+                       json={"tab": "page_setup", "section": "page", "reason": "wave1_test"})
+    assert r_ep.status_code == 200
+    assert r_ep.json()["last_change"]["reason"] == "wave1_test"
+    assert client.get("/state", headers=AUTH).json()["page"]["media"] == "a4"
+
+    # Negative: malformed _reset and unknown section fail closed with 400
+    bad1 = client.post("/control", headers=AUTH,
+                       json={"tab": "page_setup", "control": "page", "path": "page", "value": {"_reset": "yes"}})
+    assert bad1.status_code == 400
+    bad2 = client.post("/reset", headers=AUTH,
+                       json={"tab": "page_setup", "section": "nonexistent", "reason": "bad"})
+    assert bad2.status_code == 400
+
+
+def test_f3_no_fake_placeholder_in_tauri_binaries() -> None:
+    """F3: apps/desktop/src-tauri/binaries must never contain a non-executable stub."""
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "scripts/build_desktop_sidecar.py", "--check"],
+        cwd=str(Path(__file__).resolve().parent.parent),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr

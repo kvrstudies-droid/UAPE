@@ -147,12 +147,12 @@ export interface SeoSection {
 
 export interface StudioState {
   schema_version: string;
-  doc_title: string;
+  doc_meta: { title: string; subtitle?: string | null; author?: string | null };
   page: PageState;
   seo: SeoSection;
   marketing: { candidates: CandidateRow[] };
   community: { candidates: CandidateRow[] };
-  import_: {
+  import: {
     kind: string;
     sources: Array<Record<string, unknown>>;
     validation: { status: string; errors: ValidationEntry[]; warnings: ValidationEntry[] };
@@ -199,6 +199,13 @@ export const api = {
     request<ControlResponse>("/control", {
       method: "POST",
       body: JSON.stringify({ tab, control, path, value }),
+    }),
+
+  /** INV-021: section reset with audited reason. */
+  resetSection: (tab: string, section: string, reason = "operator_reset") =>
+    request<ControlResponse>("/reset", {
+      method: "POST",
+      body: JSON.stringify({ tab, section, reason }),
     }),
 
   sanitize: (name: string, text: string) =>

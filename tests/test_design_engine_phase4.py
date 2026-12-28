@@ -6,11 +6,13 @@ import importlib.util
 import json
 import sys
 import types
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
+EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
 
 
 def _ensure_uape_pkg():
@@ -101,6 +103,7 @@ def test_phase4_default_path_byte_identity_a4_and_mobile():
             root=str(ROOT),
             font_paths=[str(fonts_dir)],
             ignore_system_fonts=True,
+            timestamp=EPOCH_ZERO,
             sys_inputs={"ir_json": ir_json},
         )
         pdf2 = typst.compile(
@@ -108,6 +111,7 @@ def test_phase4_default_path_byte_identity_a4_and_mobile():
             root=str(ROOT),
             font_paths=[str(fonts_dir)],
             ignore_system_fonts=True,
+            timestamp=EPOCH_ZERO,
             sys_inputs={"ir_json": ir_json, "layout_state": ""},
         )
         assert hashlib.sha256(pdf1).hexdigest() == hashlib.sha256(pdf2).hexdigest()

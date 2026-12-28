@@ -1,22 +1,19 @@
 # Sidecar binary bundle
 
-Tauri v2 `externalBin` resolves platform triplets at bundle time. Place the
-PyInstaller-built sidecar here with the standard target-triple suffix, e.g.:
+Tauri v2 `externalBin` resolves platform triplets at bundle time. Never commit
+comment stubs or non-executable placeholders here (`F3`).
 
-```
-binaries/uape-sidecar-x86_64-pc-windows-msvc.exe
-binaries/uape-sidecar-aarch64-apple-darwin
-binaries/uape-sidecar-x86_64-unknown-linux-gnu
-```
-
-Build the sidecar binary from the repository root with PyInstaller:
+Build and verify the real target-triple PyInstaller sidecar from the repository root:
 
 ```bash
-PYTHONPATH=src:.:. pyinstaller \
-  --name uape-sidecar \
-  --onefile \
-  src/uape_layout/sidecar_server.py
+python scripts/build_desktop_sidecar.py
+python scripts/build_desktop_sidecar.py --check
 ```
+
+This produces and verifies the target-triple executable, e.g.:
+- `binaries/uape-sidecar-x86_64-pc-windows-msvc.exe`
+- `binaries/uape-sidecar-aarch64-apple-darwin`
+- `binaries/uape-sidecar-x86_64-unknown-linux-gnu`
 
 Lifecycle contract (Track B §B2):
 

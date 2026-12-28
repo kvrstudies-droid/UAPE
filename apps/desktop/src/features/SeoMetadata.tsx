@@ -83,7 +83,7 @@ export function SeoMetadata({ state, onChanged }: { state: StudioState; onChange
         <CardContent className="grid gap-3 text-sm">
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">Title</span>
-            <span>{state.doc_title || "—"}</span>
+            <span>{state.doc_meta.title || "—"}</span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-muted-foreground">Schema</span>
