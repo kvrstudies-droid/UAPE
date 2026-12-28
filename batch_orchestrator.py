@@ -138,11 +138,25 @@ def _run_single_chapter_task(
         cache_dir=_WORKER_CACHE_DIR,
     )
 
+    from pagination_dp import PageGeometrySpec
+    from uape_layout.design_engine_geometry import resolve_page_geometry
+
+    geom = resolve_page_geometry(ch_manifest.page_preset or "a4")
+    geom_spec = PageGeometrySpec(
+        page_width_pt=geom.trim_w_pt,
+        page_height_pt=geom.trim_h_pt,
+        margin_top_pt=geom.margin_top_pt,
+        margin_bottom_pt=geom.margin_bottom_pt,
+        margin_left_pt=geom.margin_left_pt,
+        margin_right_pt=geom.margin_right_pt,
+    )
+
     conv_cfg = ConvergenceConfig(
         max_outer_passes=int(config_dict.get("max_outer_passes", 4)),
         min_lines_per_side=int(config_dict.get("min_lines_per_side", 2)),
         min_last_line_ratio=float(config_dict.get("min_last_line_ratio", 0.22)),
         vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 300)),
+        geometry=geom_spec,
         color_tokens=config_dict.get("color_tokens"),  # CE-1.0.0 (ADR-0015)
     )
 

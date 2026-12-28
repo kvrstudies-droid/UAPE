@@ -94,6 +94,8 @@
   // byte-identical when absent: fill stays none).
   fill: if "paper" in color-tokens { rgb(color-tokens.at("paper")) } else { none },
   margin: (top: 2.5cm, bottom: 2.5cm, left: 2.8cm, right: 2.8cm),
+  header-ascent: 20%,
+  footer-descent: 20%,
   header: context {
     if counter(page).get().first() > 1 [
       #grid(
@@ -105,6 +107,15 @@
       #line(length: 100%, stroke: 0.5pt + tok("line", luma(140)))
     ]
   },
+  footer: context [
+    #line(length: 100%, stroke: 0.4pt + tok("line", luma(180)))
+    #v(2pt)
+    #grid(
+      columns: (1fr, 1fr),
+      align(left)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[#doc-title]],
+      align(right)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[Page #counter(page).display() of #counter(page).final().first()]],
+    )
+  ],
 )
 
 // FA-1.0.0 R-FA-7.1 + ADR-0004: documents may opt into assured Telugu
@@ -140,15 +151,19 @@
 
 #set par(
   justify: true,
-  leading: 0.65em,
+  leading: 0.72em,
   linebreaks: "optimized",
 )
+#set list(spacing: 0.9em)
+#set enum(spacing: 0.9em)
 
 #show: body => if page-preset == "mobile" {
   set page(
     width: 108mm,
     height: 192mm,
-    margin: (top: 8mm, bottom: 8mm, left: 7mm, right: 7mm),
+    margin: (top: 12mm, bottom: 11mm, left: 7mm, right: 7mm),
+    header-ascent: 4pt,
+    footer-descent: 4pt,
   )
   set text(size: 9.5pt)
   body
@@ -205,7 +220,7 @@
   let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
   let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
   set text(lang: lang-code)
-  set par(leading: 0.65em * lead-mult)
+  set par(leading: 0.72em * lead-mult)
 
   if block.type == "heading" {
     if has-ade and block.id in ade-tokens {
@@ -267,13 +282,14 @@
     } else {
       image(block.asset_rel_path, alt: block.alt_text, ..size)
     }
-    // Scale tall generated figures down so they can share a page instead of
-    // leaving gaps. Imported images (page scans, photos) keep their size.
-    let asset = context {
-      let full = draw(width: (block.width_pt * w-scale) * 1pt)
+    // Scale wide or tall generated figures down so they fit the page width
+    // (critical on mobile 108mm) and can share a page instead of leaving gaps.
+    let asset = layout(avail => context {
+      let target-w = calc.min((block.width_pt * w-scale) * 1pt, avail.width)
+      let full = draw(width: target-w)
       let max-height = max-figure-height * w-scale
       if inline-svg and measure(full).height > max-height { draw(height: max-height) } else { full }
-    }
+    })
     if inline-svg {
       // Declarative fences already carry the manuscript's numbered caption.
       figure(asset, caption: if block.caption != none [#block.caption], supplement: none, numbering: none)

@@ -128,3 +128,38 @@ def test_studio_apply_mobile_media_preset_updates_trim_margins_and_font(tmp_path
     assert export_blockers(validate_page_setup(st)) == []
     # Every write went through the audited state layer (INV-020)
     assert st.audit.sequence > before_seq
+
+
+def test_mobile_header_footer_not_clipped_and_wide_svg_auto_resizes(tmp_path):
+    """Mobile header stays inside y>=0, footer renders, and wide inline SVG clamps to mobile usable width."""
+    from uape_layout.schema import ImageNode
+
+    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 120"><rect width="420" height="120" fill="#eee"/></svg>'
+    blocks = [
+        HeadingNode(id="h1", level=1, spans=[TextSpan(text="Page One")]),
+        ParagraphNode(id="p1", spans=[TextSpan(text="Body " * 500)]),
+        ImageNode(
+            id="img_wide",
+            asset_rel_path=f"data:image/svg+xml,{svg}",
+            alt_text="Wide diagram",
+            caption="Figure 1: Wide",
+            width_pt=420.0,
+        ),
+        ParagraphNode(id="p2", spans=[TextSpan(text="Tail " * 500)]),
+    ]
+    renderer = TypstMasterRenderer(typst_root_dir=tmp_path / "root")
+    m = DocumentManifest(doc_title="Mobile Doc", page_preset="mobile", blocks=blocks)
+    out = renderer.render(_stage3(m), output_pdf_path=tmp_path / "mob_fig.pdf")
+    doc = pymupdf.open(stream=out.pdf_bytes, filetype="pdf")
+    assert len(doc) >= 2
+    for i, pg in enumerate(doc):
+        text_blocks = [b for b in pg.get_text("blocks") if b[4].strip()]
+        assert text_blocks, f"empty page {i+1}"
+        min_y0 = min(b[1] for b in text_blocks)
+        assert min_y0 >= 0.0, f"header clipped above page {i+1}: min_y0={min_y0}"
+        full_txt = pg.get_text("text")
+        assert f"Page {i+1} of {len(doc)}" in full_txt
+
+    probe = next(p for p in out.block_probes if p["id"] == "img_wide")
+    assert probe["width_pt"] <= probe["available_width_pt"] + 0.5
+
