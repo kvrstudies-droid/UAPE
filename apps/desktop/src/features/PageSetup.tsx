@@ -132,7 +132,16 @@ export function PageSetup({ state, onChanged }: { state: StudioState; onChanged:
 
       <div className="flex items-center gap-2">
         <Badge variant="secondary">{busy ? "saving…" : "idle"}</Badge>
-        <Button variant="outline" onClick={() => void commit("page", { _reset: true })}>
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void api.resetSection("page_setup", "page")
+              .then(() => onChanged())
+              .finally(() => setBusy(false));
+          }}
+        >
           Reset page section
         </Button>
       </div>

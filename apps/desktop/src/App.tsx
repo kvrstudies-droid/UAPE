@@ -97,7 +97,7 @@ export function App() {
         active={section}
         onSectionChange={setSection}
         auditSequence={state?.audit.sequence ?? 0}
-        errorCount={state?.import_.validation.errors.length ?? 0}
+        errorCount={state?.import.validation.errors.length ?? 0}
       />
       <div className="min-w-0 flex-1">
         <PanelGroup direction="horizontal">

@@ -1,3 +1,0 @@
-# Placeholder for cargo check / CI only.
-# Replace with the PyInstaller-built sidecar (see README.md):
-# PYTHONPATH=src:.:. pyinstaller --name uape-sidecar --onefile src/uape_layout/sidecar_server.py

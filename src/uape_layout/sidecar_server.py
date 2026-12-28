@@ -62,6 +62,18 @@ class ControlRequest(BaseModel):
     value: Any = None
 
 
+RESETTABLE_SECTIONS = frozenset({
+    "page", "typography", "page.typography", "header", "footer",
+    "seo", "social", "schema", "doc_meta", "marketing", "community",
+})
+
+
+class ResetRequest(BaseModel):
+    tab: str
+    section: str
+    reason: str = "operator_reset"
+
+
 class SanitizeRequest(BaseModel):
     name: str = "source"
     text: str
@@ -128,13 +140,49 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
     def post_control(req: ControlRequest) -> Dict[str, Any]:
         # INV-017/020: the ONLY write gate.  Failures restore the prior state
         # inside set_control's caller contract — mirror StudioUI.write rollback.
+        from uape_layout.studio.state import reset_section
+
         old = adapter.state
         try:
-            adapter.set_control(tab=req.tab, control=req.control, path=req.path, value=req.value)
+            if isinstance(req.value, dict) and "_reset" in req.value:
+                if req.value != {"_reset": True} or req.path not in RESETTABLE_SECTIONS:
+                    raise ValueError(f"invalid reset request for section {req.path!r}")
+                adapter.state = reset_section(
+                    adapter.state,
+                    tab=req.tab,
+                    section=req.path,
+                    reason="operator_reset",
+                )
+            else:
+                adapter.set_control(tab=req.tab, control=req.control, path=req.path, value=req.value)
             adapter.save_state()
         except Exception as exc:  # noqa: BLE001 — bounded rejection, state unchanged
             adapter.state = old
             raise HTTPException(status_code=400, detail=f"control rejected: {str(exc)[:160]}") from exc
+        return {
+            "audit_sequence": adapter.state.audit.sequence,
+            "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,
+        }
+
+    @app.post("/reset", dependencies=[Depends(require_token)])
+    def post_reset(req: ResetRequest) -> Dict[str, Any]:
+        """INV-021: canonical section reset with audited reason."""
+        from uape_layout.studio.state import reset_section
+
+        old = adapter.state
+        try:
+            if req.section not in RESETTABLE_SECTIONS or not (req.reason or "").strip():
+                raise ValueError(f"invalid reset section {req.section!r}")
+            adapter.state = reset_section(
+                adapter.state,
+                tab=req.tab,
+                section=req.section,
+                reason=req.reason.strip(),
+            )
+            adapter.save_state()
+        except Exception as exc:  # noqa: BLE001
+            adapter.state = old
+            raise HTTPException(status_code=400, detail=f"reset rejected: {str(exc)[:160]}") from exc
         return {
             "audit_sequence": adapter.state.audit.sequence,
             "last_change": adapter.state.audit.changes[-1] if adapter.state.audit.changes else None,

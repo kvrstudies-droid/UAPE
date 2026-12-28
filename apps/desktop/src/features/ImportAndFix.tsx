@@ -63,7 +63,7 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
           <Button variant="outline" onClick={() => void runFullImport()} disabled={busy}>
             Run import (full pipeline)
           </Button>
-          <Badge variant="secondary">{state.import_.sources.length} staged source(s)</Badge>
+          <Badge variant="secondary">{state.import.sources.length} staged source(s)</Badge>
         </CardContent>
       </Card>
 
