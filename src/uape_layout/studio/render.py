@@ -174,7 +174,7 @@ def resolve_export_target(directory: str, filename: str, *, allowed_root: Option
     return target
 
 
-def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
+def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False, root: Optional[Path] = None) -> bytes:
     """Compile a Typst source file honoring FA-1.0.0 (vendored fonts only,
     ignore_system_fonts=True, optional PDF/A-2u archival standard).
 
@@ -198,6 +198,8 @@ def compile_typst_pdf(typ_path: Path, *, pdfa: bool = False) -> bytes:
         "font_paths": [str(FONTS_DIR.resolve())],
         "ignore_system_fonts": True,
     }
+    if root is not None:
+        kwargs["root"] = str(Path(root).resolve())
     if pdfa:
         kwargs["pdf_standards"] = ["a-2u"]
     return insert_bleedbox(typst.compile(str(typ_path), **kwargs))
