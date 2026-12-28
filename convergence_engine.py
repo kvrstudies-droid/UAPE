@@ -279,10 +279,21 @@ def run_convergent_layout(
         error_defects = [d for d in visual_defects if d.severity == "error"]
         warning_defects = [d for d in visual_defects if d.severity == "warning"]
 
+        page_fill: Dict[int, float] = {}
+        for pr in compile_out.block_probes:
+            pg = int(pr.get("page", 1))
+            page_fill[pg] = page_fill.get(pg, 0.0) + float(pr.get("height_pt", 0.0))
+        max_pg_seen = max(page_fill.keys(), default=1)
+        sparse_pages = sum(
+            1 for pg in range(1, max_pg_seen)
+            if page_fill.get(pg, 0.0) < 0.25 * cfg.geometry.body_height_pt
+        )
+
         total_badness = round(
             dp_badness
             + 500.0 * len(split_defects)
             + 500.0 * len(reader_breaks)
+            + 1000.0 * sparse_pages
             + 2000.0 * sum(d.colliding_words for d in ink_defects)
             + 5000.0 * len(error_defects)
             + 500.0 * len(warning_defects),
@@ -406,6 +417,20 @@ def run_convergent_layout(
                 continue
             next_overrides.setdefault(block_id, {}).pop("page_break_before", None)
             reader_break_ids.discard(block_id)
+
+        # Clear any page_break_before that leaves the preceding page mostly empty (<25% body height used)
+        page_used: Dict[int, float] = {}
+        for pr in compile_out.block_probes:
+            pg = int(pr["page"])
+            page_used[pg] = page_used.get(pg, 0.0) + float(pr["height_pt"])
+        min_page_fill = 0.25 * cfg.geometry.body_height_pt
+        for pr in compile_out.block_probes:
+            pg = int(pr["page"])
+            bid = str(pr["id"])
+            if pg > 1 and next_overrides.get(bid, {}).get("page_break_before"):
+                if page_used.get(pg - 1, 0.0) < min_page_fill:
+                    next_overrides[bid].pop("page_break_before", None)
+                    reader_break_ids.discard(bid)
 
         # If a chart palette was overridden and a rerender hook was supplied, refresh Stage 2/3 assets
         if next_palettes != palette_overrides and rerender_stem_fn is not None:

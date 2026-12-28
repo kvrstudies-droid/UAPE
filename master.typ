@@ -144,13 +144,50 @@
   linebreaks: "optimized",
 )
 
+#show: body => if has-ade or page-preset == "mobile" {
+  set page(
+    header-ascent: 20%,
+    footer-descent: 20%,
+    footer: context [
+      #line(length: 100%, stroke: 0.4pt + tok("line", luma(180)))
+      #v(2pt)
+      #grid(
+        columns: (1fr, 1fr),
+        align(left)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[#doc-title]],
+        align(right)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[Page #counter(page).display() of #counter(page).final().first()]],
+      )
+    ],
+  )
+  set text(
+    top-edge: "ascender",
+    bottom-edge: "descender",
+    costs: (hyphenation: 50%, widow: 100%, orphan: 100%, runt: 50%),
+  )
+  set par(
+    leading: 0.85em,
+    spacing: 1.35em,
+    justification-limits: (
+      spacing: (min: 75% + 0pt, max: 135% + 0pt),
+      tracking: (min: 0pt, max: 0pt),
+    ),
+  )
+  set list(spacing: 0.9em)
+  set enum(spacing: 0.9em)
+  body
+} else {
+  body
+}
+
 #show: body => if page-preset == "mobile" {
   set page(
     width: 108mm,
     height: 192mm,
-    margin: (top: 8mm, bottom: 8mm, left: 7mm, right: 7mm),
+    margin: (top: 15mm, bottom: 14mm, left: 7mm, right: 7mm),
+    header-ascent: 20%,
+    footer-descent: 20%,
   )
   set text(size: 9.5pt)
+  set par(justify: false)
   body
 } else if page-preset == "a5" {
   if has-ade {
@@ -191,7 +228,11 @@
         body
       }
       if span.link != none and span.link != "" {
-        link(span.link, styled)
+        if has-ade {
+          link(span.link, text(fill: tok("accent", rgb("#0B57D0")))[#underline(styled)])
+        } else {
+          link(span.link, styled)
+        }
       } else {
         styled
       }
@@ -204,8 +245,9 @@
 #let render-simple-block(block) = {
   let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
   let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
+  let base-leading = if has-ade or page-preset == "mobile" { 0.85em } else { 0.65em }
   set text(lang: lang-code)
-  set par(leading: 0.65em * lead-mult)
+  set par(leading: base-leading * lead-mult)
 
   if block.type == "heading" {
     if has-ade and block.id in ade-tokens {
@@ -267,12 +309,38 @@
     } else {
       image(block.asset_rel_path, alt: block.alt_text, ..size)
     }
-    // Scale tall generated figures down so they can share a page instead of
-    // leaving gaps. Imported images (page scans, photos) keep their size.
-    let asset = context {
-      let full = draw(width: (block.width_pt * w-scale) * 1pt)
-      let max-height = max-figure-height * w-scale
-      if inline-svg and measure(full).height > max-height { draw(height: max-height) } else { full }
+    // Scale wide or tall generated figures down so they fit the remaining
+    // available space (critical on mobile 108mm and ADE digital/print layouts)
+    // while keeping the pre-LCC default A4 path byte-identical.
+    let asset = if has-ade or page-preset == "mobile" {
+      layout(avail => context {
+        let max-expand = if page-preset == "mobile" { 6mm } else { 15mm }
+        let natural-w = (block.width_pt * w-scale) * 1pt
+        let expand-w = if natural-w > avail.width {
+          calc.min(natural-w - avail.width, max-expand)
+        } else {
+          0pt
+        }
+        let target-w = calc.min(natural-w, avail.width + expand-w)
+        let full = draw(width: target-w)
+        let max-h = calc.min(max-figure-height * w-scale, avail.height * 0.90)
+        let fitted = if measure(full).height > max-h {
+          draw(height: max-h)
+        } else {
+          full
+        }
+        if expand-w > 0pt {
+          pad(x: -expand-w / 2)[#align(center)[#fitted]]
+        } else {
+          fitted
+        }
+      })
+    } else {
+      context {
+        let full = draw(width: (block.width_pt * w-scale) * 1pt)
+        let max-height = max-figure-height * w-scale
+        if inline-svg and measure(full).height > max-height { draw(height: max-height) } else { full }
+      }
     }
     if inline-svg {
       // Declarative fences already carry the manuscript's numbered caption.

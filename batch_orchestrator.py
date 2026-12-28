@@ -138,11 +138,25 @@ def _run_single_chapter_task(
         cache_dir=_WORKER_CACHE_DIR,
     )
 
+    from pagination_dp import PageGeometrySpec
+    from uape_layout.design_engine_geometry import resolve_page_geometry
+
+    geom = resolve_page_geometry(ch_manifest.page_preset or "a4")
+    geom_spec = PageGeometrySpec(
+        page_width_pt=geom.trim_w_pt,
+        page_height_pt=geom.trim_h_pt,
+        margin_top_pt=geom.margin_top_pt,
+        margin_bottom_pt=geom.margin_bottom_pt,
+        margin_left_pt=geom.margin_left_pt,
+        margin_right_pt=geom.margin_right_pt,
+    )
+
     conv_cfg = ConvergenceConfig(
         max_outer_passes=int(config_dict.get("max_outer_passes", 4)),
         min_lines_per_side=int(config_dict.get("min_lines_per_side", 2)),
         min_last_line_ratio=float(config_dict.get("min_last_line_ratio", 0.22)),
         vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 300)),
+        geometry=geom_spec,
         color_tokens=config_dict.get("color_tokens"),  # CE-1.0.0 (ADR-0015)
     )
 
@@ -296,6 +310,7 @@ def build_archival_book(
     figure_policy: FigurePolicy = "auto",
     raise_on_figure_diagnostics: bool = False,
     color_tokens: Optional[Any] = None,
+    layout_state: Optional[Dict[str, Any]] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -434,10 +449,17 @@ def build_archival_book(
             merged_overrides.setdefault(ch_order[0], {})["page_break_before"] = True
         merged_block_order.extend(ch_order)
 
+    if layout_state:
+        for bid, ov in (layout_state.get("overrides") or {}).items():
+            merged_overrides.setdefault(str(bid), {}).update(dict(ov))
     merged_layout_state: Dict[str, Any] = {
         "overrides": merged_overrides,
         "block_order": merged_block_order,
     }
+    if layout_state:
+        for k, v in layout_state.items():
+            if k not in ("overrides", "block_order"):
+                merged_layout_state[k] = v
 
     # Final book-wide Stage 2 + Stage 3 asset refresh (applying any converged palette overrides)
     policy = SandboxPolicy(mode=sandbox_mode)  # type: ignore[arg-type]

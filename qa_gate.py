@@ -310,7 +310,7 @@ def run_prepress_qa_gate(
         # asserted as PDF text: Typst pathifies SVG-internal labels on
         # embed, so those are covered by the fidelity check, renderer
         # label-lane geometry, and VLM/baseline gates instead.
-        if visual_critic and figure_probes:
+        if visual_critic:
             from urllib.parse import unquote
 
             from uape_layout.schema import ImageNode, StemPlotNode
@@ -335,7 +335,7 @@ def run_prepress_qa_gate(
                         )
             for defect in audit_pdf_text_geometry(
                 pdf_bytes=target.read_bytes(),
-                figure_probes=figure_probes,
+                figure_probes=figure_probes or [],
                 expected_labels=expected_labels,
             ):
                 prefix = f"{defect.figure_id}: " if defect.figure_id else ""
@@ -345,15 +345,16 @@ def run_prepress_qa_gate(
                     visual_issues.append(
                         f"[{defect.severity}] {defect.kind}: {figure_id}: {defect.message}"
                     )
-            for defect in audit_figure_fidelity(
-                pdf_bytes=target.read_bytes(),
-                figure_probes=figure_probes,
-                source_by_figure=svg_sources,
-            ):
-                prefix = f"{defect.figure_id}: " if defect.figure_id else ""
-                visual_issues.append(
-                    f"[{defect.severity}] {defect.kind}: {prefix}{defect.message}"
-                )
+            if figure_probes:
+                for defect in audit_figure_fidelity(
+                    pdf_bytes=target.read_bytes(),
+                    figure_probes=figure_probes,
+                    source_by_figure=svg_sources,
+                ):
+                    prefix = f"{defect.figure_id}: " if defect.figure_id else ""
+                    visual_issues.append(
+                        f"[{defect.severity}] {defect.kind}: {prefix}{defect.message}"
+                    )
         issues.extend(
             message for message in visual_issues if message.startswith("[error]")
         )

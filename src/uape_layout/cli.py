@@ -88,6 +88,17 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Fail QA when external tools (veraPDF/pdffonts) are unavailable.",
     )
+    ap.add_argument(
+        "--ade",
+        action="store_true",
+        help="Enable Automatic Design Engine (ADE-1.0.0) typed blocks, gradients, and Color Engine palettes.",
+    )
+    ap.add_argument(
+        "--media-target",
+        choices=["print", "digital"],
+        default=None,
+        help="ADE media target override (default: digital for mobile, print otherwise).",
+    )
     return ap
 
 
@@ -145,12 +156,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                         args.import_dir,
                         assets_dir,
                         figure_policy=args.figure_policy,
+                        ade_typed=args.ade,
                     )
                 else:
                     blocks, _, block_files = collect_blocks_from_files(
                         args.files,
                         assets_dir,
                         figure_policy=args.figure_policy,
+                        ade_typed=args.ade,
                     )
 
                 title = args.title if args.title is not None else inferred_title
@@ -167,6 +180,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     strict_qa=args.strict_qa,
                     block_files=block_files,
                     extra_manifest_fields=extra_fields,
+                    ade=args.ade,
+                    media_target=args.media_target,
                 )
 
                 if not report_dict.get("passed", False):
