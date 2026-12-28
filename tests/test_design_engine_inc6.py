@@ -20,13 +20,18 @@ def _ensure_uape_pkg():
 
 
 def _load_module(name: str, rel_path: str):
-    _ensure_uape_pkg()
-    spec = importlib.util.spec_from_file_location(name, ROOT / rel_path)
-    assert spec is not None and spec.loader is not None
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules[name] = mod
-    spec.loader.exec_module(mod)
-    return mod
+    if name in sys.modules:
+        return sys.modules[name]
+    try:
+        return importlib.import_module(name)
+    except Exception:
+        _ensure_uape_pkg()
+        spec = importlib.util.spec_from_file_location(name, ROOT / rel_path)
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
 
 
 _load_module("uape_layout.color_engine", "src/uape_layout/color_engine.py")
