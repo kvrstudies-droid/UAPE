@@ -188,3 +188,54 @@ def test_tab_publish_marks_retry_and_offers_download() -> None:
     assert "Retry unavailable" in src
     assert "Download {target.name}" in src
     assert "/studio-files/" in src
+
+
+def test_f9_apply_media_preset_atomic_and_rollback(tmp_path) -> None:
+    """F9: apply_media_preset commits page.media + trim atomically and rolls back on failure."""
+    studio = _studio(tmp_path)
+    assert studio.apply_media_preset("a5") is True
+    assert studio.state.page.media == "a5"
+
+    # Simulate failure inside set_control: page.media must not mutate before batch commit
+    orig_set = studio.adapter.set_control
+
+    def _fail_on_height(*, tab, control, path, value):
+        if path == "page.trim.height":
+            raise ValueError("simulated trim height failure")
+        return orig_set(tab=tab, control=control, path=path, value=value)
+
+    studio.adapter.set_control = _fail_on_height  # type: ignore[method-assign]
+    assert studio.apply_media_preset("mobile") is False
+    assert studio.state.page.media == "a5"  # rolled back atomically
+
+
+def test_f9_cleanup_staged_source_uses_resolved_paths(tmp_path) -> None:
+    """F9: _cleanup_staged_source compares resolved paths, not raw strings."""
+    from studio_app import _cleanup_staged_source
+
+    root = tmp_path / "imports"
+    root.mkdir()
+    staged = root / "doc.md"
+    staged.write_text("# Hi", encoding="utf-8")
+
+    # Different raw string (with ./ segment) resolving to the same file -> must NOT delete
+    removed = {"path": str(staged)}
+    remaining = [{"path": str(root / "." / "doc.md")}]
+    _cleanup_staged_source(removed, remaining, import_root=root)
+    assert staged.exists()
+
+    # Empty remaining -> last reference gone -> deleted
+    _cleanup_staged_source(removed, [], import_root=root)
+    assert not staged.exists()
+
+
+def test_f9_compile_typst_pdf_accepts_root_and_delete_source_gates_cleanup() -> None:
+    """F9: compile_typst_pdf accepts root and delete_source gates cleanup on write() success."""
+    import inspect
+    from uape_layout.studio.render import compile_typst_pdf
+
+    sig = inspect.signature(compile_typst_pdf)
+    assert "root" in sig.parameters
+    src = Path("studio_app.py").read_text(encoding="utf-8")
+    assert 'if self.write("import", "import.sources", "import.sources", remaining):' in src
+

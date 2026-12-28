@@ -430,18 +430,19 @@ class StudioUI:
                 w = ui.label(f"{label}: {state_val}").classes("text-sm")
                 self.refresh_hooks.append(lambda w=w, p=path: w.set_text(f"{label}: {get_path(self.state, p)}"))
 
-    def apply_media_preset(self, media: str) -> None:
-        """Apply a media preset atomically (audit A1): trim follows the sheet
-        preset AND the current orientation, landing as ONE audited batch (single
-        state save + single UI refresh) instead of per-field write storms."""
+    def apply_media_preset(self, media: str) -> bool:
+        """Apply a media preset atomically (audit A1): page.media + trim follow
+        the sheet preset AND the current orientation, landing as ONE audited
+        batch (single state save + single UI refresh) instead of per-field write storms."""
         from uape_layout.studio.registry import TRIM_DEFAULTS_MM
 
         if media not in TRIM_DEFAULTS_MM:
-            return
+            return False
         w, h = TRIM_DEFAULTS_MM[media]
         if get_path(self.state, "page.orientation") == "landscape":
             w, h = h, w  # trim follows the sheet orientation (audit A1.2)
         updates = [
+            ("page.media", "page.media", media),
             ("page.trim.width", "page.trim.width", {"value": w, "unit": "mm"}),
             ("page.trim.height", "page.trim.height", {"value": h, "unit": "mm"}),
         ]
@@ -454,7 +455,7 @@ class StudioUI:
                 ("page.margin.gutter", "page.margin.gutter", {"value": 0.0, "unit": "mm"}),
                 ("typography.font.size", "typography.font.size", {"value": 9.5, "unit": "pt"}),
             ])
-        self.write_batch("page_setup", updates)
+        return self.write_batch("page_setup", updates)
 
     def add_manual_candidate(self, kind: str, href: str, label: str, stage: str) -> bool:
         """Record a manually entered link as a CANDIDATE (audit A3.2) — never
@@ -745,8 +746,8 @@ class StudioUI:
                                     sources_now = [dict(x) for x in self.state.import_.sources]
                                     removed = sources_now[i] if 0 <= i < len(sources_now) else {}
                                     remaining = [x for j, x in enumerate(sources_now) if j != i]
-                                    self.write("import", "import.sources", "import.sources", remaining)
-                                    _cleanup_staged_source(removed, remaining)  # audit A2.2: no orphaned disk files
+                                    if self.write("import", "import.sources", "import.sources", remaining):
+                                        _cleanup_staged_source(removed, remaining)  # audit A2.2: no orphaned disk files
                                     redraw_sources()
 
                                 ui.button("Delete", icon="delete", on_click=delete_source,
@@ -1922,6 +1923,11 @@ def render_studio_document_pdf(
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="uape-studio-render-") as tmpdir:
         tmp = Path(tmpdir)
+        staged_assets_dir = IMPORT_DIR / "assets"
+        if staged_assets_dir.is_dir():
+            import shutil
+
+            shutil.copytree(staged_assets_dir, tmp / "assets", dirs_exist_ok=True)
         content_files = _materialize_content_sources(state.import_.sources, tmp / "sources")
         if content_files:
             from uape_layout.pipeline import collect_blocks_from_files, render_blocks_to_pdf
@@ -1955,7 +1961,7 @@ def render_studio_document_pdf(
         typ_path = tmp / "document.typ"
         typ_path.write_text(source, encoding="utf-8")
         pdfa = bool(state.doc_meta.pdfa or state.publish.export_format == "pdfa-2u")
-        pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa)
+        pdf_bytes = compile_typst_pdf(typ_path, pdfa=pdfa, root=tmp)
         out_pdf.write_bytes(pdf_bytes)
         return pdf_bytes, None
 
