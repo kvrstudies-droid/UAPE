@@ -664,6 +664,7 @@ def design_plan_to_layout_state(plan: Dict[str, Any]) -> Dict[str, Any]:
         }
     return {
         "overrides": overrides,
+        "ade_tokens": plan.get("block_tokens", {}),
         "ade_plan": {
             "contract": plan["contract"],
             "ade_version": plan["ade_version"],
