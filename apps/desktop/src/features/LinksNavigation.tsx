@@ -1,0 +1,115 @@
+import { useCallback, useState } from "react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { api, type CandidateRow, type StudioState } from "@/lib/api";
+
+const ALLOWED_SCHEMES = ["http", "https", "mailto", "tel"];
+
+function ManualLinkForm({ kind, onChanged }: { kind: "marketing" | "community"; onChanged: () => void }) {
+  const [href, setHref] = useState("");
+  const [label, setLabel] = useState("");
+  const stageOptions = kind === "marketing" ? ["capture", "lead", "intent", "carry"] : ["telegram", "whatsapp", "youtube", "other"];
+  const [stage, setStage] = useState(stageOptions[0]);
+
+  const add = useCallback(async () => {
+    const scheme = href.split(":")[0]?.toLowerCase() ?? "";
+    if (!ALLOWED_SCHEMES.includes(scheme)) return; // bounded: scheme allowlist, client echoes the gate
+    const rows = await api.getState();
+    const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
+    const id = `${kind === "marketing" ? "m" : "c"}${current.length + 1}`;
+    const row: CandidateRow = {
+      id,
+      source: "manual",
+      anchor_text: label || href,
+      href,
+      state: "candidate", // never auto-accepted (INV-007)
+      order: current.length + 1,
+      classification: { hint: kind, operator: null },
+    };
+    if (kind === "marketing") {
+      row.funnel_stage = stage;
+      row.utm = {};
+    } else {
+      row.platform = stage;
+    }
+    await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, [...current, row]);
+    setHref("");
+    setLabel("");
+    onChanged();
+  }, [href, label, stage, kind, onChanged]);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Add link manually (candidate — never auto-accepted)</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <div className="grid gap-2 md:grid-cols-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="mhref">href</Label>
+            <Input id="mhref" value={href} onChange={(e) => setHref(e.target.value)} placeholder="https://…" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mlabel">label</Label>
+            <Input id="mlabel" value={label} onChange={(e) => setLabel(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="mstage">{kind === "marketing" ? "funnel stage" : "platform"}</Label>
+            <Select value={stage} onValueChange={setStage}>
+              <SelectTrigger id="mstage" className="w-full" aria-label={kind === "marketing" ? "Funnel stage" : "Platform"}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {stageOptions.map((s) => (
+                  <SelectItem key={s} value={s}>{s}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        <Button className="w-fit" onClick={() => void add()}>Add candidate</Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function LinksNavigation({ state, onChanged }: { state: StudioState; onChanged: () => void }) {
+  const accept = useCallback(async (kind: "marketing" | "community", index: number) => {
+    const rows = await api.getState();
+    const current = (kind === "marketing" ? rows.marketing.candidates : rows.community.candidates) as CandidateRow[];
+    current[index] = { ...current[index], state: "accepted" };
+    await api.setControl(kind, `${kind}.candidates`, `${kind}.candidates`, current);
+    onChanged();
+  }, [onChanged]);
+
+  return (
+    <div className="space-y-4" aria-label="Links & Navigation">
+      {(["marketing", "community"] as const).map((kind) => (
+        <div key={kind} className="space-y-3">
+          <h3 className="text-lg font-semibold capitalize">{kind} candidates</h3>
+          <div className="space-y-2">
+            {(kind === "marketing" ? state.marketing.candidates : state.community.candidates).map((c, i) => (
+              <div key={`${c.id}-${i}`} className="flex items-center gap-3 rounded-md border p-2 text-sm">
+                <Badge variant={c.state === "accepted" ? "secondary" : "outline"}>{c.state}</Badge>
+                <span className="flex-1 truncate">{c.anchor_text || c.href}</span>
+                <span className="text-xs text-muted-foreground">{c.href}</span>
+                {c.state === "candidate" && (
+                  <Button size="sm" variant="outline" onClick={() => void accept(kind, i)}>Accept</Button>
+                )}
+              </div>
+            ))}
+            {(kind === "marketing" ? state.marketing.candidates : state.community.candidates).length === 0 && (
+              <p className="text-sm text-muted-foreground">No candidates yet — import sources or add one manually.</p>
+            )}
+          </div>
+          <ManualLinkForm kind={kind} onChanged={onChanged} />
+        </div>
+      ))}
+    </div>
+  );
+}
