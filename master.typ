@@ -158,7 +158,19 @@
       )
     ],
   )
-  set par(leading: 0.72em)
+  set text(
+    top-edge: "ascender",
+    bottom-edge: "descender",
+    costs: (hyphenation: 50%, widow: 100%, orphan: 100%, runt: 50%),
+  )
+  set par(
+    leading: 0.85em,
+    spacing: 1.35em,
+    justification-limits: (
+      spacing: (min: 75% + 0pt, max: 135% + 0pt),
+      tracking: (min: 0pt, max: 0pt),
+    ),
+  )
   set list(spacing: 0.9em)
   set enum(spacing: 0.9em)
   body
@@ -170,11 +182,12 @@
   set page(
     width: 108mm,
     height: 192mm,
-    margin: (top: 12mm, bottom: 11mm, left: 7mm, right: 7mm),
-    header-ascent: 4pt,
-    footer-descent: 4pt,
+    margin: (top: 15mm, bottom: 14mm, left: 7mm, right: 7mm),
+    header-ascent: 20%,
+    footer-descent: 20%,
   )
   set text(size: 9.5pt)
+  set par(justify: false)
   body
 } else if page-preset == "a5" {
   if has-ade {
@@ -232,7 +245,7 @@
 #let render-simple-block(block) = {
   let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
   let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
-  let base-leading = if has-ade or page-preset == "mobile" { 0.72em } else { 0.65em }
+  let base-leading = if has-ade or page-preset == "mobile" { 0.85em } else { 0.65em }
   set text(lang: lang-code)
   set par(leading: base-leading * lead-mult)
 
@@ -301,13 +314,25 @@
     // while keeping the pre-LCC default A4 path byte-identical.
     let asset = if has-ade or page-preset == "mobile" {
       layout(avail => context {
-        let target-w = calc.min((block.width_pt * w-scale) * 1pt, avail.width)
+        let max-expand = if page-preset == "mobile" { 6mm } else { 15mm }
+        let natural-w = (block.width_pt * w-scale) * 1pt
+        let expand-w = if natural-w > avail.width {
+          calc.min(natural-w - avail.width, max-expand)
+        } else {
+          0pt
+        }
+        let target-w = calc.min(natural-w, avail.width + expand-w)
         let full = draw(width: target-w)
         let max-h = calc.min(max-figure-height * w-scale, avail.height * 0.90)
-        if measure(full).height > max-h {
+        let fitted = if measure(full).height > max-h {
           draw(height: max-h)
         } else {
           full
+        }
+        if expand-w > 0pt {
+          pad(x: -expand-w / 2)[#align(center)[#fitted]]
+        } else {
+          fitted
         }
       })
     } else {
