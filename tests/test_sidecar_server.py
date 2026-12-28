@@ -167,3 +167,115 @@ def test_f3_no_fake_placeholder_in_tauri_binaries() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stderr
+
+
+def test_f4_export_omitted_directory_uses_custom_root_and_rejects_traversal(
+    client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """F4: omitted directory resolves against configured export_dir; traversal -> 400; compile failure -> 422."""
+    resp = client.post("/export/pdf", headers=AUTH, json={"filename": "custom.pdf"})
+    assert resp.status_code == 200
+    expected_target = (tmp_path / "exports" / "custom.pdf").resolve()
+    assert Path(resp.json()["artifact"]).resolve() == expected_target
+    assert expected_target.exists()
+
+    bad_dir = client.post("/export/pdf", headers=AUTH, json={"directory": "/etc", "filename": "evil.pdf"})
+    assert bad_dir.status_code == 400
+
+    bad_name = client.post("/export/pdf", headers=AUTH, json={"filename": "../evil.pdf"})
+    assert bad_name.status_code == 400
+
+    import uape_layout.studio.render as studio_render
+
+    def _boom(*_a, **_kw):
+        raise RuntimeError("typst compile boom")
+
+    monkeypatch.setattr(studio_render, "compile_typst_pdf", _boom)
+    fail_compile = client.post("/export/pdf", headers=AUTH, json={"filename": "fail.pdf"})
+    assert fail_compile.status_code == 422
+
+
+def test_f5_readiness_on_lifespan_and_tauri_state(tmp_path: Path) -> None:
+    """F5: on_ready fires via FastAPI lifespan; Rust persists SidecarReadyState + get_sidecar_ready."""
+    events: list[str] = []
+    adapter = OperatorStateAdapter(state_path=tmp_path / "state.json")
+    app = create_app(adapter, token=TOKEN, export_dir=tmp_path / "exports", on_ready=lambda: events.append("ready"))
+    with TestClient(app) as tc:
+        assert events == ["ready"]
+        assert tc.get("/health").status_code == 200
+
+    root = Path(__file__).resolve().parent.parent
+    main_rs = (root / "apps/desktop/src-tauri/src/main.rs").read_text(encoding="utf-8")
+    assert "SidecarReadyState" in main_rs
+    assert "fn get_sidecar_ready" in main_rs
+    app_tsx = (root / "apps/desktop/src/App.tsx").read_text(encoding="utf-8")
+    assert 'invoke<SidecarReadyPayload | null>("get_sidecar_ready")' in app_tsx
+
+
+def test_f6_lifecycle_idempotent_shutdown_and_least_privilege_capabilities() -> None:
+    """F6: capabilities exclude shell spawn/stdin/kill; Rust takes/drops CommandChild once."""
+    import json
+
+    root = Path(__file__).resolve().parent.parent
+    caps = json.loads((root / "apps/desktop/src-tauri/capabilities/default.json").read_text(encoding="utf-8"))
+    perms = set(caps.get("permissions", []))
+    assert not (perms & {"shell:allow-spawn", "shell:allow-stdin-write", "shell:allow-kill"})
+
+    main_rs = (root / "apps/desktop/src-tauri/src/main.rs").read_text(encoding="utf-8")
+    assert "guard.take()" in main_rs
+    assert "drop(child)" in main_rs
+
+
+def test_f7_no_token_persisted_in_localstorage() -> None:
+    """F7: bearer token stays in memory only — never written to localStorage."""
+    root = Path(__file__).resolve().parent.parent
+    api_ts = (root / "apps/desktop/src/lib/api.ts").read_text(encoding="utf-8")
+    assert "localStorage" not in api_ts
+
+
+def test_f8_thread_safe_writes_validation_parity_and_preview_stale(client: TestClient) -> None:
+    """F8: concurrent writes serialized, validate_field rejects invalid values pre-mutation, preview_stale tracks geometry."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    # Validation parity: bleed > 20mm rejected before mutation
+    bad = client.post(
+        "/control",
+        headers=AUTH,
+        json={"tab": "page_setup", "control": "page.bleed.top", "path": "page.bleed.top",
+              "value": {"value": 25.0, "unit": "mm"}},
+    )
+    assert bad.status_code == 400
+    assert client.get("/state", headers=AUTH).json()["page"]["bleed"]["top"]["value"] != 25.0
+
+    # Geometry change marks preview stale; render/preview clears it
+    ok = client.post(
+        "/control",
+        headers=AUTH,
+        json={"tab": "page_setup", "control": "page.columns", "path": "page.columns", "value": 2},
+    )
+    assert ok.status_code == 200
+    assert ok.json()["preview_stale"] is True
+    assert client.get("/health").json()["preview_stale"] is True
+
+    rendered = client.post("/render/preview", headers=AUTH, json={"pdfa": False})
+    assert rendered.status_code == 200
+    assert rendered.json()["preview_stale"] is False
+    assert client.get("/health").json()["preview_stale"] is False
+
+    # Concurrent writes: all 8 updates serialize cleanly and advance audit sequence by 8
+    before_seq = client.get("/state", headers=AUTH).json()["audit"]["sequence"]
+
+    def _write(i: int) -> int:
+        r = client.post(
+            "/control",
+            headers=AUTH,
+            json={"tab": "seo", "control": "seo.title", "path": "seo.title", "value": f"Title {i}"},
+        )
+        return r.status_code
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        statuses = list(pool.map(_write, range(8)))
+    assert all(s == 200 for s in statuses)
+    after_seq = client.get("/state", headers=AUTH).json()["audit"]["sequence"]
+    assert after_seq == before_seq + 8
+
