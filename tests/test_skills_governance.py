@@ -52,3 +52,17 @@ def test_negative_control_secret_pattern_rejected(tmp_path: Path) -> None:
     target.write_text(target.read_text(encoding="utf-8") + f"\n{fake_tok}\n", encoding="utf-8")
     errs = validate_repo(repo)
     assert any("GitHub classic token" in e for e in errs)
+
+
+def test_negative_control_workflow_missing_permissions_and_unpinned_action(tmp_path: Path) -> None:
+    repo = _copy_minimal_skills_repo(tmp_path)
+    wf_dir = repo / ".github" / "workflows"
+    wf_dir.mkdir(parents=True)
+    (wf_dir / "bad.yml").write_text(
+        "name: Bad\non: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n",
+        encoding="utf-8",
+    )
+    errs = validate_repo(repo)
+    assert any("missing top-level permissions block" in e for e in errs)
+    assert any("must be pinned to a 40-char commit SHA" in e for e in errs)
+
