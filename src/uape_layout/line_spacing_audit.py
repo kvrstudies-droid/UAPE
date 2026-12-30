@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pymupdf
@@ -197,6 +197,31 @@ def _mask_vector_rules(page: pymupdf.Page, img: np.ndarray, scale: float) -> Non
                     _mask_rect_px(img, pymupdf.Rect(r.x1 - pad, r.y0 - pad, r.x1 + pad, r.y1 + pad), scale)
 
 
+def _line_overlaps_table(
+    line: _LineRecord,
+    table_bboxes: Sequence[Tuple[float, float, float, float]],
+) -> bool:
+    for tx0, ty0, tx1, ty1 in table_bboxes:
+        if line.x1 > tx0 and line.x0 < tx1 and line.y1 > ty0 and line.y0 < ty1:
+            return True
+    return False
+
+
+def _pair_overlaps_table(
+    prev: _LineRecord,
+    curr: _LineRecord,
+    table_bboxes: Sequence[Tuple[float, float, float, float]],
+) -> bool:
+    px0 = min(prev.x0, curr.x0)
+    px1 = max(prev.x1, curr.x1)
+    py0 = prev.y0
+    py1 = curr.y1
+    for tx0, ty0, tx1, ty1 in table_bboxes:
+        if px1 > tx0 and px0 < tx1 and py1 > ty0 and py0 < ty1:
+            return True
+    return False
+
+
 def audit_rendered_line_spacing(
     pdf_bytes: bytes,
     *,
@@ -217,8 +242,15 @@ def audit_rendered_line_spacing(
     try:
         for page in doc:
             raw = page.get_text("rawdict")
-            page_lines: List[Tuple[int, _LineRecord]] = []
+            table_bboxes: List[Tuple[float, float, float, float]] = []
+            if hasattr(page, "find_tables"):
+                finder = page.find_tables()
+                table_bboxes = [
+                    (float(t.bbox[0]), float(t.bbox[1]), float(t.bbox[2]), float(t.bbox[3]))
+                    for t in getattr(finder, "tables", ())
+                ]
 
+            page_lines: List[Tuple[int, _LineRecord]] = []
             for block in raw.get("blocks", []):
                 if block.get("type") != 0:
                     continue
@@ -234,6 +266,15 @@ def audit_rendered_line_spacing(
             if len(page_lines) < 2:
                 continue
 
+            max_width_by_size: Dict[float, float] = defaultdict(float)
+            for _, vis_line in page_lines:
+                if _line_overlaps_table(vis_line, table_bboxes):
+                    continue
+                key = round(vis_line.size_pt, 1)
+                w = vis_line.x1 - vis_line.x0
+                if w > max_width_by_size[key]:
+                    max_width_by_size[key] = w
+
             page_lines.sort(key=lambda item: (item[1].baseline_y, item[1].x0))
             page_pairs: List[Tuple[int, int, _LineRecord, _LineRecord]] = []
             for idx in range(1, len(page_lines)):
@@ -248,7 +289,9 @@ def audit_rendered_line_spacing(
                         continue
                     if _x_overlap_ratio(prev, curr) <= MIN_X_OVERLAP_RATIO:
                         continue
-                    if prev_block != curr_block and step > 3.0 * max_size:
+                    if prev_block != curr_block and step > 2.6 * max_size:
+                        continue
+                    if _pair_overlaps_table(prev, curr, table_bboxes):
                         continue
                     page_pairs.append((prev_block, curr_block, prev, curr))
                     break
@@ -264,6 +307,13 @@ def audit_rendered_line_spacing(
                 step = curr.baseline_y - prev.baseline_y
                 if prev_block == curr_block:
                     steps_pt.append(step)
+                else:
+                    max_w = max(
+                        max_width_by_size.get(round(prev.size_pt, 1), 0.0),
+                        max_width_by_size.get(round(curr.size_pt, 1), 0.0),
+                    )
+                    if max_w > 0.0 and (prev.x1 - prev.x0) >= 0.72 * max_w:
+                        steps_pt.append(step)
 
                 px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
                 px1 = min(pix.width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
