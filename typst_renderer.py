@@ -8,13 +8,60 @@ from typing import Any, Dict, List, Optional
 
 import typst
 
+from uape_layout.font_assurance import _resolve_fonts_dir, load_manifest
+from uape_layout.font_metrics import measure_shaped_span_em
+from uape_layout.line_spacing_audit import audit_rendered_line_spacing
 from uape_layout.rendering_harness import FigureOutputError, FigurePolicy, audit_pdf_figures, figure_fallback_blocks, figure_policy as validate_figure_policy, log_figure_failure
 from uape_layout.schema import DiagnosticCalloutNode, DocumentManifest, ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult
-from uape_layout.typography import manifest_has_telugu, resolve_typography_profile
+from uape_layout.typography import (
+    _DENSE_TELUGU_CONJUNCT_RE,
+    _iter_manifest_texts,
+    count_dense_telugu_conjuncts,
+    manifest_has_telugu,
+    resolve_typography_profile,
+)
 from uape_layout.typst_preflight import audit_text_font_coverage, audit_typst_warnings, manifest_texts
 
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
+
+
+def _measure_manifest_shaped_span_em(manifest: DocumentManifest) -> Optional[float]:
+    """Tier 1 pre-render uharfbuzz shaping of dense Telugu conjuncts in ``manifest``."""
+    conjuncts = sorted(
+        {
+            match
+            for text in _iter_manifest_texts(manifest)
+            for match in _DENSE_TELUGU_CONJUNCT_RE.findall(text)
+        }
+    )
+    if not conjuncts:
+        return None
+    fonts_dir = _resolve_fonts_dir()
+    font_manifest, issues = load_manifest(fonts_dir / "manifest.json")
+    if font_manifest is None or issues:
+        return None
+
+    active_families = {
+        fam
+        for fam in (
+            manifest.font_primary_te,
+            manifest.font_sans_te,
+            None if (manifest.font_primary_te or manifest.font_sans_te) else "Noto Sans Telugu",
+        )
+        if fam
+    }
+    max_span: Optional[float] = None
+    for entry in font_manifest.fonts:
+        if entry.family not in active_families:
+            continue
+        ttf_path = fonts_dir / entry.file
+        if not ttf_path.is_file():
+            continue
+        span = measure_shaped_span_em(ttf_path, conjuncts)
+        if span is not None:
+            max_span = span if max_span is None else max(max_span, span)
+    return max_span
 
 
 def resolve_master_template(template_path: Optional[Path] = None) -> Path:
@@ -47,6 +94,8 @@ class TypstCompileOutput:
     block_probes: List[Dict[str, Any]]
     paragraph_bounds: List[Dict[str, Any]]
     diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
+    compile_passes: int = 1
+    line_spacing_audit: Optional[Dict[str, Any]] = None
 
 
 class TypstMasterRenderer:
@@ -116,6 +165,7 @@ class TypstMasterRenderer:
         figure_policy: Optional[FigurePolicy] = None,
         color_tokens: Optional[Any] = None,
         typography_profile: Optional[Any] = None,
+        proof_mode: bool = False,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
@@ -126,12 +176,25 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
+        has_te = manifest_has_telugu(manifest) if typography_profile is not None else False
+        conjunct_count = (
+            count_dense_telugu_conjuncts(manifest)
+            if typography_profile is not None
+            else 0
+        )
+        shaped_override = (
+            _measure_manifest_shaped_span_em(manifest)
+            if (typography_profile is not None and has_te and conjunct_count > 0)
+            else None
+        )
         resolved_typography = resolve_typography_profile(
             typography_profile,
             default_lang=manifest.default_lang,
             page_preset=manifest.page_preset,
-            has_telugu=manifest_has_telugu(manifest),
+            has_telugu=has_te,
             font_primary_te=manifest.font_primary_te,
+            font_sans_te=manifest.font_sans_te,
+            shaped_span_override_em=shaped_override,
         )
         if resolved_typography is not None:
             sys_inputs["typography_profile"] = json.dumps(
@@ -196,13 +259,48 @@ class TypstMasterRenderer:
                     + "; ".join(f"{issue.code}: {issue.detail}" for issue in coverage_errors)
                 )
 
-        pdf_bytes, warnings = self.compiler.compile_with_warnings(**compile_kwargs)
-        warning_issues = audit_typst_warnings(warnings)
-        if self.fail_on_warnings and warning_issues:
-            raise FigureOutputError(
-                "Typst preflight failed: "
-                + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
-            )
+        run_tier2 = bool(
+            resolved_typography is not None and (proof_mode or conjunct_count > 0)
+        )
+        compile_passes = 0
+        line_spacing_audit_dict: Optional[Dict[str, Any]] = None
+        if not run_tier2:
+            pdf_bytes, warnings = self.compiler.compile_with_warnings(**compile_kwargs)
+            compile_passes = 1
+            warning_issues = audit_typst_warnings(warnings)
+            if self.fail_on_warnings and warning_issues:
+                raise FigureOutputError(
+                    "Typst preflight failed: "
+                    + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
+                )
+        else:
+            assert resolved_typography is not None
+            initial_leading = float(resolved_typography["leading_em"])
+            leading_explicit = bool(resolved_typography.get("leading_explicit", False))
+            max_leading = round(min(1.45, initial_leading + 0.20), 4)
+            for pass_idx in range(3):
+                sys_inputs["typography_profile"] = json.dumps(
+                    resolved_typography, sort_keys=True, separators=(",", ":")
+                )
+                pdf_bytes, warnings = self.compiler.compile_with_warnings(**compile_kwargs)
+                compile_passes = pass_idx + 1
+                warning_issues = audit_typst_warnings(warnings)
+                if self.fail_on_warnings and warning_issues:
+                    raise FigureOutputError(
+                        "Typst preflight failed: "
+                        + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
+                    )
+                spacing_audit = audit_rendered_line_spacing(pdf_bytes)
+                line_spacing_audit_dict = spacing_audit.model_dump()
+                if spacing_audit.ink_overlap_count == 0 and spacing_audit.tight_pairs == 0:
+                    break
+                if leading_explicit or pass_idx >= 2:
+                    break
+                current_leading = float(resolved_typography["leading_em"])
+                next_leading = round(current_leading + 0.05, 4)
+                if next_leading > max_leading or next_leading <= current_leading:
+                    break
+                resolved_typography = {**resolved_typography, "leading_em": next_leading}
 
         has_figures = any(isinstance(block, (ImageNode, StemPlotNode)) for block in manifest.blocks)
         block_probes: List[Dict[str, Any]] = []
@@ -246,6 +344,7 @@ class TypstMasterRenderer:
                     output_pdf_path=output_pdf_path, layout_state=fallback_layout if fallback_layout is not None else layout_state,
                     archival_pdfa=archival_pdfa, collect_probes=collect_probes, figure_policy="strict",
                     color_tokens=color_tokens, typography_profile=typography_profile,
+                    proof_mode=proof_mode,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")
@@ -263,4 +362,6 @@ class TypstMasterRenderer:
             block_probes=block_probes if collect_probes else [],
             paragraph_bounds=paragraph_bounds,
             diagnostics=list(stage3_result.diagnostics),
+            compile_passes=compile_passes,
+            line_spacing_audit=line_spacing_audit_dict,
         )
