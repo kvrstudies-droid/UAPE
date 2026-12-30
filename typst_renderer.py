@@ -11,6 +11,7 @@ import typst
 from uape_layout.rendering_harness import FigureOutputError, FigurePolicy, audit_pdf_figures, figure_fallback_blocks, figure_policy as validate_figure_policy, log_figure_failure
 from uape_layout.schema import DiagnosticCalloutNode, DocumentManifest, ImageNode, StemPlotNode
 from uape_layout.stage3_processor import Stage3BatchResult
+from uape_layout.typography import manifest_has_telugu, resolve_typography_profile
 from uape_layout.typst_preflight import audit_text_font_coverage, audit_typst_warnings, manifest_texts
 
 EPOCH_ZERO = datetime.fromtimestamp(0, timezone.utc)
@@ -114,6 +115,7 @@ class TypstMasterRenderer:
         collect_probes: bool = True,
         figure_policy: Optional[FigurePolicy] = None,
         color_tokens: Optional[Any] = None,
+        typography_profile: Optional[Any] = None,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
@@ -124,6 +126,17 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
+        resolved_typography = resolve_typography_profile(
+            typography_profile,
+            default_lang=manifest.default_lang,
+            page_preset=manifest.page_preset,
+            has_telugu=manifest_has_telugu(manifest),
+            font_primary_te=manifest.font_primary_te,
+        )
+        if resolved_typography is not None:
+            sys_inputs["typography_profile"] = json.dumps(
+                resolved_typography, sort_keys=True, separators=(",", ":")
+            )
         # CE-1.0.0 (ADR-0015): colour tokens are opt-in, exactly like
         # layout_state.  When color_tokens is None no sys_input is added
         # and master.typ uses its frozen legacy literals — the default
@@ -232,7 +245,7 @@ class TypstMasterRenderer:
                     replace(stage3_result, manifest=fallback_manifest, diagnostics=diagnostics),
                     output_pdf_path=output_pdf_path, layout_state=fallback_layout if fallback_layout is not None else layout_state,
                     archival_pdfa=archival_pdfa, collect_probes=collect_probes, figure_policy="strict",
-                    color_tokens=color_tokens,
+                    color_tokens=color_tokens, typography_profile=typography_profile,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")

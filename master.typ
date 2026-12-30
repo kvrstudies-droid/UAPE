@@ -72,6 +72,14 @@
 // the Typst default black (probe-verified byte-identical default render).
 #set text(fill: tok("ink", black))
 
+// Opt-in TypographyProfile via sys.inputs.typography_profile.
+// Absent/empty keeps default renders byte-identical.
+#let typo-profile = if "typography_profile" in sys.inputs and sys.inputs.typography_profile != "" {
+  json(bytes(sys.inputs.typography_profile))
+} else {
+  none
+}
+
 #let doc-title = if "doc_title" in sys.inputs and sys.inputs.doc_title != "" {
   sys.inputs.doc_title
 } else if "doc_title" in manifest {
@@ -198,12 +206,59 @@
     set page(paper: "a5")
     body
   }
+} else if page-preset == "a6" {
+  set page(paper: "a6", margin: (top: 10mm, bottom: 10mm, left: 9mm, right: 9mm))
+  set text(size: 9.5pt)
+  body
 } else if page-preset == "letter" {
   set page(paper: "us-letter")
   body
 } else if page-preset == "legal" {
   set page(paper: "us-legal")
   body
+} else {
+  body
+}
+
+#show: body => if typo-profile != none {
+  set text(
+    top-edge: typo-profile.top_edge,
+    bottom-edge: typo-profile.bottom_edge,
+    hyphenate: typo-profile.hyphenate,
+  )
+  set par(
+    leading: typo-profile.leading_em * 1em,
+    spacing: typo-profile.spacing_em * 1em,
+    justify: typo-profile.justify,
+    first-line-indent: typo-profile.first_line_indent_em * 1em,
+    hanging-indent: typo-profile.hanging_indent_em * 1em,
+    justification-limits: (
+      spacing: (min: 66.67% + 0pt, max: 150% + 0pt),
+      tracking: (min: typo-profile.tracking_min_em * 1em, max: typo-profile.tracking_max_em * 1em),
+    ),
+  )
+  show table: it => if typo-profile.tabular_tables {
+    set text(number-width: "tabular")
+    it
+  } else {
+    it
+  }
+  show emph: it => if typo-profile.telugu_emph_mode == "bold" {
+    strong(it.body)
+  } else if typo-profile.telugu_emph_mode == "accent" {
+    text(fill: tok("accent", rgb("#0B57D0")))[#it.body]
+  } else {
+    it
+  }
+  if typo-profile.align == "center" {
+    set align(center)
+    body
+  } else if typo-profile.align == "right" {
+    set align(right)
+    body
+  } else {
+    body
+  }
 } else {
   body
 }
@@ -245,7 +300,13 @@
 #let render-simple-block(block) = {
   let lang-code = if "lang" in block and block.lang != none { block.lang } else { default-lang }
   let lead-mult = float(get-override(block.id, "leading_mult", 1.0))
-  let base-leading = if has-ade or page-preset == "mobile" { 0.85em } else { 0.65em }
+  let base-leading = if typo-profile != none {
+    typo-profile.leading_em * 1em
+  } else if has-ade or page-preset == "mobile" {
+    0.85em
+  } else {
+    0.65em
+  }
   set text(lang: lang-code)
   set par(leading: base-leading * lead-mult)
 

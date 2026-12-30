@@ -320,3 +320,113 @@ class TestResolveTypographyProfile:
         )
         assert r1 == r2
         assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)
+
+
+class TestTypographyIntegration:
+    def test_a6_preset_compiles_to_a6_dimensions(self, tmp_path):
+        import pymupdf
+        from typst_renderer import TypstMasterRenderer
+        from uape_layout.stage3_processor import Stage3BatchResult
+
+        manifest = _en_manifest(page_preset="a6")
+        s3 = Stage3BatchResult(
+            manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+        )
+        renderer = TypstMasterRenderer(typst_root_dir=tmp_path / "root")
+        out = renderer.render(s3)
+        rect = pymupdf.open(stream=out.pdf_bytes, filetype="pdf")[0].rect
+        # 105mm = 297.64pt, 148mm = 419.53pt
+        assert 293 <= rect.width <= 303
+        assert 415 <= rect.height <= 425
+
+    def test_typography_profile_none_is_byte_identical_to_baseline(self, tmp_path):
+        import hashlib
+        from typst_renderer import TypstMasterRenderer
+        from uape_layout.stage3_processor import Stage3BatchResult
+
+        manifest = DocumentManifest(
+            doc_title="Baseline A4",
+            default_lang="en",
+            blocks=[
+                HeadingNode(id="h1", level=1, spans=[TextSpan(text="Section 1")]),
+                ParagraphNode(
+                    id="p1",
+                    spans=[
+                        TextSpan(text="Normal "),
+                        TextSpan(text="bold ", bold=True),
+                        TextSpan(text="italic.", italic=True),
+                    ],
+                ),
+            ],
+        )
+        s3 = Stage3BatchResult(
+            manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+        )
+        renderer = TypstMasterRenderer(typst_root_dir=tmp_path / "root")
+        baseline = renderer.render(s3)
+        with_none = renderer.render(s3, typography_profile=None)
+        assert (
+            hashlib.sha256(baseline.pdf_bytes).hexdigest()
+            == hashlib.sha256(with_none.pdf_bytes).hexdigest()
+        )
+
+    def test_typography_profile_auto_telugu_compiles_cleanly(self, tmp_path):
+        import pymupdf
+        from typst_renderer import TypstMasterRenderer
+        from uape_layout.stage3_processor import Stage3BatchResult
+
+        manifest = DocumentManifest(
+            doc_title="తెలుగు పుస్తకం",
+            default_lang="te",
+            blocks=[
+                HeadingNode(id="h1", level=1, spans=[TextSpan(text="అధ్యాయం 1")]),
+                ParagraphNode(
+                    id="p1",
+                    spans=[
+                        TextSpan(text="క్ష త్ర జ్ఞ శ్రీ "),
+                        TextSpan(text="ముఖ్యమైనది", italic=True),
+                    ],
+                ),
+            ],
+        )
+        s3 = Stage3BatchResult(
+            manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[]
+        )
+        renderer = TypstMasterRenderer(
+            typst_root_dir=tmp_path / "root", fail_on_warnings=True
+        )
+        out = renderer.render(s3, typography_profile="auto")
+        assert out.pdf_bytes.startswith(b"%PDF-")
+        doc = pymupdf.open(stream=out.pdf_bytes, filetype="pdf")
+        assert len(doc) >= 1
+
+    def test_cli_preset_a6_and_typography_auto_streams_pdf(self):
+        import subprocess
+        import sys
+        import pymupdf
+
+        md = "---\ndocument_title: A6 CLI Test\n---\n\n# తెలుగు\n\nనమస్కారం తెలుగు.\n".encode(
+            "utf-8"
+        )
+        proc = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "uape_layout.cli",
+                "--preset",
+                "a6",
+                "--typography",
+                "auto",
+                "-o",
+                "-",
+            ],
+            input=md,
+            capture_output=True,
+            check=False,
+        )
+        assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+        assert proc.stdout.startswith(b"%PDF-")
+        rect = pymupdf.open(stream=proc.stdout, filetype="pdf")[0].rect
+        assert 293 <= rect.width <= 303
+        assert 415 <= rect.height <= 425
+

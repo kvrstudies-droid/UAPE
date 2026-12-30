@@ -233,6 +233,7 @@ def render_blocks_to_pdf(
     extra_manifest_fields: Optional[Dict[str, Any]] = None,
     ade: bool = False,
     media_target: Optional[str] = None,
+    typography_profile: Optional[str] = None,
 ) -> tuple[BookBuildResult, dict]:
     """Build an archival PDF from IR blocks and run the prepress QA gate."""
     out_pdf = Path(output_pdf_path).resolve()
@@ -293,6 +294,7 @@ def render_blocks_to_pdf(
         figure_policy=figure_policy,  # type: ignore[arg-type]
         layout_state=ade_layout_state,
         color_tokens=effective_palette,
+        typography_profile=typography_profile,
     )
     pdf = result.output_pdf_path
     digest = hashlib.sha256(pdf.read_bytes()).hexdigest()

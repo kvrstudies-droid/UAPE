@@ -158,6 +158,7 @@ def _run_single_chapter_task(
         vlm_render_dpi=int(config_dict.get("vlm_render_dpi", 300)),
         geometry=geom_spec,
         color_tokens=config_dict.get("color_tokens"),  # CE-1.0.0 (ADR-0015)
+        typography_profile=config_dict.get("typography_profile"),
     )
 
     conv: ConvergenceResult = run_convergent_layout(
@@ -311,6 +312,7 @@ def build_archival_book(
     raise_on_figure_diagnostics: bool = False,
     color_tokens: Optional[Any] = None,
     layout_state: Optional[Dict[str, Any]] = None,
+    typography_profile: Optional[Any] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -353,12 +355,19 @@ def build_archival_book(
             raise ValueError(
                 f"color_tokens must be ThemeTokens or dict, got {type(color_tokens).__name__}"
             )
+    _book_typography_profile: Optional[Any] = typography_profile
+    if _book_typography_profile is not None:
+        from uape_layout.typography import TypographyProfile as _TypographyProfile
+
+        if isinstance(_book_typography_profile, _TypographyProfile):
+            _book_typography_profile = _book_typography_profile.model_dump(mode="json")
     cfg_dict = {
         "max_outer_passes": max_outer_passes,
         "min_lines_per_side": 2,
         "min_last_line_ratio": 0.22,
         "vlm_render_dpi": 300,
         "color_tokens": _book_color_tokens,
+        "typography_profile": _book_typography_profile,
     }
 
     chapter_outputs: Dict[int, Tuple[Dict[str, Any], Dict[str, str], ChapterExecutionSummary]] = {}
@@ -501,6 +510,7 @@ def build_archival_book(
         archival_pdfa=archival_pdfa,
         collect_probes=any(isinstance(block, (ImageNode, StemPlotNode)) for block in final_s3.manifest.blocks),
         color_tokens=_book_color_tokens,
+        typography_profile=_book_typography_profile,
     )
 
     for diag in final_compile.diagnostics:
