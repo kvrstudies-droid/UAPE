@@ -41,8 +41,10 @@ dependencies = [
     "shapely>=2.0.5,<3.0.0",
     # Official Python bindings to the Typst v0.15 compiler and query engine
     "typst>=0.15.2,<0.16.0",
-    # HarfBuzz OpenType shaping and vector glyph outline extraction for Stage 4B
-    "uharfbuzz>=0.45.0,<1.0.0",
+    # OpenType table parsing and glyph bounds extraction for font_metrics
+    "fonttools>=4.69.1,<5.0.0",
+    # HarfBuzz OpenType shaping and vector glyph outline extraction for Stage 4B & font_metrics
+    "uharfbuzz>=0.57.0,<1.0.0",
     # Headless vector PDF/SVG/PNG surface rendering for Stage 4B fixed-canvas cards
     "pycairo>=1.27.0,<2.0.0",
     # In-memory PDF glyph/word bounding-box extraction and selective page rasterization
@@ -198,6 +200,7 @@ where = ["src"]
     "fonts/OFL.txt",
     "fonts/OFL-TiroTelugu.txt",
     "fonts/manifest.json",
+    "fonts/metrics.json",
 ]
 
 [tool.pytest.ini_options]

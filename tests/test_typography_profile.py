@@ -16,6 +16,7 @@ from uape_layout.schema import (
 )
 from uape_layout.typography import (
     TypographyProfile,
+    count_dense_telugu_conjuncts,
     manifest_has_telugu,
     resolve_typography_profile,
 )
@@ -40,6 +41,7 @@ class TestTypographyProfileModel:
         assert profile.align is None
         assert profile.justify is None
         assert profile.leading_em is None
+        assert profile.leading_explicit is False
         assert profile.spacing_em is None
         assert profile.first_line_indent_em == 0.0
         assert profile.hanging_indent_em == 0.0
@@ -53,6 +55,11 @@ class TestTypographyProfileModel:
 
         with pytest.raises(ValidationError):
             profile.preset = "english_default"  # type: ignore[misc]
+
+    def test_explicit_leading_property(self):
+        profile = TypographyProfile(leading_em=0.80)
+        assert profile.leading_explicit is True
+        assert profile.leading_em == pytest.approx(0.80)
 
     def test_invalid_preset_raises_value_error(self):
         with pytest.raises(ValueError):
@@ -154,6 +161,52 @@ class TestManifestHasTelugu:
         assert manifest_has_telugu(raw) is True
 
 
+class TestCountDenseTeluguConjuncts:
+    def test_none_and_english_return_zero(self):
+        assert count_dense_telugu_conjuncts(None) == 0
+        assert count_dense_telugu_conjuncts(_en_manifest()) == 0
+
+    def test_simple_telugu_without_stacking_returns_zero(self):
+        manifest = _en_manifest(
+            default_lang="te",
+            doc_title="తెలుగు",
+            blocks=[ParagraphNode(id="p1", spans=[TextSpan(text="తెలుగు పదం అమర")])],
+        )
+        assert count_dense_telugu_conjuncts(manifest) == 0
+
+    def test_counts_virama_stacking_and_vowel_sign_combinations(self):
+        manifest = _en_manifest(
+            default_lang="te",
+            doc_title="శ్రీకారము",
+            blocks=[
+                ParagraphNode(
+                    id="p1",
+                    spans=[TextSpan(text="ర్త్స్న్య క్ఖ జ్జ్వ క్కిం ప్ప క్ష త్ర జ్ఞ")],
+                ),
+                ParagraphNode(
+                    id="p2",
+                    spans=[TextSpan(text="కా\u0c55")],
+                ),
+            ],
+        )
+        # 1 in doc_title ("శ్రీ") + 8 virama conjuncts in p1 + 1 vowel-sign combination in p2 = 10
+        assert count_dense_telugu_conjuncts(manifest) == 10
+
+    def test_dict_manifest_supported(self):
+        raw = {
+            "doc_title": "English",
+            "default_lang": "te",
+            "blocks": [
+                {
+                    "id": "p1",
+                    "type": "paragraph",
+                    "spans": [{"kind": "text", "text": "క్ష త్ర జ్ఞ"}],
+                }
+            ],
+        }
+        assert count_dense_telugu_conjuncts(raw) == 3
+
+
 class TestResolveTypographyProfile:
     def test_none_returns_none(self):
         assert resolve_typography_profile(None) is None
@@ -163,13 +216,15 @@ class TestResolveTypographyProfile:
             resolve_typography_profile("bogus_preset")
 
     def test_auto_telugu_a4(self):
-        resolved = resolve_typography_profile("auto", has_telugu=True, page_preset="a4")
+        resolved = resolve_typography_profile(
+            "auto", default_lang="te", page_preset="a4", has_telugu=True
+        )
         assert resolved is not None
         assert resolved["preset"] == "auto"
-        assert resolved["leading_em"] == pytest.approx(0.90)
+        assert resolved["top_edge"] == "ascender"
+        assert resolved["bottom_edge"] == "descender"
+        assert resolved["leading_explicit"] is False
         assert resolved["spacing_em"] == pytest.approx(1.35)
-        assert resolved["top_edge"] == "bounds"
-        assert resolved["bottom_edge"] == "bounds"
         assert resolved["hyphenate"] is False
         assert resolved["tracking_min_em"] == pytest.approx(-0.01)
         assert resolved["tracking_max_em"] == pytest.approx(0.02)
@@ -177,6 +232,22 @@ class TestResolveTypographyProfile:
         assert resolved["telugu_emph_mode"] == "bold"
         assert resolved["justify"] is True
         assert resolved["align"] == "left"
+
+        audit = resolved["metrics_audit"]
+        for key in (
+            "hhea_span_em",
+            "glyph_span_em",
+            "shaped_span_em",
+            "collision_leading_em",
+            "measure_ch",
+            "delta_measure_em",
+            "readability_em",
+            "seed_em",
+        ):
+            assert key in audit
+        assert resolved["leading_em"] == pytest.approx(audit["seed_em"])
+        assert 0.62 <= resolved["leading_em"] <= 1.20
+        assert resolved["leading_em"] >= audit["collision_leading_em"]
 
     def test_auto_telugu_tiro_emph_italic(self):
         resolved = resolve_typography_profile(
@@ -187,7 +258,13 @@ class TestResolveTypographyProfile:
         )
         assert resolved is not None
         assert resolved["telugu_emph_mode"] == "italic"
-        assert resolved["leading_em"] == pytest.approx(0.90)
+        assert resolved["top_edge"] == "ascender"
+        assert resolved["bottom_edge"] == "descender"
+        assert resolved["leading_explicit"] is False
+        audit = resolved["metrics_audit"]
+        assert audit["hhea_span_em"] == pytest.approx(1.0)
+        assert audit["collision_leading_em"] == pytest.approx(0.672)
+        assert resolved["leading_em"] >= audit["collision_leading_em"]
 
     @pytest.mark.parametrize("narrow_preset", ["mobile", "a6"])
     def test_auto_telugu_narrow_pages(self, narrow_preset):
@@ -199,10 +276,11 @@ class TestResolveTypographyProfile:
         assert resolved is not None
         assert resolved["justify"] is False
         assert resolved["align"] == "left"
-        assert resolved["leading_em"] == pytest.approx(0.90)
-        assert resolved["top_edge"] == "bounds"
-        assert resolved["bottom_edge"] == "bounds"
+        assert resolved["top_edge"] == "ascender"
+        assert resolved["bottom_edge"] == "descender"
+        assert resolved["leading_explicit"] is False
         assert resolved["hyphenate"] is False
+        assert resolved["leading_em"] >= resolved["metrics_audit"]["collision_leading_em"]
 
     @pytest.mark.parametrize("wide_preset", ["a4", "a5", "letter"])
     def test_auto_english_wide_pages(self, wide_preset):
@@ -213,7 +291,9 @@ class TestResolveTypographyProfile:
             page_preset=wide_preset,
         )
         assert resolved is not None
-        assert resolved["leading_em"] == pytest.approx(0.72)
+        assert resolved["leading_explicit"] is False
+        assert resolved["leading_em"] == pytest.approx(resolved["metrics_audit"]["seed_em"])
+        assert 0.62 <= resolved["leading_em"] <= 1.20
         assert resolved["spacing_em"] == pytest.approx(1.25)
         assert resolved["top_edge"] == "ascender"
         assert resolved["bottom_edge"] == "descender"
@@ -234,6 +314,35 @@ class TestResolveTypographyProfile:
         assert resolved is not None
         assert resolved["justify"] is False
         assert resolved["align"] == "left"
+        assert resolved["leading_explicit"] is False
+
+    def test_measure_monotonicity_in_ch_and_telugu_collision_floor(self):
+        en_a4 = resolve_typography_profile("auto", default_lang="en", page_preset="a4", has_telugu=False)
+        en_a6 = resolve_typography_profile("auto", default_lang="en", page_preset="a6", has_telugu=False)
+        assert en_a4 is not None and en_a6 is not None
+        assert en_a4["metrics_audit"]["measure_ch"] > en_a6["metrics_audit"]["measure_ch"]
+        assert en_a4["leading_em"] > en_a6["leading_em"]
+
+        for font_te in (None, "Noto Sans Telugu", "Noto Serif Telugu", "Tiro Telugu"):
+            te_a4 = resolve_typography_profile(
+                "auto",
+                default_lang="te",
+                page_preset="a4",
+                has_telugu=True,
+                font_primary_te=font_te,
+            )
+            te_a6 = resolve_typography_profile(
+                "auto",
+                default_lang="te",
+                page_preset="a6",
+                has_telugu=True,
+                font_primary_te=font_te,
+            )
+            assert te_a4 is not None and te_a6 is not None
+            assert te_a4["metrics_audit"]["measure_ch"] > te_a6["metrics_audit"]["measure_ch"]
+            assert te_a4["leading_em"] > te_a6["leading_em"]
+            assert te_a4["metrics_audit"]["seed_em"] >= te_a4["metrics_audit"]["collision_leading_em"]
+            assert te_a6["metrics_audit"]["seed_em"] >= te_a6["metrics_audit"]["collision_leading_em"]
 
     def test_explicit_presets_no_none_values(self):
         required_non_none = (
@@ -241,11 +350,13 @@ class TestResolveTypographyProfile:
             "align",
             "justify",
             "leading_em",
+            "leading_explicit",
             "spacing_em",
             "top_edge",
             "bottom_edge",
             "hyphenate",
             "telugu_emph_mode",
+            "metrics_audit",
         )
         for preset in ("auto", "telugu_book", "english_default", "compact_mobile"):
             resolved = resolve_typography_profile(preset, page_preset="a4")
@@ -257,17 +368,36 @@ class TestResolveTypographyProfile:
     def test_telugu_book_and_compact_mobile_presets(self):
         tb = resolve_typography_profile("telugu_book", page_preset="a4")
         assert tb is not None
-        assert tb["leading_em"] == pytest.approx(0.90)
-        assert tb["top_edge"] == "bounds"
+        assert tb["top_edge"] == "ascender"
+        assert tb["bottom_edge"] == "descender"
+        assert tb["leading_explicit"] is False
+        assert tb["leading_em"] == pytest.approx(tb["metrics_audit"]["seed_em"])
         assert tb["hyphenate"] is False
         assert tb["telugu_emph_mode"] == "bold"
 
         cm = resolve_typography_profile("compact_mobile", page_preset="mobile")
         assert cm is not None
+        assert cm["top_edge"] == "ascender"
+        assert cm["bottom_edge"] == "descender"
+        assert cm["leading_explicit"] is False
         assert cm["justify"] is False
         assert cm["align"] == "left"
         assert cm["hyphenate"] is False
         assert cm["tabular_tables"] is True
+
+    def test_explicit_leading_sets_leading_explicit_and_preserves_value(self):
+        profile = TypographyProfile(leading_em=0.80)
+        assert profile.leading_explicit is True
+        resolved = resolve_typography_profile(
+            profile,
+            default_lang="te",
+            has_telugu=True,
+            page_preset="a4",
+            font_primary_te="Tiro Telugu",
+        )
+        assert resolved is not None
+        assert resolved["leading_explicit"] is True
+        assert resolved["leading_em"] == pytest.approx(0.80)
 
     def test_explicit_overrides_take_precedence(self):
         profile = TypographyProfile(
@@ -295,6 +425,7 @@ class TestResolveTypographyProfile:
         assert resolved is not None
         assert resolved["align"] == "center"
         assert resolved["justify"] is False
+        assert resolved["leading_explicit"] is True
         assert resolved["leading_em"] == pytest.approx(1.05)
         assert resolved["spacing_em"] == pytest.approx(1.50)
         assert resolved["first_line_indent_em"] == pytest.approx(1.2)
