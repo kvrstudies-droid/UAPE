@@ -130,9 +130,11 @@ def _coalesce_visual_lines(records: List[_LineRecord]) -> List[_LineRecord]:
     merged: List[_LineRecord] = [ordered[0]]
     for rec in ordered[1:]:
         last = merged[-1]
+        max_size = max(last.size_pt, rec.size_pt)
         if (
             abs(rec.baseline_y - last.baseline_y) <= 0.5
             and abs(rec.size_pt - last.size_pt) <= FONT_SIZE_TOLERANCE_PT
+            and (rec.x0 - last.x1) <= 2.5 * max_size
         ):
             merged[-1] = _LineRecord(
                 x0=min(last.x0, rec.x0),
@@ -140,11 +142,59 @@ def _coalesce_visual_lines(records: List[_LineRecord]) -> List[_LineRecord]:
                 x1=max(last.x1, rec.x1),
                 y1=max(last.y1, rec.y1),
                 baseline_y=0.5 * (last.baseline_y + rec.baseline_y),
-                size_pt=max(last.size_pt, rec.size_pt),
+                size_pt=max_size,
             )
         else:
             merged.append(rec)
     return merged
+
+
+def _mask_rect_px(img: np.ndarray, rect: pymupdf.Rect, scale: float) -> None:
+    h, w = img.shape
+    px0 = max(0, int(np.floor(rect.x0 * scale)) - 1)
+    py0 = max(0, int(np.floor(rect.y0 * scale)) - 1)
+    px1 = min(w, int(np.ceil(rect.x1 * scale)) + 1)
+    py1 = min(h, int(np.ceil(rect.y1 * scale)) + 1)
+    if px1 > px0 and py1 > py0:
+        img[py0:py1, px0:px1] = 255
+
+
+def _mask_vector_rules(page: pymupdf.Page, img: np.ndarray, scale: float) -> None:
+    """Mask thin vector border/rule strokes so table rules are not counted as glyph ink."""
+    for drawing in page.get_drawings():
+        stroke_w = float(drawing.get("width") or 1.0)
+        pad = max(1.5, stroke_w * 0.75)
+        draw_type = drawing.get("type", "")
+        d_rect = drawing.get("rect")
+        if isinstance(d_rect, pymupdf.Rect) and (d_rect.width <= 3.0 or d_rect.height <= 3.0):
+            _mask_rect_px(img, d_rect, scale)
+            continue
+        for item in drawing.get("items") or ():
+            if not item:
+                continue
+            kind = item[0]
+            if kind == "l" and len(item) >= 3:
+                p1, p2 = item[1], item[2]
+                r = pymupdf.Rect(
+                    min(p1.x, p2.x) - pad,
+                    min(p1.y, p2.y) - pad,
+                    max(p1.x, p2.x) + pad,
+                    max(p1.y, p2.y) + pad,
+                )
+                if r.width <= 3.0 + 2 * pad or r.height <= 3.0 + 2 * pad:
+                    _mask_rect_px(img, r, scale)
+            elif kind == "re" and len(item) >= 2:
+                r = item[1]
+                if not isinstance(r, pymupdf.Rect):
+                    continue
+                if r.width <= 3.0 or r.height <= 3.0:
+                    _mask_rect_px(img, r, scale)
+                elif draw_type in ("s", "fs"):
+                    # Mask the four thin stroked edges of a table/callout box.
+                    _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y0 - pad, r.x1 + pad, r.y0 + pad), scale)
+                    _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y1 - pad, r.x1 + pad, r.y1 + pad), scale)
+                    _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y0 - pad, r.x0 + pad, r.y1 + pad), scale)
+                    _mask_rect_px(img, pymupdf.Rect(r.x1 - pad, r.y0 - pad, r.x1 + pad, r.y1 + pad), scale)
 
 
 def audit_rendered_line_spacing(
@@ -185,32 +235,35 @@ def audit_rendered_line_spacing(
                 continue
 
             page_lines.sort(key=lambda item: (item[1].baseline_y, item[1].x0))
-            page_pairs: List[Tuple[_LineRecord, _LineRecord]] = []
+            page_pairs: List[Tuple[int, int, _LineRecord, _LineRecord]] = []
             for idx in range(1, len(page_lines)):
                 curr_block, curr = page_lines[idx]
                 for prev_idx in range(idx - 1, -1, -1):
                     prev_block, prev = page_lines[prev_idx]
                     step = curr.baseline_y - prev.baseline_y
-                    if step <= 0.5:
+                    max_size = max(prev.size_pt, curr.size_pt)
+                    if step < 0.8 * max_size:
                         continue
                     if abs(curr.size_pt - prev.size_pt) > FONT_SIZE_TOLERANCE_PT:
                         continue
                     if _x_overlap_ratio(prev, curr) <= MIN_X_OVERLAP_RATIO:
                         continue
-                    if prev_block != curr_block and step > 3.0 * max(prev.size_pt, curr.size_pt):
+                    if prev_block != curr_block and step > 3.0 * max_size:
                         continue
-                    page_pairs.append((prev, curr))
+                    page_pairs.append((prev_block, curr_block, prev, curr))
                     break
 
             if not page_pairs:
                 continue
 
             pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
-            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width)
+            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).copy()
+            _mask_vector_rules(page, img, scale)
 
-            for prev, curr in page_pairs:
+            for prev_block, curr_block, prev, curr in page_pairs:
                 step = curr.baseline_y - prev.baseline_y
-                steps_pt.append(step)
+                if prev_block == curr_block:
+                    steps_pt.append(step)
 
                 px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
                 px1 = min(pix.width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
