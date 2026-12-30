@@ -167,7 +167,10 @@ def _mask_vector_rules(page: pymupdf.Page, img: np.ndarray, scale: float) -> Non
         draw_type = drawing.get("type", "")
         d_rect = drawing.get("rect")
         if isinstance(d_rect, pymupdf.Rect) and (d_rect.width <= 3.0 or d_rect.height <= 3.0):
-            _mask_rect_px(img, d_rect, scale)
+            padded = pymupdf.Rect(
+                d_rect.x0 - pad, d_rect.y0 - pad, d_rect.x1 + pad, d_rect.y1 + pad
+            )
+            _mask_rect_px(img, padded, scale)
             continue
         for item in drawing.get("items") or ():
             if not item:
@@ -188,23 +191,16 @@ def _mask_vector_rules(page: pymupdf.Page, img: np.ndarray, scale: float) -> Non
                 if not isinstance(r, pymupdf.Rect):
                     continue
                 if r.width <= 3.0 or r.height <= 3.0:
-                    _mask_rect_px(img, r, scale)
+                    padded = pymupdf.Rect(
+                        r.x0 - pad, r.y0 - pad, r.x1 + pad, r.y1 + pad
+                    )
+                    _mask_rect_px(img, padded, scale)
                 elif draw_type in ("s", "fs"):
                     # Mask the four thin stroked edges of a table/callout box.
                     _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y0 - pad, r.x1 + pad, r.y0 + pad), scale)
                     _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y1 - pad, r.x1 + pad, r.y1 + pad), scale)
                     _mask_rect_px(img, pymupdf.Rect(r.x0 - pad, r.y0 - pad, r.x0 + pad, r.y1 + pad), scale)
                     _mask_rect_px(img, pymupdf.Rect(r.x1 - pad, r.y0 - pad, r.x1 + pad, r.y1 + pad), scale)
-
-
-def _line_overlaps_table(
-    line: _LineRecord,
-    table_bboxes: Sequence[Tuple[float, float, float, float]],
-) -> bool:
-    for tx0, ty0, tx1, ty1 in table_bboxes:
-        if line.x1 > tx0 and line.x0 < tx1 and line.y1 > ty0 and line.y0 < ty1:
-            return True
-    return False
 
 
 def _pair_overlaps_table(
@@ -226,6 +222,7 @@ def audit_rendered_line_spacing(
     pdf_bytes: bytes,
     *,
     expected_step_pt: Optional[float] = None,
+    expected_size_pt: Optional[float] = None,
     dpi: int = DEFAULT_AUDIT_DPI,
 ) -> LineSpacingAudit:
     """Audit baseline-step variance and horizontal ink-band clearance on ``pdf_bytes``."""
@@ -233,10 +230,10 @@ def audit_rendered_line_spacing(
         raise ValueError(f"dpi must be positive, got {dpi}")
 
     scale = dpi / 72.0
-    step_candidates: List[Tuple[float, float]] = []
+    step_candidates: List[Tuple[float, float, bool]] = []
+    pair_measurements: List[Tuple[float, float, float, bool]] = []
     gaps_px: List[float] = []
     ink_overlap_count = 0
-    tight_pairs = 0
 
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
@@ -280,7 +277,12 @@ def audit_rendered_line_spacing(
                         continue
                     if _x_overlap_ratio(prev, curr) <= MIN_X_OVERLAP_RATIO:
                         continue
-                    if prev_block != curr_block and step > 2.6 * max_size:
+                    max_cross_block = (
+                        max(3.1 * max_size, 1.15 * expected_step_pt)
+                        if expected_step_pt is not None
+                        else 3.1 * max_size
+                    )
+                    if prev_block != curr_block and step > max_cross_block:
                         continue
                     if _pair_overlaps_table(prev, curr, table_bboxes):
                         continue
@@ -294,10 +296,11 @@ def audit_rendered_line_spacing(
             img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).copy()
             _mask_vector_rules(page, img, scale)
 
-            for _, _, prev, curr in page_pairs:
+            for prev_block, curr_block, prev, curr in page_pairs:
                 step = curr.baseline_y - prev.baseline_y
                 max_size = max(prev.size_pt, curr.size_pt)
-                step_candidates.append((step, max_size))
+                is_intra_block = prev_block == curr_block
+                step_candidates.append((step, max_size, is_intra_block))
 
                 px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
                 px1 = min(pix.width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
@@ -313,26 +316,76 @@ def audit_rendered_line_spacing(
                 gaps_px.append(gap_px)
 
                 is_overlap = gap_px <= 0.0
-                is_tight = gap_px < MIN_CLEAR_GAP_PX or (
-                    expected_step_pt is not None and step < (expected_step_pt - 0.5)
-                )
                 if is_overlap:
                     ink_overlap_count += 1
-                if is_overlap or is_tight:
-                    tight_pairs += 1
+                pair_measurements.append((step, max_size, gap_px, is_overlap))
     finally:
         doc.close()
 
-    if step_candidates:
-        anchor_step = min(s for s, _ in step_candidates)
-        steps_pt = [s for s, sz in step_candidates if s <= anchor_step + 0.10 * sz]
-    else:
-        steps_pt = []
+    buckets: Dict[float, List[Tuple[float, float, bool]]] = defaultdict(list)
+    for s, sz, is_intra in step_candidates:
+        buckets[round(sz, 1)].append((s, sz, is_intra))
 
-    if steps_pt:
-        arr = np.asarray(steps_pt, dtype=np.float64)
-        mean_step = round(float(np.mean(arr)), 4)
-        variance = round(float(np.var(arr)), 4)
+    if expected_size_pt is not None:
+        target_size: Optional[float] = float(expected_size_pt)
+    elif buckets:
+        target_size = max(buckets.keys(), key=lambda b: (len(buckets[b]), b))
+    else:
+        target_size = None
+
+    tight_pairs = 0
+    for step, max_size, gap_px, is_overlap in pair_measurements:
+        matches_body_size = (
+            target_size is not None
+            and abs(max_size - target_size) <= FONT_SIZE_TOLERANCE_PT
+        )
+        is_tight = gap_px < MIN_CLEAR_GAP_PX or (
+            expected_step_pt is not None
+            and matches_body_size
+            and step < (expected_step_pt - 0.5)
+        )
+        if is_overlap or is_tight:
+            tight_pairs += 1
+
+    bucket_steps: Dict[float, List[float]] = {}
+    for size_bucket, items in buckets.items():
+        bucket_min = min(s for s, _, _ in items)
+        if (
+            expected_step_pt is not None
+            and target_size is not None
+            and abs(size_bucket - target_size) <= FONT_SIZE_TOLERANCE_PT
+        ):
+            anchor_step = max(expected_step_pt, bucket_min)
+        else:
+            anchor_step = bucket_min
+        kept = [
+            s
+            for s, sz, is_intra in items
+            if is_intra or s <= anchor_step + 0.12 * sz
+        ]
+        if kept:
+            bucket_steps[size_bucket] = kept
+
+    if bucket_steps:
+        matching_buckets = [
+            b
+            for b in bucket_steps
+            if target_size is not None and abs(b - target_size) <= FONT_SIZE_TOLERANCE_PT
+        ]
+        if matching_buckets:
+            primary_bucket = max(matching_buckets, key=lambda b: (len(bucket_steps[b]), b))
+        else:
+            primary_bucket = max(bucket_steps.keys(), key=lambda b: (len(bucket_steps[b]), b))
+
+        primary_arr = np.asarray(bucket_steps[primary_bucket], dtype=np.float64)
+        mean_step = round(float(np.mean(primary_arr)), 4)
+        variance = round(
+            max(
+                float(np.var(np.asarray(steps, dtype=np.float64)))
+                for steps in bucket_steps.values()
+            ),
+            4,
+        )
     else:
         mean_step = 0.0
         variance = 0.0
