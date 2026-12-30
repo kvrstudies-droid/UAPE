@@ -54,6 +54,7 @@ class ConvergenceConfig:
     # every renderer.render() in the K-pass loop.  None (default) keeps
     # the legacy master.typ literals — byte-identical default path.
     color_tokens: Optional[Any] = field(default=None, compare=False, hash=False)
+    typography_profile: Optional[Any] = field(default=None, compare=False, hash=False)
 
 
 @dataclass
@@ -73,6 +74,7 @@ def _state_fingerprint(
     layout_state: Dict[str, Any],
     palette_overrides: Dict[str, str],
     color_tokens: Optional[Any] = None,
+    typography_profile: Optional[Any] = None,
 ) -> str:
     payload_obj: Dict[str, Any] = {
         "layout_state": layout_state,
@@ -80,6 +82,8 @@ def _state_fingerprint(
     }
     if color_tokens is not None:  # CE-1.0.0: tokens are part of render state
         payload_obj["color_tokens"] = color_tokens
+    if typography_profile is not None:
+        payload_obj["typography_profile"] = typography_profile
     payload = json.dumps(payload_obj, sort_keys=True)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -186,6 +190,12 @@ def run_convergent_layout(
             raise ValueError(
                 f"color_tokens must be ThemeTokens or dict, got {type(color_tokens).__name__}"
             )
+    typography_profile = cfg.typography_profile
+    if typography_profile is not None:
+        from uape_layout.typography import TypographyProfile as _TypographyProfile
+
+        if isinstance(typography_profile, _TypographyProfile):
+            typography_profile = typography_profile.model_dump(mode="json")
     active_s3 = stage3_result
     manifest_dicts = [b.model_dump() for b in active_s3.manifest.blocks]
     valid_ids = {str(b["id"]) for b in manifest_dicts}
@@ -198,7 +208,9 @@ def run_convergent_layout(
     }
     palette_overrides: Dict[str, str] = {}
 
-    seen_hashes: Set[str] = {_state_fingerprint(layout_state, palette_overrides, color_tokens)}
+    seen_hashes: Set[str] = {
+        _state_fingerprint(layout_state, palette_overrides, color_tokens, typography_profile)
+    }
     reader_break_ids: Set[str] = set()
     badness_history: List[float] = []
 
@@ -221,6 +233,7 @@ def run_convergent_layout(
             archival_pdfa=False,
             collect_probes=True,
             color_tokens=color_tokens,
+            typography_profile=typography_profile,
         )
 
         # 1. Sub-paragraph line-split & multi-line widow/orphan audit
@@ -440,8 +453,8 @@ def run_convergent_layout(
             "overrides": next_overrides,
             "block_order": next_order,
         }
-        fp = _state_fingerprint(next_state, next_palettes, color_tokens)
-        prev_fp = _state_fingerprint(layout_state, palette_overrides, color_tokens)
+        fp = _state_fingerprint(next_state, next_palettes, color_tokens, typography_profile)
+        prev_fp = _state_fingerprint(layout_state, palette_overrides, color_tokens, typography_profile)
 
         if fp == prev_fp:
             # A fixed point with error defects is not convergence: the

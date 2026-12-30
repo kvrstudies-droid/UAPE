@@ -50,9 +50,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--preset",
-        choices=["a4", "a5", "letter", "legal", "mobile"],
+        choices=["a4", "a5", "a6", "letter", "legal", "mobile"],
         default=None,
         help="Page preset override (default: front-matter value or a4).",
+    )
+    ap.add_argument(
+        "--typography",
+        choices=["auto", "telugu_book", "english_default", "compact_mobile"],
+        default=None,
+        help="Opt-in typography profile preset (default: none / legacy).",
     )
     ap.add_argument(
         "--title",
@@ -182,6 +188,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     extra_manifest_fields=extra_fields,
                     ade=args.ade,
                     media_target=args.media_target,
+                    typography_profile=args.typography,
                 )
 
                 if not report_dict.get("passed", False):

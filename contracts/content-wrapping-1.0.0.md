@@ -21,7 +21,7 @@
 - **R-S3 (precedence).** Where documents disagree: **CWC envelope rules (this document) > ADR-0001 body
   lints > FICS-derived adopted syntax rules** (the last are already compiled into
   `markdown_parser.py`). No clause rejected by ADR-0001 (container registry, TOML front matter,
-  `~~`/`==`/`~`/`^` extensions, EPUB/LMS targets) may be reintroduced by guidance derived from this
+  `~~`/`==` extensions, EPUB/LMS targets) may be reintroduced by guidance derived from this
   contract.
 - **R-S4.** The acceptance authority is the deterministic validator, never the prompt. Natural-language
   guidance in §6 is authoring support; where it and the validator disagree, the validator is correct
