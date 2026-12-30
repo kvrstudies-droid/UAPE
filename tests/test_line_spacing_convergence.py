@@ -16,6 +16,8 @@ from uape_layout.schema import (
     DocumentManifest,
     HeadingNode,
     ParagraphNode,
+    TableCell,
+    TableNode,
     TextSpan,
 )
 from uape_layout.stage3_processor import Stage3BatchResult
@@ -248,3 +250,52 @@ def test_leading_explicit_never_mutated_and_none_remains_byte_identical(tmp_path
     assert base_1.pdf_bytes == base_2.pdf_bytes
     assert base_1.compile_passes == 1
     assert base_1.line_spacing_audit is None
+
+
+def test_multicolumn_bordered_table_and_multiparagraph_spacing_no_false_positives(
+    tmp_path: Path,
+) -> None:
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "root",
+        fail_on_warnings=True,
+    )
+    conjuncts = "ర్త్స్న్య క్ఖ జ్జ్వ క్కిం ప్ప క్ష త్ర జ్ఞ శ్రీకారము " * 3
+    manifest = DocumentManifest(
+        doc_title="Table and Multi-Paragraph Audit",
+        default_lang="te",
+        font_primary_te="Tiro Telugu",
+        blocks=[
+            ParagraphNode(id="p1", spans=[TextSpan(text=conjuncts)]),
+            ParagraphNode(id="p2", spans=[TextSpan(text=conjuncts)]),
+            TableNode(
+                id="t1",
+                headers=[
+                    TableCell(spans=[TextSpan(text="పదం (Term)")], is_header=True),
+                    TableCell(spans=[TextSpan(text="వివరణ (Description)")], is_header=True),
+                    TableCell(spans=[TextSpan(text="సూచన")], is_header=True),
+                ],
+                rows=[
+                    [
+                        TableCell(spans=[TextSpan(text="ర్త్స్న్య")]),
+                        TableCell(spans=[TextSpan(text="సంయుక్తాక్షర ఉదాహరణ")]),
+                        TableCell(spans=[TextSpan(text="1")]),
+                    ],
+                    [
+                        TableCell(spans=[TextSpan(text="జ్జ్వ")]),
+                        TableCell(spans=[TextSpan(text="తెలుగు అక్షర క్రమం")]),
+                        TableCell(spans=[TextSpan(text="2")]),
+                    ],
+                ],
+                column_widths=[0.3, 0.5, 0.2],
+            ),
+        ],
+    )
+    out = renderer.render(
+        _make_s3(manifest),
+        typography_profile="auto",
+        proof_mode=True,
+    )
+    assert out.compile_passes <= 3
+    assert out.line_spacing_audit is not None
+    assert out.line_spacing_audit["ink_overlap_count"] == 0
+    assert out.line_spacing_audit["baseline_variance_pt"] < 0.5
