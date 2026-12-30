@@ -243,7 +243,12 @@ def _compute_seed_and_audit(
     )
     effective_glyph_span = max(glyph_span_em, shaped_span_em)
     collision_leading = max(0.0, effective_glyph_span - hhea_span_em + 0.10)
-    measure_ch = resolved_usable_w / (metrics.avg_advance_em * resolved_body_pt)
+    adv_em = (
+        metrics.akshara_advance_em
+        if (is_telugu and metrics.akshara_advance_em > 0.0)
+        else metrics.avg_advance_em
+    )
+    measure_ch = resolved_usable_w / (adv_em * resolved_body_pt)
     if is_telugu:
         delta_measure = _clamp((measure_ch - 60.0) * 0.0012, -0.03, 0.06)
         readability = 0.78 + delta_measure
@@ -252,10 +257,14 @@ def _compute_seed_and_audit(
         readability = 0.65 + delta_measure
 
     seed_em = round(_clamp(max(collision_leading, readability), 0.62, 1.20), 4)
+    top_overflow_em = round(max(0.0, metrics.shaped_ymax_em - metrics.hhea_asc_em), 4)
+    bottom_overflow_em = round(max(0.0, metrics.hhea_desc_em - metrics.shaped_ymin_em), 4)
     audit: Dict[str, float] = {
         "hhea_span_em": hhea_span_em,
         "glyph_span_em": glyph_span_em,
         "shaped_span_em": shaped_span_em,
+        "top_overflow_em": top_overflow_em,
+        "bottom_overflow_em": bottom_overflow_em,
         "collision_leading_em": round(collision_leading, 4),
         "measure_ch": round(measure_ch, 4),
         "delta_measure_em": round(delta_measure, 4),

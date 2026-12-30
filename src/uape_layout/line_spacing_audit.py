@@ -33,6 +33,9 @@ class LineSpacingAudit(BaseModel):
     ink_overlap_count: int
     min_ink_gap_px: float
     tight_pairs: int
+    lines_audited: int = 0
+    total_text_lines: int = 0
+    coverage_ratio: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -218,35 +221,70 @@ def _pair_overlaps_table(
     return False
 
 
+def _extract_horizontal_rules(page: Any) -> List[Tuple[float, float, float]]:
+    """Return ``(y, x0, x1)`` for horizontal vector rules/borders on ``page``."""
+    rules: List[Tuple[float, float, float]] = []
+    for drawing in page.get_drawings():
+        d_rect = drawing.get("rect")
+        if d_rect is not None:
+            rx0, ry0, rx1, ry1 = float(d_rect.x0), float(d_rect.y0), float(d_rect.x1), float(d_rect.y1)
+            if (ry1 - ry0) <= 3.0 and (rx1 - rx0) >= 10.0:
+                rules.append((0.5 * (ry0 + ry1), rx0, rx1))
+        for item in drawing.get("items", ()):
+            if not item:
+                continue
+            op = item[0]
+            if op == "l" and len(item) >= 3:
+                p1, p2 = item[1], item[2]
+                if abs(float(p1.y) - float(p2.y)) <= 1.5 and abs(float(p2.x) - float(p1.x)) >= 10.0:
+                    rules.append((0.5 * (float(p1.y) + float(p2.y)), min(float(p1.x), float(p2.x)), max(float(p1.x), float(p2.x))))
+            elif op == "re" and len(item) >= 2:
+                r = item[1]
+                rx0, ry0, rx1, ry1 = float(r.x0), float(r.y0), float(r.x1), float(r.y1)
+                if (rx1 - rx0) >= 10.0:
+                    rules.append((ry0, rx0, rx1))
+                    rules.append((ry1, rx0, rx1))
+    return rules
+
+
+def _has_rule_between(
+    prev: _LineRecord,
+    curr: _LineRecord,
+    rules: Sequence[Tuple[float, float, float]],
+) -> bool:
+    lx0 = min(prev.x0, curr.x0)
+    lx1 = max(prev.x1, curr.x1)
+    for ry, rx0, rx1 in rules:
+        if prev.baseline_y < ry < curr.baseline_y and min(lx1, rx1) > max(lx0, rx0):
+            return True
+    return False
+
+
 def audit_rendered_line_spacing(
     pdf_bytes: bytes,
     *,
     expected_step_pt: Optional[float] = None,
     expected_size_pt: Optional[float] = None,
     dpi: int = DEFAULT_AUDIT_DPI,
+    include_pixmap: bool = True,
 ) -> LineSpacingAudit:
-    """Audit baseline-step variance and horizontal ink-band clearance on ``pdf_bytes``."""
+    """Audit baseline-step variance and (optionally) horizontal ink-band clearance."""
     if dpi <= 0:
         raise ValueError(f"dpi must be positive, got {dpi}")
 
     scale = dpi / 72.0
     step_candidates: List[Tuple[float, float, bool]] = []
-    pair_measurements: List[Tuple[float, float, float, bool]] = []
+    pair_measurements: List[Tuple[float, float, Optional[float], bool, bool]] = []
     gaps_px: List[float] = []
     ink_overlap_count = 0
+    total_text_lines = 0
+    audited_line_keys: set[Tuple[int, float, float]] = set()
 
     doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
     try:
-        for page in doc:
+        for page_idx, page in enumerate(doc):
             raw = page.get_text("rawdict")
-            table_bboxes: List[Tuple[float, float, float, float]] = []
-            if hasattr(page, "find_tables"):
-                finder = page.find_tables()
-                table_bboxes = [
-                    (float(t.bbox[0]), float(t.bbox[1]), float(t.bbox[2]), float(t.bbox[3]))
-                    for t in getattr(finder, "tables", ())
-                ]
-
+            h_rules = _extract_horizontal_rules(page)
             page_lines: List[Tuple[int, _LineRecord]] = []
             for block in raw.get("blocks", []):
                 if block.get("type") != 0:
@@ -260,11 +298,12 @@ def audit_rendered_line_spacing(
                 for vis_line in _coalesce_visual_lines(block_records):
                     page_lines.append((block_no, vis_line))
 
+            total_text_lines += len(page_lines)
             if len(page_lines) < 2:
                 continue
 
             page_lines.sort(key=lambda item: (item[1].baseline_y, item[1].x0))
-            page_pairs: List[Tuple[int, int, _LineRecord, _LineRecord]] = []
+            page_pairs: List[Tuple[int, int, _LineRecord, _LineRecord, bool]] = []
             for idx in range(1, len(page_lines)):
                 curr_block, curr = page_lines[idx]
                 for prev_idx in range(idx - 1, -1, -1):
@@ -277,54 +316,63 @@ def audit_rendered_line_spacing(
                         continue
                     if _x_overlap_ratio(prev, curr) <= MIN_X_OVERLAP_RATIO:
                         continue
-                    max_cross_block = (
+                    max_column_step = (
                         max(3.1 * max_size, 1.15 * expected_step_pt)
                         if expected_step_pt is not None
                         else 3.1 * max_size
                     )
-                    if prev_block != curr_block and step > max_cross_block:
+                    if step > max_column_step:
                         continue
-                    if _pair_overlaps_table(prev, curr, table_bboxes):
-                        continue
-                    page_pairs.append((prev_block, curr_block, prev, curr))
+                    crosses_rule = _has_rule_between(prev, curr, h_rules)
+                    page_pairs.append((prev_block, curr_block, prev, curr, crosses_rule))
+                    audited_line_keys.add((page_idx, round(prev.baseline_y, 2), round(prev.x0, 2)))
+                    audited_line_keys.add((page_idx, round(curr.baseline_y, 2), round(curr.x0, 2)))
                     break
 
             if not page_pairs:
                 continue
 
-            pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
-            img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).copy()
-            _mask_vector_rules(page, img, scale)
+            img = None
+            pix_width = 0
+            pix_height = 0
+            if include_pixmap:
+                pix = page.get_pixmap(dpi=dpi, colorspace=pymupdf.csGRAY, alpha=False)
+                pix_width = pix.width
+                pix_height = pix.height
+                img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix_height, pix_width).copy()
+                _mask_vector_rules(page, img, scale)
 
-            for prev_block, curr_block, prev, curr in page_pairs:
+            for prev_block, curr_block, prev, curr, crosses_rule in page_pairs:
                 step = curr.baseline_y - prev.baseline_y
                 max_size = max(prev.size_pt, curr.size_pt)
                 is_intra_block = prev_block == curr_block
-                step_candidates.append((step, max_size, is_intra_block))
+                if not crosses_rule:
+                    step_candidates.append((step, max_size, is_intra_block))
 
-                px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
-                px1 = min(pix.width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
-                py0 = max(0, int(np.floor(prev.baseline_y * scale)))
-                py1 = min(pix.height, int(np.ceil(curr.baseline_y * scale)))
+                gap_px: Optional[float] = None
+                is_overlap = False
+                if img is not None:
+                    px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
+                    px1 = min(pix_width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
+                    py0 = max(0, int(np.floor(prev.baseline_y * scale)))
+                    py1 = min(pix_height, int(np.ceil(curr.baseline_y * scale)))
 
-                if px1 <= px0 or py1 <= py0:
-                    continue
+                    if px1 > px0 and py1 > py0:
+                        strip = img[py0:py1, px0:px1]
+                        ink_rows = np.any(strip < INK_GRAY_THRESHOLD, axis=1)
+                        gap_px = _max_clear_gap_px(ink_rows)
+                        gaps_px.append(gap_px)
+                        is_overlap = gap_px <= 0.0
+                        if is_overlap:
+                            ink_overlap_count += 1
 
-                strip = img[py0:py1, px0:px1]
-                ink_rows = np.any(strip < INK_GRAY_THRESHOLD, axis=1)
-                gap_px = _max_clear_gap_px(ink_rows)
-                gaps_px.append(gap_px)
-
-                is_overlap = gap_px <= 0.0
-                if is_overlap:
-                    ink_overlap_count += 1
-                pair_measurements.append((step, max_size, gap_px, is_overlap))
+                pair_measurements.append((step, max_size, gap_px, is_overlap, crosses_rule))
     finally:
         doc.close()
 
-    buckets: Dict[float, List[Tuple[float, float, bool]]] = defaultdict(list)
+    buckets: Dict[float, List[Tuple[float, bool]]] = defaultdict(list)
     for s, sz, is_intra in step_candidates:
-        buckets[round(sz, 1)].append((s, sz, is_intra))
+        buckets[round(sz, 1)].append((s, is_intra))
 
     if expected_size_pt is not None:
         target_size: Optional[float] = float(expected_size_pt)
@@ -334,37 +382,32 @@ def audit_rendered_line_spacing(
         target_size = None
 
     tight_pairs = 0
-    for step, max_size, gap_px, is_overlap in pair_measurements:
+    for step, max_size, gap_px, is_overlap, crosses_rule in pair_measurements:
         matches_body_size = (
             target_size is not None
             and abs(max_size - target_size) <= FONT_SIZE_TOLERANCE_PT
         )
-        is_tight = gap_px < MIN_CLEAR_GAP_PX or (
-            expected_step_pt is not None
+        is_tight = (gap_px is not None and gap_px < MIN_CLEAR_GAP_PX) or (
+            not crosses_rule
+            and expected_step_pt is not None
             and matches_body_size
             and step < (expected_step_pt - 0.5)
         )
         if is_overlap or is_tight:
             tight_pairs += 1
 
+    # Non-circular intra-paragraph clustering via 0.5pt histogram mode per size bucket.
     bucket_steps: Dict[float, List[float]] = {}
     for size_bucket, items in buckets.items():
-        bucket_min = min(s for s, _, _ in items)
-        if (
-            expected_step_pt is not None
-            and target_size is not None
-            and abs(size_bucket - target_size) <= FONT_SIZE_TOLERANCE_PT
-        ):
-            anchor_step = max(expected_step_pt, bucket_min)
-        else:
-            anchor_step = bucket_min
-        kept = [
-            s
-            for s, sz, is_intra in items
-            if is_intra or s <= anchor_step + 0.12 * sz
-        ]
-        if kept:
-            bucket_steps[size_bucket] = kept
+        if len(items) == 1:
+            bucket_steps[size_bucket] = [s for s, _ in items]
+            continue
+        hist: Dict[float, int] = defaultdict(int)
+        for s, _ in items:
+            hist[round(s * 2.0) / 2.0] += 1
+        intra_mode = max(hist.keys(), key=lambda b: (hist[b], -b))
+        kept = [s for s, is_intra in items if is_intra or abs(s - intra_mode) <= 1.2]
+        bucket_steps[size_bucket] = kept if kept else [s for s, _ in items]
 
     if bucket_steps:
         matching_buckets = [
@@ -391,6 +434,8 @@ def audit_rendered_line_spacing(
         variance = 0.0
 
     min_gap = round(float(min(gaps_px)), 4) if gaps_px else 0.0
+    lines_audited = len(audited_line_keys)
+    coverage_ratio = round(lines_audited / total_text_lines, 4) if total_text_lines > 0 else 0.0
 
     return LineSpacingAudit(
         baseline_variance_pt=variance,
@@ -398,4 +443,7 @@ def audit_rendered_line_spacing(
         ink_overlap_count=ink_overlap_count,
         min_ink_gap_px=min_gap,
         tight_pairs=tight_pairs,
+        lines_audited=lines_audited,
+        total_text_lines=total_text_lines,
+        coverage_ratio=coverage_ratio,
     )

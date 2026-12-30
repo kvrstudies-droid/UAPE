@@ -17,8 +17,13 @@
       "glyph_ymax_em": 0.869,
       "glyph_ymin_em": -0.467,
       "glyph_span_em": 1.336,
-      "shaped_span_em": 1.24,
+      "shaped_ymax_em": 0.869,
+      "shaped_ymin_em": -0.468,
+      "shaped_span_em": 1.337,
       "avg_advance_em": 0.635,
+      "akshara_advance_em": 0.9678,
+      "harfbuzz_version": "0.57.0",
+      "fonttools_version": "4.69.1",
       "source_hash": "e618af7bf999df192ed4f388eba2e563f2b5015034e9cbb317b5bd793bd7334d"
     },
     "NotoSerifTelugu.ttf": {
@@ -36,8 +41,13 @@
       "glyph_ymax_em": 0.869,
       "glyph_ymin_em": -0.443,
       "glyph_span_em": 1.312,
-      "shaped_span_em": 1.223,
+      "shaped_ymax_em": 0.869,
+      "shaped_ymin_em": -0.467,
+      "shaped_span_em": 1.336,
       "avg_advance_em": 0.6043,
+      "akshara_advance_em": 0.8918,
+      "harfbuzz_version": "0.57.0",
+      "fonttools_version": "4.69.1",
       "source_hash": "32210d8d514d9aad43bf927fbd47c7e3066ee6a20c0258678f2ee45915012a26"
     },
     "TiroTelugu-Regular.ttf": {
@@ -55,8 +65,13 @@
       "glyph_ymax_em": 1.012,
       "glyph_ymin_em": -0.56,
       "glyph_span_em": 1.572,
-      "shaped_span_em": 1.357,
+      "shaped_ymax_em": 1.189,
+      "shaped_ymin_em": -0.683,
+      "shaped_span_em": 1.872,
       "avg_advance_em": 0.7067,
+      "akshara_advance_em": 1.0366,
+      "harfbuzz_version": "0.57.0",
+      "fonttools_version": "4.69.1",
       "source_hash": "aefd72a31b1a9d726047d3dc34568f0aacc3a5048971f73d3228d4d2a6087240"
     },
     "TiroTelugu-Italic.ttf": {
@@ -74,8 +89,13 @@
       "glyph_ymax_em": 1.012,
       "glyph_ymin_em": -0.56,
       "glyph_span_em": 1.572,
-      "shaped_span_em": 1.357,
+      "shaped_ymax_em": 1.189,
+      "shaped_ymin_em": -0.683,
+      "shaped_span_em": 1.872,
       "avg_advance_em": 0.7067,
+      "akshara_advance_em": 1.0366,
+      "harfbuzz_version": "0.57.0",
+      "fonttools_version": "4.69.1",
       "source_hash": "8f15489b577de6f135113df186ca09440adeba233999ad345cf16f7fc1bd766b"
     }
   }
