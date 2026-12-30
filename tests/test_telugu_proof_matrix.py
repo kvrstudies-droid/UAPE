@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 import pymupdf
 import pytest
 
@@ -102,6 +104,16 @@ def test_telugu_proof_matrix_compiles_embeds_and_extracts(
         page_preset,
         out.line_spacing_audit,
     )
+    assert out.line_spacing_audit["lines_audited"] > 0, (
+        font_family,
+        page_preset,
+        out.line_spacing_audit,
+    )
+    assert out.line_spacing_audit["coverage_ratio"] >= 0.70, (
+        font_family,
+        page_preset,
+        out.line_spacing_audit,
+    )
 
     doc = pymupdf.open(stream=out.pdf_bytes, filetype="pdf")
     assert len(doc) >= 1
@@ -128,9 +140,56 @@ def test_telugu_proof_matrix_compiles_embeds_and_extracts(
             font_names,
         )
 
-    # PyMuPDF Unicode text extraction & search across all pages (guards Typst #4225)
-    full_text = "\n".join(page.get_text("text") for page in doc)
+    # PyMuPDF Unicode text extraction (NFC) & search across all pages (guards Typst #4225)
+    full_text = unicodedata.normalize(
+        "NFC", "\n".join(page.get_text("text") for page in doc)
+    )
     for needle in ("English", "2026", "123.45", "తెలుగు", "మరియు"):
-        assert needle in full_text, f"Missing {needle!r} in extracted text for {font_family}/{page_preset}"
+        assert unicodedata.normalize("NFC", needle) in full_text, (
+            f"Missing {needle!r} in extracted text for {font_family}/{page_preset}"
+        )
         total_hits = sum(len(page.search_for(needle)) for page in doc)
-        assert total_hits > 0, f"PyMuPDF search_for({needle!r}) returned 0 hits for {font_family}/{page_preset}"
+        assert total_hits > 0, (
+            f"PyMuPDF search_for({needle!r}) returned 0 hits for {font_family}/{page_preset}"
+        )
+
+
+def test_long_telugu_pagination_and_mixed_inline_spans_matrix(tmp_path) -> None:
+    """Multi-page Telugu+English pagination with ~sub~, ^super^, ++underline++, and tables."""
+    para = (
+        "సంయుక్తాక్షరాలు ర్త్స్న్య క్ఖ జ్జ్వ క్కిం ప్ప మరియు English~1~ "
+        "సూత్రం^2^ ++ముఖ్యమైన అంశం++ **బోల్డ్** *ఇటాలిక్* కలయికతో "
+        "దీర్ఘ పేరాగ్రాఫ్‌లు బహుళ పేజీలలో ఎటువంటి అక్షరాల తాకిడి లేకుండా "
+        "సమానమైన వరుస అంతరంతో ముద్రించబడాలి. "
+    ) * 4
+    md = (
+        "---\n"
+        'document_title: "దీర్ఘ పేజీల పరీక్ష"\n'
+        "language_mode: te-IN\n"
+        "page_preset: a6\n"
+        'font_primary_te: "Tiro Telugu"\n'
+        "---\n\n"
+        "# బహుళ పేజీల తెలుగు ప్రూఫ్\n\n"
+        + "\n\n".join(para for _ in range(5))
+    )
+    manifest = parse_markdown_to_manifest(md)
+    s3 = Stage3BatchResult(
+        manifest=manifest,
+        polygons_pt={},
+        figure_telemetry={},
+        diagnostics=[],
+    )
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "typst_root",
+        ignore_system_fonts=True,
+        fail_on_warnings=True,
+    )
+    out = renderer.render(s3, typography_profile="auto", proof_mode=True)
+    doc = pymupdf.open(stream=out.pdf_bytes, filetype="pdf")
+    assert len(doc) >= 2
+    assert out.line_spacing_audit is not None
+    assert out.line_spacing_audit["coverage_ratio"] >= 0.80
+    assert out.line_spacing_audit["baseline_variance_pt"] < 0.5
+    assert out.line_spacing_audit["ink_overlap_count"] == 0
+    assert out.line_spacing_audit["tight_pairs"] == 0
+    assert 1 <= out.compile_passes <= 3

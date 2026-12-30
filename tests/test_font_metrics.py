@@ -53,23 +53,32 @@ def test_compute_font_vertical_metrics_matches_empirical_values() -> None:
     assert sans.upm == 1000
     assert sans.hhea_span_em == 1.352
     assert sans.glyph_span_em == 1.336
-    assert sans.shaped_span_em == 1.24
+    assert sans.shaped_span_em == 1.337
+    assert sans.shaped_ymax_em == 0.869
+    assert sans.shaped_ymin_em == -0.468
     assert sans.avg_advance_em == 0.635
+    assert sans.akshara_advance_em == 0.9678
     assert sans.use_typo is True
+    assert sans.harfbuzz_version
+    assert sans.fonttools_version
     assert sans.source_hash == by_file["NotoSansTelugu.ttf"]["sha256"]
 
     serif = compute_font_vertical_metrics(FONTS_DIR / "NotoSerifTelugu.ttf", "Noto Serif Telugu")
     assert serif.hhea_span_em == 1.352
     assert serif.glyph_span_em == 1.312
-    assert serif.shaped_span_em == 1.223
+    assert serif.shaped_span_em == 1.336
     assert serif.avg_advance_em == 0.6043
+    assert serif.akshara_advance_em == 0.8918
     assert serif.source_hash == by_file["NotoSerifTelugu.ttf"]["sha256"]
 
     tiro_reg = compute_font_vertical_metrics(FONTS_DIR / "TiroTelugu-Regular.ttf", "Tiro Telugu")
     assert tiro_reg.hhea_span_em == 1.0
     assert tiro_reg.glyph_span_em == 1.572
-    assert tiro_reg.shaped_span_em == 1.357
+    assert tiro_reg.shaped_span_em == 1.872
+    assert tiro_reg.shaped_ymax_em == 1.189
+    assert tiro_reg.shaped_ymin_em == -0.683
     assert tiro_reg.avg_advance_em == 0.7067
+    assert tiro_reg.akshara_advance_em == 1.0366
     assert tiro_reg.source_hash == by_file["TiroTelugu-Regular.ttf"]["sha256"]
 
 
@@ -109,7 +118,7 @@ def test_load_vendored_metrics_runtime_fallback_on_stale_or_missing_json(tmp_pat
     metrics_file.unlink()
     from_missing = load_vendored_metrics(fonts_dir=fonts_copy)
     assert from_missing["Noto Sans Telugu"].hhea_span_em == 1.352
-    assert from_missing["Tiro Telugu"].shaped_span_em == 1.357
+    assert from_missing["Tiro Telugu"].shaped_span_em == 1.872
 
 
 def test_load_vendored_metrics_rejects_tampered_ttf(tmp_path: Path) -> None:

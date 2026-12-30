@@ -327,6 +327,7 @@ class TypstMasterRenderer:
                     pdf_bytes,
                     expected_step_pt=expected_step_pt,
                     expected_size_pt=body_pt,
+                    include_pixmap=proof_mode,
                 )
                 line_spacing_audit_dict = spacing_audit.model_dump()
                 if spacing_audit.ink_overlap_count == 0 and spacing_audit.tight_pairs == 0:

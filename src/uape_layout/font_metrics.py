@@ -30,7 +30,35 @@ DEFAULT_TELUGU_PROOF_STRINGS: Tuple[str, ...] = (
     "క్కిం",
     "ప్ప",
     "తెలుగు",
+    "ష్ట్ర",
+    "క్ష",
 )
+
+_TELUGU_CONSONANTS: Tuple[str, ...] = tuple(
+    [chr(cp) for cp in range(0x0C15, 0x0C3A) if cp != 0x0C29]
+    + ["\u0c58", "\u0c59", "\u0c5a"]
+)
+_TELUGU_VOWEL_SIGNS: Tuple[str, ...] = tuple(
+    [""]
+    + [chr(cp) for cp in range(0x0C3E, 0x0C4D) if cp not in (0x0C45, 0x0C49)]
+    + ["\u0c55", "\u0c56"]
+)
+_STACK_BASES: Tuple[str, ...] = ("క", "గ", "చ", "జ", "ట", "డ", "త", "ద", "న", "ప", "బ", "మ", "య", "ర", "ల", "వ", "శ", "ష", "స", "హ")
+_STACK_SUBS: Tuple[str, ...] = ("క", "త", "న", "ప", "మ", "య", "ర", "ల", "వ", "స")
+
+
+def build_exhaustive_telugu_inventory() -> Tuple[str, ...]:
+    """Return exhaustive Telugu CV, CCV stacked ottu, and proof clusters."""
+    clusters: List[str] = list(DEFAULT_TELUGU_PROOF_STRINGS)
+    for c in _TELUGU_CONSONANTS:
+        for v in _TELUGU_VOWEL_SIGNS:
+            clusters.append(f"{c}{v}")
+            clusters.append(f"{c}{v}\u0c02")
+    for c1 in _STACK_BASES:
+        for c2 in _STACK_SUBS:
+            for v in ("", "\u0c3f", "\u0c40", "\u0c41", "\u0c42", "\u0c46", "\u0c47", "\u0c48", "\u0c4a", "\u0c4b", "\u0c4c"):
+                clusters.append(f"{c1}\u0c4d{c2}{v}")
+    return tuple(clusters)
 
 
 class FontVerticalMetrics(BaseModel):
@@ -52,8 +80,13 @@ class FontVerticalMetrics(BaseModel):
     glyph_ymax_em: float
     glyph_ymin_em: float
     glyph_span_em: float
+    shaped_ymax_em: float = 0.0
+    shaped_ymin_em: float = 0.0
     shaped_span_em: float
     avg_advance_em: float
+    akshara_advance_em: float = 0.0
+    harfbuzz_version: str = ""
+    fonttools_version: str = ""
     source_hash: str
 
 
@@ -61,12 +94,12 @@ def _round_em(value: float) -> float:
     return round(float(value), 4)
 
 
-def _measure_shaped_span_em_open(
+def _measure_shaped_metrics_open(
     tt: object,
     font_path: Path,
     strings: Sequence[str],
-) -> Optional[float]:
-    """Compute max vertical span (in em) across HarfBuzz-shaped proof strings."""
+) -> Optional[Tuple[float, float, float, float]]:
+    """Return ``(shaped_ymax_em, shaped_ymin_em, shaped_span_em, akshara_adv_em)``."""
     from fontTools.pens.boundsPen import BoundsPen
     import uharfbuzz as hb
 
@@ -81,6 +114,8 @@ def _measure_shaped_span_em_open(
 
     s_ymax = float("-inf")
     s_ymin = float("inf")
+    total_x_adv = 0
+    shaped_count = 0
     found = False
 
     for text in strings:
@@ -91,10 +126,14 @@ def _measure_shaped_span_em_open(
         buf.guess_segment_properties()
         hb.shape(hb_font, buf)
         y_cursor = 0
+        line_x_adv = 0
+        has_non_notdef = False
         for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
+            line_x_adv += pos.x_advance
             if info.codepoint == 0:
                 y_cursor += pos.y_advance
                 continue
+            has_non_notdef = True
             gname = tt.getGlyphName(info.codepoint)  # type: ignore[attr-defined]
             if gname in glyph_set:
                 pen = BoundsPen(glyph_set)
@@ -105,10 +144,29 @@ def _measure_shaped_span_em_open(
                     s_ymax = max(s_ymax, pen.bounds[3] + y_off)
                     s_ymin = min(s_ymin, pen.bounds[1] + y_off)
             y_cursor += pos.y_advance
+        if has_non_notdef:
+            total_x_adv += line_x_adv
+            shaped_count += 1
 
     if not found:
         return None
-    return _round_em((s_ymax - s_ymin) / upm)
+    akshara_adv = _round_em((total_x_adv / shaped_count) / upm) if shaped_count else 0.0
+    return (
+        _round_em(s_ymax / upm),
+        _round_em(s_ymin / upm),
+        _round_em((s_ymax - s_ymin) / upm),
+        akshara_adv,
+    )
+
+
+def _measure_shaped_span_em_open(
+    tt: object,
+    font_path: Path,
+    strings: Sequence[str],
+) -> Optional[float]:
+    """Compute max vertical span (in em) across HarfBuzz-shaped proof strings."""
+    res = _measure_shaped_metrics_open(tt, font_path, strings)
+    return res[2] if res is not None else None
 
 
 def measure_shaped_span_em(
@@ -190,8 +248,18 @@ def compute_font_vertical_metrics(font_path: Path, family: str) -> FontVerticalM
             glyph_ymin_em = _round_em(ymin / upm)
             glyph_span_em = _round_em((ymax - ymin) / upm)
 
-        shaped = _measure_shaped_span_em_open(tt, path, DEFAULT_TELUGU_PROOF_STRINGS)
-        shaped_span_em = shaped if shaped is not None else glyph_span_em
+        inventory = build_exhaustive_telugu_inventory()
+        shaped_res = _measure_shaped_metrics_open(tt, path, inventory)
+        if shaped_res is not None:
+            shaped_ymax_em, shaped_ymin_em, shaped_span_em, _ = shaped_res
+        else:
+            shaped_ymax_em = glyph_ymax_em
+            shaped_ymin_em = glyph_ymin_em
+            shaped_span_em = glyph_span_em
+
+        cv_clusters = [f"{c}{v}" for c in _TELUGU_CONSONANTS for v in _TELUGU_VOWEL_SIGNS]
+        cv_res = _measure_shaped_metrics_open(tt, path, cv_clusters)
+        akshara_advance_em = cv_res[3] if cv_res is not None else 0.0
 
         hmtx = tt["hmtx"]
         te_advances = [
@@ -205,8 +273,13 @@ def compute_font_vertical_metrics(font_path: Path, family: str) -> FontVerticalM
             avg_advance_em = _round_em(int(hmtx[cmap[ord("0")]][0]) / upm)
         else:
             avg_advance_em = 0.5
+        if akshara_advance_em <= 0.0:
+            akshara_advance_em = avg_advance_em
     finally:
         tt.close()
+
+    import fontTools
+    import uharfbuzz as hb
 
     return FontVerticalMetrics(
         upm=upm,
@@ -223,8 +296,13 @@ def compute_font_vertical_metrics(font_path: Path, family: str) -> FontVerticalM
         glyph_ymax_em=glyph_ymax_em,
         glyph_ymin_em=glyph_ymin_em,
         glyph_span_em=glyph_span_em,
+        shaped_ymax_em=shaped_ymax_em,
+        shaped_ymin_em=shaped_ymin_em,
         shaped_span_em=shaped_span_em,
         avg_advance_em=avg_advance_em,
+        akshara_advance_em=akshara_advance_em,
+        harfbuzz_version=str(getattr(hb, "__version__", "")),
+        fonttools_version=str(getattr(fontTools, "__version__", "")),
         source_hash=source_hash,
     )
 
@@ -254,8 +332,13 @@ def _merge_metrics(
         glyph_ymax_em=max(m.glyph_ymax_em for m in items),
         glyph_ymin_em=min(m.glyph_ymin_em for m in items),
         glyph_span_em=max(m.glyph_span_em for m in items),
+        shaped_ymax_em=max(m.shaped_ymax_em for m in items),
+        shaped_ymin_em=min(m.shaped_ymin_em for m in items),
         shaped_span_em=max(m.shaped_span_em for m in items),
         avg_advance_em=max(m.avg_advance_em for m in items),
+        akshara_advance_em=max(m.akshara_advance_em for m in items),
+        harfbuzz_version=next((m.harfbuzz_version for m in items if m.harfbuzz_version), ""),
+        fonttools_version=next((m.fonttools_version for m in items if m.fonttools_version), ""),
         source_hash=source_hash,
     )
 

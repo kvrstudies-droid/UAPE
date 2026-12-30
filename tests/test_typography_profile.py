@@ -263,7 +263,7 @@ class TestResolveTypographyProfile:
         assert resolved["leading_explicit"] is False
         audit = resolved["metrics_audit"]
         assert audit["hhea_span_em"] == pytest.approx(1.0)
-        assert audit["collision_leading_em"] == pytest.approx(0.672)
+        assert audit["collision_leading_em"] == pytest.approx(0.972)
         assert resolved["leading_em"] >= audit["collision_leading_em"]
 
     @pytest.mark.parametrize("narrow_preset", ["mobile", "a6"])
@@ -340,7 +340,8 @@ class TestResolveTypographyProfile:
             )
             assert te_a4 is not None and te_a6 is not None
             assert te_a4["metrics_audit"]["measure_ch"] > te_a6["metrics_audit"]["measure_ch"]
-            assert te_a4["leading_em"] > te_a6["leading_em"]
+            assert te_a4["metrics_audit"]["readability_em"] > te_a6["metrics_audit"]["readability_em"]
+            assert te_a4["leading_em"] >= te_a6["leading_em"]
             assert te_a4["metrics_audit"]["seed_em"] >= te_a4["metrics_audit"]["collision_leading_em"]
             assert te_a6["metrics_audit"]["seed_em"] >= te_a6["metrics_audit"]["collision_leading_em"]
 
