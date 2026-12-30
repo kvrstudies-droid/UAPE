@@ -305,3 +305,151 @@ def test_multicolumn_bordered_table_and_multiparagraph_spacing_no_false_positive
     assert out.line_spacing_audit["ink_overlap_count"] == 0
     assert out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
     assert out.line_spacing_audit["baseline_variance_pt"] < 0.5
+
+
+def test_a5_with_ade_plan_10pt_body_converges_single_pass(tmp_path: Path) -> None:
+    from uape_layout.design_engine_tokens import build_design_plan, design_plan_to_layout_state
+
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "root",
+        fail_on_warnings=True,
+    )
+    manifest = _telugu_conjunct_manifest().model_copy(update={"page_preset": "a5"})
+    plan = build_design_plan(manifest.blocks, page_preset="a5")
+    layout_state = design_plan_to_layout_state(plan)
+
+    out = renderer.render(
+        _make_s3(manifest),
+        layout_state=layout_state,
+        typography_profile="auto",
+        proof_mode=True,
+    )
+    assert out.compile_passes == 1
+    assert out.line_spacing_audit is not None
+    assert out.line_spacing_audit["tight_pairs"] == 0
+    assert out.line_spacing_audit["ink_overlap_count"] == 0
+    assert out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
+
+
+def test_mixed_8_5pt_and_11pt_does_not_false_positive_tight_pairs(tmp_path: Path) -> None:
+    import typst
+
+    typ_file = tmp_path / "mixed_sizes.typ"
+    typ_file.write_text(
+        """#set page(paper: "a4", margin: 20mm)
+#set text(size: 11pt)
+#set par(leading: 0.65em)
+This is a body paragraph set at eleven points with enough words to wrap cleanly across three or more lines so that the body baseline step is measured reliably at roughly nineteen points.
+
+#block[
+  #set text(size: 8.5pt)
+  #set par(leading: 0.55em)
+  This is a smaller eight-point-five-pt caption or footnote block that also wraps onto multiple lines with its own natural baseline step well below the eleven-point body step.
+]
+""",
+        encoding="utf-8",
+    )
+    pdf_bytes = typst.compile(
+        str(typ_file),
+        font_paths=[],
+        ignore_system_fonts=True,
+    )
+    audit = audit_rendered_line_spacing(
+        pdf_bytes,
+        expected_step_pt=14.388,
+        expected_size_pt=11.0,
+    )
+    assert audit.mean_baseline_step_pt > 13.0
+    assert audit.tight_pairs == 0
+
+
+def test_intrablock_box_jitter_raises_baseline_variance(tmp_path: Path) -> None:
+    import typst
+
+    typ_file = tmp_path / "jitter.typ"
+    typ_file.write_text(
+        """#set page(paper: "a4", margin: 20mm)
+#set text(size: 18pt)
+#set par(leading: 0.50em)
+Line one of a single paragraph with normal baseline spacing before the inline box appears on line two. Line two continues with #box(height: 18pt)[tall] and more words on line three and line four at the end of the block so that multiple lines wrap cleanly.
+""",
+        encoding="utf-8",
+    )
+    pdf_bytes = typst.compile(
+        str(typ_file),
+        font_paths=[],
+        ignore_system_fonts=True,
+    )
+    audit = audit_rendered_line_spacing(pdf_bytes)
+    assert audit.baseline_variance_pt > 0.5
+
+
+def test_tiro_telugu_simple_prose_triggers_tier2_unless_leading_explicit(
+    tmp_path: Path,
+) -> None:
+    from uape_layout.typography import count_dense_telugu_conjuncts
+
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "root",
+        fail_on_warnings=True,
+    )
+    simple_te = (
+        "తెలుగు భాష చాలా మధురమైనది. ఇది ఒక మంచి ఉదాహరణ. "
+        "తెలుగు భాష చాలా మధురమైనది. ఇది ఒక మంచి ఉదాహరణ. "
+        "తెలుగు భాష చాలా మధురమైనది. ఇది ఒక మంచి ఉదాహరణ."
+    )
+    manifest = DocumentManifest(
+        doc_title="సరళ తెలుగు",
+        default_lang="te",
+        font_primary_te="Tiro Telugu",
+        blocks=[ParagraphNode(id="p1", spans=[TextSpan(text=simple_te)])],
+    )
+    assert count_dense_telugu_conjuncts(manifest) == 0
+    s3 = _make_s3(manifest)
+
+    auto_out = renderer.render(s3, typography_profile="auto", proof_mode=False)
+    assert auto_out.line_spacing_audit is not None
+
+    explicit_out = renderer.render(
+        s3,
+        typography_profile=TypographyProfile(leading_em=0.80),
+        proof_mode=False,
+    )
+    assert explicit_out.compile_passes == 1
+    assert explicit_out.line_spacing_audit is None
+
+    explicit_proof_out = renderer.render(
+        s3,
+        typography_profile=TypographyProfile(leading_em=0.80),
+        proof_mode=True,
+    )
+    assert explicit_proof_out.compile_passes == 1
+    assert explicit_proof_out.line_spacing_audit is not None
+
+
+def test_high_leading_noto_sans_telugu_reports_positive_mean_step(
+    tmp_path: Path,
+) -> None:
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "root",
+        fail_on_warnings=True,
+    )
+    short_line = "తెలుగు భాష చాలా మధురమైనది."
+    manifest = DocumentManifest(
+        doc_title="High Leading Telugu",
+        default_lang="te",
+        font_primary_te="Noto Sans Telugu",
+        blocks=[
+            ParagraphNode(id="p1", spans=[TextSpan(text=short_line)]),
+            ParagraphNode(id="p2", spans=[TextSpan(text=short_line)]),
+            ParagraphNode(id="p3", spans=[TextSpan(text=short_line)]),
+        ],
+    )
+    out = renderer.render(
+        _make_s3(manifest),
+        typography_profile=TypographyProfile(leading_em=1.30),
+        proof_mode=True,
+    )
+    assert out.line_spacing_audit is not None
+    assert out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
+

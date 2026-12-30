@@ -319,7 +319,7 @@ def load_vendored_metrics(
         family: (
             faces[0]
             if len(faces) == 1
-            else _merge_metrics(faces, source_hash=faces[0].source_hash)
+            else _merge_metrics(faces, source_hash=None)
         )
         for family, faces in by_family.items()
     }

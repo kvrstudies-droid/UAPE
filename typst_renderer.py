@@ -1,4 +1,5 @@
 import json
+import logging
 import shutil
 import sysconfig
 from dataclasses import dataclass, field, replace
@@ -7,6 +8,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import typst
+
+logger = logging.getLogger(__name__)
 
 from uape_layout.font_assurance import _resolve_fonts_dir, load_manifest
 from uape_layout.font_metrics import measure_shaped_span_em
@@ -187,6 +190,13 @@ class TypstMasterRenderer:
             if (typography_profile is not None and has_te and conjunct_count > 0)
             else None
         )
+        page_preset = (manifest.page_preset or "").strip().lower()
+        has_ade = bool(layout_state and layout_state.get("ade_plan") is not None)
+        body_pt = (
+            9.5
+            if page_preset in ("a6", "mobile")
+            else (10.0 if (page_preset == "a5" and has_ade) else 11.0)
+        )
         resolved_typography = resolve_typography_profile(
             typography_profile,
             default_lang=manifest.default_lang,
@@ -194,6 +204,7 @@ class TypstMasterRenderer:
             has_telugu=has_te,
             font_primary_te=manifest.font_primary_te,
             font_sans_te=manifest.font_sans_te,
+            body_size_pt=body_pt,
             shaped_span_override_em=shaped_override,
         )
         if resolved_typography is not None:
@@ -259,9 +270,27 @@ class TypstMasterRenderer:
                     + "; ".join(f"{issue.code}: {issue.detail}" for issue in coverage_errors)
                 )
 
-        run_tier2 = bool(
-            resolved_typography is not None and (proof_mode or conjunct_count > 0)
-        )
+        if resolved_typography is not None:
+            leading_explicit = bool(resolved_typography.get("leading_explicit", False))
+            metrics_audit = resolved_typography.get("metrics_audit") or {}
+            seed_margin = float(metrics_audit.get("seed_em", 0.0)) - float(
+                metrics_audit.get("collision_leading_em", 0.0)
+            )
+            is_telugu = resolved_typography.get("preset") == "telugu_book" or (
+                resolved_typography.get("preset") != "english_default" and has_te
+            )
+            run_tier2 = bool(
+                proof_mode
+                or (
+                    not leading_explicit
+                    and is_telugu
+                    and (conjunct_count > 0 or seed_margin < 0.18)
+                )
+            )
+        else:
+            leading_explicit = False
+            run_tier2 = False
+
         compile_passes = 0
         line_spacing_audit_dict: Optional[Dict[str, Any]] = None
         if not run_tier2:
@@ -276,8 +305,8 @@ class TypstMasterRenderer:
         else:
             assert resolved_typography is not None
             initial_leading = float(resolved_typography["leading_em"])
-            leading_explicit = bool(resolved_typography.get("leading_explicit", False))
             max_leading = round(min(1.45, initial_leading + 0.20), 4)
+            spacing_audit = None
             for pass_idx in range(3):
                 sys_inputs["typography_profile"] = json.dumps(
                     resolved_typography, sort_keys=True, separators=(",", ":")
@@ -290,17 +319,14 @@ class TypstMasterRenderer:
                         "Typst preflight failed: "
                         + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
                     )
-                body_pt = (
-                    9.5
-                    if (manifest.page_preset or "").strip().lower() in ("a6", "mobile")
-                    else 11.0
-                )
                 hhea_span_em = float(resolved_typography["metrics_audit"]["hhea_span_em"])
                 expected_step_pt = (
                     hhea_span_em + float(resolved_typography["leading_em"])
                 ) * body_pt
                 spacing_audit = audit_rendered_line_spacing(
-                    pdf_bytes, expected_step_pt=expected_step_pt
+                    pdf_bytes,
+                    expected_step_pt=expected_step_pt,
+                    expected_size_pt=body_pt,
                 )
                 line_spacing_audit_dict = spacing_audit.model_dump()
                 if spacing_audit.ink_overlap_count == 0 and spacing_audit.tight_pairs == 0:
@@ -312,6 +338,23 @@ class TypstMasterRenderer:
                 if next_leading > max_leading or next_leading <= current_leading:
                     break
                 resolved_typography = {**resolved_typography, "leading_em": next_leading}
+
+            if spacing_audit is not None and (
+                spacing_audit.ink_overlap_count > 0
+                or spacing_audit.tight_pairs > 0
+                or spacing_audit.baseline_variance_pt >= 0.5
+            ):
+                logger.warning(
+                    "Tier 2 line-spacing convergence exited after %d pass(es) with "
+                    "ink_overlap_count=%d, tight_pairs=%d, baseline_variance_pt=%.4f "
+                    "(leading_em=%.4f, leading_explicit=%s)",
+                    compile_passes,
+                    spacing_audit.ink_overlap_count,
+                    spacing_audit.tight_pairs,
+                    spacing_audit.baseline_variance_pt,
+                    float(resolved_typography["leading_em"]),
+                    leading_explicit,
+                )
 
         has_figures = any(isinstance(block, (ImageNode, StemPlotNode)) for block in manifest.blocks)
         block_probes: List[Dict[str, Any]] = []
