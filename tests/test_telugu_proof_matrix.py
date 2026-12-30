@@ -82,12 +82,22 @@ def test_telugu_proof_matrix_compiles_embeds_and_extracts(
     assert out.pdf_bytes.startswith(b"%PDF-")
     assert 1 <= out.compile_passes <= 3, (font_family, page_preset, out.compile_passes)
     assert out.line_spacing_audit is not None, (font_family, page_preset)
+    assert out.line_spacing_audit["mean_baseline_step_pt"] > 0, (
+        font_family,
+        page_preset,
+        out.line_spacing_audit,
+    )
     assert out.line_spacing_audit["baseline_variance_pt"] < 0.5, (
         font_family,
         page_preset,
         out.line_spacing_audit,
     )
     assert out.line_spacing_audit["ink_overlap_count"] == 0, (
+        font_family,
+        page_preset,
+        out.line_spacing_audit,
+    )
+    assert out.line_spacing_audit["tight_pairs"] == 0, (
         font_family,
         page_preset,
         out.line_spacing_audit,
