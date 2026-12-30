@@ -5,8 +5,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.rules_inline import StateInline
 from markdown_it.token import Token
 from mdit_py_plugins.dollarmath import dollarmath_plugin
+from mdit_py_plugins.subscript import sub_plugin
+from mdit_py_plugins.superscript import superscript_plugin
 
 from uape_layout.design_engine import validate_mcq
 from uape_layout.markdown_figures import SVG_DATA_PREFIX, fallback_markdown_figure, figure_expected_labels, figure_semantic_summary, render_markdown_figure
@@ -55,6 +58,55 @@ def _deterministic_id(prefix: str, index: int, seed_text: str) -> str:
     return f"{prefix}_{index:04d}_{digest}"
 
 
+def _underline_rule(state: StateInline, silent: bool) -> bool:
+    """Parse ++underline++ inline spans without colliding with + list markers."""
+    start = state.pos
+    maximum = state.posMax
+
+    if silent:
+        return False
+
+    if start + 4 >= maximum or state.src[start : start + 2] != "++":
+        return False
+
+    state.pos = start + 2
+    found = False
+    while state.pos + 1 < maximum:
+        if state.src[state.pos : state.pos + 2] == "++":
+            found = True
+            break
+        state.md.inline.skipToken(state)
+
+    if not found or state.pos == start + 2:
+        state.pos = start
+        return False
+
+    content = state.src[start + 2 : state.pos]
+    if not content or not content.strip():
+        state.pos = start
+        return False
+
+    end = state.pos
+    state.posMax = end
+    state.pos = start + 2
+
+    tok_open = state.push("underline_open", "u", 1)
+    tok_open.markup = "++"
+
+    state.md.inline.tokenize(state)
+
+    tok_close = state.push("underline_close", "u", -1)
+    tok_close.markup = "++"
+
+    state.pos = end + 2
+    state.posMax = maximum
+    return True
+
+
+def _underline_plugin(md: MarkdownIt) -> None:
+    md.inline.ruler.after("emphasis", "underline", _underline_rule)
+
+
 def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
     if not children:
         return []
@@ -62,6 +114,9 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
     spans: List[InlineNode] = []
     bold = False
     italic = False
+    sub = False
+    is_super = False
+    underline = False
     link_href: Optional[str] = None
 
     for tok in children:
@@ -73,6 +128,18 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
             italic = True
         elif tok.type == "em_close":
             italic = False
+        elif tok.type == "sub_open":
+            sub = True
+        elif tok.type == "sub_close":
+            sub = False
+        elif tok.type == "sup_open":
+            is_super = True
+        elif tok.type == "sup_close":
+            is_super = False
+        elif tok.type == "underline_open":
+            underline = True
+        elif tok.type == "underline_close":
+            underline = False
         elif tok.type == "link_open":
             link_href = str(tok.attrGet("href") or "")
         elif tok.type == "link_close":
@@ -84,19 +151,35 @@ def _parse_inline_tokens(children: Optional[List[Token]]) -> List[InlineNode]:
                     bold=bold,
                     italic=italic,
                     code=True,
+                    sub=sub,
+                    super=is_super,
+                    underline=underline,
                     link=link_href,
                 )
             )
         elif tok.type == "math_inline":
             spans.append(MathSpan(latex=tok.content.strip(), display=False))
         elif tok.type in ("softbreak", "hardbreak"):
-            spans.append(TextSpan(text=" ", bold=bold, italic=italic, link=link_href))
+            spans.append(
+                TextSpan(
+                    text=" ",
+                    bold=bold,
+                    italic=italic,
+                    sub=sub,
+                    super=is_super,
+                    underline=underline,
+                    link=link_href,
+                )
+            )
         elif tok.type == "text" and tok.content:
             spans.append(
                 TextSpan(
                     text=tok.content,
                     bold=bold,
                     italic=italic,
+                    sub=sub,
+                    super=is_super,
+                    underline=underline,
                     link=link_href,
                 )
             )
@@ -352,6 +435,9 @@ def _parse_markdown_body_to_ir(
         MarkdownIt("commonmark")
         .enable("table")
         .use(dollarmath_plugin, allow_space=False, allow_digits=True)
+        .use(sub_plugin)
+        .use(superscript_plugin)
+        .use(_underline_plugin)
     )
     tokens = md.parse(markdown_text)
     _lint_ingestion_contract(tokens, markdown_text, line_offset)
@@ -675,6 +761,9 @@ def _strip_prefix_from_spans(spans: Sequence[InlineNode], char_count: int) -> Li
                         bold=s.bold,
                         italic=s.italic,
                         code=s.code,
+                        sub=s.sub,
+                        super=s.super,
+                        underline=s.underline,
                         link=s.link,
                     )
                 )
@@ -707,6 +796,9 @@ def _match_callout(spans: Sequence[InlineNode]) -> Optional[Tuple[str, str, List
             bold=rest[0].bold,
             italic=rest[0].italic,
             code=rest[0].code,
+            sub=rest[0].sub,
+            super=rest[0].super,
+            underline=rest[0].underline,
             link=rest[0].link,
         )
     raw_kind = m.group(1).lower()

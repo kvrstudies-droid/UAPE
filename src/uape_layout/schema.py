@@ -9,6 +9,9 @@ class TextSpan(BaseModel):
     bold: bool = False
     italic: bool = False
     code: bool = False
+    sub: bool = False
+    super: bool = False
+    underline: bool = False
     link: Optional[str] = None
 
 

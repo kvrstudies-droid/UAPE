@@ -282,6 +282,21 @@
       } else {
         body
       }
+      let styled = if "underline" in span and span.underline {
+        underline(evade: true, styled)
+      } else {
+        styled
+      }
+      let styled = if "sub" in span and span.sub {
+        sub(styled)
+      } else {
+        styled
+      }
+      let styled = if "super" in span and span.super {
+        super(styled)
+      } else {
+        styled
+      }
       if span.link != none and span.link != "" {
         if has-ade {
           link(span.link, text(fill: tok("accent", rgb("#0B57D0")))[#underline(styled)])
