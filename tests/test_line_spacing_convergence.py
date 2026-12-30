@@ -128,6 +128,7 @@ def test_clean_mixed_headings_sub_super_pdf_passes_audit(tmp_path: Path) -> None
         proof_mode=True,
     )
     audit = audit_rendered_line_spacing(out.pdf_bytes)
+    assert audit.mean_baseline_step_pt > 0.0
     assert audit.baseline_variance_pt < 0.5
     assert audit.ink_overlap_count == 0
     assert audit.min_ink_gap_px >= 2.0
@@ -161,6 +162,8 @@ def test_proof_mode_and_dense_telugu_converge_within_three_passes(tmp_path: Path
     )
     assert 1 <= en_out.compile_passes <= 3
     assert en_out.line_spacing_audit is not None
+    assert en_out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
+    assert en_out.line_spacing_audit["baseline_variance_pt"] < 0.5
     assert en_out.line_spacing_audit["ink_overlap_count"] == 0
 
     te_out = renderer.render(
@@ -169,6 +172,8 @@ def test_proof_mode_and_dense_telugu_converge_within_three_passes(tmp_path: Path
     )
     assert 1 <= te_out.compile_passes <= 3
     assert te_out.line_spacing_audit is not None
+    assert te_out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
+    assert te_out.line_spacing_audit["baseline_variance_pt"] < 0.5
     assert te_out.line_spacing_audit["ink_overlap_count"] == 0
 
 
@@ -298,4 +303,5 @@ def test_multicolumn_bordered_table_and_multiparagraph_spacing_no_false_positive
     assert out.compile_passes <= 3
     assert out.line_spacing_audit is not None
     assert out.line_spacing_audit["ink_overlap_count"] == 0
+    assert out.line_spacing_audit["mean_baseline_step_pt"] > 0.0
     assert out.line_spacing_audit["baseline_variance_pt"] < 0.5
