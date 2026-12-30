@@ -233,7 +233,7 @@ def audit_rendered_line_spacing(
         raise ValueError(f"dpi must be positive, got {dpi}")
 
     scale = dpi / 72.0
-    steps_pt: List[float] = []
+    step_candidates: List[Tuple[float, float]] = []
     gaps_px: List[float] = []
     ink_overlap_count = 0
     tight_pairs = 0
@@ -266,15 +266,6 @@ def audit_rendered_line_spacing(
             if len(page_lines) < 2:
                 continue
 
-            max_width_by_size: Dict[float, float] = defaultdict(float)
-            for _, vis_line in page_lines:
-                if _line_overlaps_table(vis_line, table_bboxes):
-                    continue
-                key = round(vis_line.size_pt, 1)
-                w = vis_line.x1 - vis_line.x0
-                if w > max_width_by_size[key]:
-                    max_width_by_size[key] = w
-
             page_lines.sort(key=lambda item: (item[1].baseline_y, item[1].x0))
             page_pairs: List[Tuple[int, int, _LineRecord, _LineRecord]] = []
             for idx in range(1, len(page_lines)):
@@ -303,17 +294,10 @@ def audit_rendered_line_spacing(
             img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).copy()
             _mask_vector_rules(page, img, scale)
 
-            for prev_block, curr_block, prev, curr in page_pairs:
+            for _, _, prev, curr in page_pairs:
                 step = curr.baseline_y - prev.baseline_y
-                if prev_block == curr_block:
-                    steps_pt.append(step)
-                else:
-                    max_w = max(
-                        max_width_by_size.get(round(prev.size_pt, 1), 0.0),
-                        max_width_by_size.get(round(curr.size_pt, 1), 0.0),
-                    )
-                    if max_w > 0.0 and (prev.x1 - prev.x0) >= 0.72 * max_w:
-                        steps_pt.append(step)
+                max_size = max(prev.size_pt, curr.size_pt)
+                step_candidates.append((step, max_size))
 
                 px0 = max(0, int(np.floor(min(prev.x0, curr.x0) * scale)))
                 px1 = min(pix.width, int(np.ceil(max(prev.x1, curr.x1) * scale)))
@@ -338,6 +322,12 @@ def audit_rendered_line_spacing(
                     tight_pairs += 1
     finally:
         doc.close()
+
+    if step_candidates:
+        anchor_step = min(s for s, _ in step_candidates)
+        steps_pt = [s for s, sz in step_candidates if s <= anchor_step + 0.10 * sz]
+    else:
+        steps_pt = []
 
     if steps_pt:
         arr = np.asarray(steps_pt, dtype=np.float64)

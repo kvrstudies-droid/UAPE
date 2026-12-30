@@ -290,7 +290,18 @@ class TypstMasterRenderer:
                         "Typst preflight failed: "
                         + "; ".join(f"{issue.code}: {issue.detail}" for issue in warning_issues)
                     )
-                spacing_audit = audit_rendered_line_spacing(pdf_bytes)
+                body_pt = (
+                    9.5
+                    if (manifest.page_preset or "").strip().lower() in ("a6", "mobile")
+                    else 11.0
+                )
+                hhea_span_em = float(resolved_typography["metrics_audit"]["hhea_span_em"])
+                expected_step_pt = (
+                    hhea_span_em + float(resolved_typography["leading_em"])
+                ) * body_pt
+                spacing_audit = audit_rendered_line_spacing(
+                    pdf_bytes, expected_step_pt=expected_step_pt
+                )
                 line_spacing_audit_dict = spacing_audit.model_dump()
                 if spacing_audit.ink_overlap_count == 0 and spacing_audit.tight_pairs == 0:
                     break
