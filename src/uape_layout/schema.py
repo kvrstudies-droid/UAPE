@@ -1,6 +1,6 @@
 from typing import Annotated, List, Literal, Optional, Tuple, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
 
 class TextSpan(BaseModel):
@@ -13,6 +13,16 @@ class TextSpan(BaseModel):
     super: bool = False
     underline: bool = False
     link: Optional[str] = None
+
+    @model_serializer(mode="wrap")
+    def _serialize_omit_false_extended_flags(
+        self, handler: SerializerFunctionWrapHandler
+    ) -> dict[str, object]:
+        data = handler(self)
+        for key in ("sub", "super", "underline"):
+            if data.get(key) is False:
+                data.pop(key, None)
+        return data
 
 
 class MathSpan(BaseModel):
