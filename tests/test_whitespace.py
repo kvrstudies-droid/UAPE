@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from hypothesis import given, settings
+from hypothesis import strategies as st
+import pytest
 import typst
 
 from uape_layout.parsers.markdown_parser import parse_markdown_to_ir
@@ -241,5 +244,65 @@ def test_truth_mode_edge_cases_nested_list_void_fill_and_sticky_heading() -> Non
     sticky_plan = plan_remaining_whitespace(sticky_blocks, geo)
     assert len(sticky_plan.pages) == 2
     assert sticky_plan.pages[0].remaining_h_pt == 36.0
+
+
+def test_escaped_currency_indented_code_and_empty_paragraph_handling() -> None:
+    md = "Price is \\$100   and   \\$200.\n\n    x   =   1\n    y   =   2\n"
+    norm_md = normalize_markdown_whitespace(md)
+    assert "Price is \\$100 and \\$200.\n" in norm_md
+    assert "    x   =   1\n    y   =   2\n" in norm_md
+
+    blocks = [
+        ParagraphNode(id="empty_p", spans=[TextSpan(text="   \t  ")]),
+        ParagraphNode(id="real_p", spans=[TextSpan(text="  Keep   me  ")]),
+    ]
+    norm_ir = normalize_ir_whitespace(blocks)
+    assert [b.id for b in norm_ir] == ["real_p"]
+    assert norm_ir[0].spans[0].text == "Keep me"
+
+
+def test_audit_pdf_whitespace_ignores_monospace_code_blocks_and_validates_inputs() -> None:
+    pdf_with_code = typst.compile(
+        b'#set page(paper: "a4", margin: 20mm)\n'
+        b'#set text(font: "Noto Serif Telugu", size: 11pt)\n'
+        b'Prose paragraph with normal spacing.\n\n'
+        b'#raw("def   foo():\\n    return   1", block: true)\n',
+        font_paths=["fonts"],
+        ignore_system_fonts=True,
+    )
+    audit = audit_pdf_whitespace(pdf_with_code)
+    assert audit.double_space_leaks == 0
+    assert audit.stray_invisible_chars == 0
+
+    geo = resolve_page_geometry("a4")
+    with pytest.raises(ValueError, match="negative dimensions"):
+        plan_remaining_whitespace(
+            [BlockPlacementInput(block_id="bad", role="paragraph", height_pt=-1.0, width_pt=100.0)],
+            geo,
+        )
+
+
+@settings(max_examples=40)
+@given(
+    raw=st.text(
+        alphabet=st.sampled_from(
+            list("abcxyz \t\n\r#$`~^+-|0123456789అఆఇఈకగచజతదనపమయరలవశషసహ\u0c4d\u0c3f\u0c41\u200d\u200c\u200b\u00a0\u2003\ufeff")
+        ),
+        min_size=0,
+        max_size=120,
+    )
+)
+def test_whitespace_normalization_is_idempotent_and_preserves_telugu_joiners(raw: str) -> None:
+    p1 = normalize_prose_text(raw)
+    p2 = normalize_prose_text(p1)
+    assert p1 == p2
+    assert "\ufeff" not in p1
+    for ch in ("\u200d", "\u200c", "\u200b", "\u00a0"):
+        assert raw.count(ch) == p1.count(ch)
+
+    m1 = normalize_markdown_whitespace(raw)
+    m2 = normalize_markdown_whitespace(m1)
+    assert m1 == m2
+
 
 

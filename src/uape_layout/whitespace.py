@@ -42,8 +42,10 @@ _EXOTIC_SPACE_RE = re.compile(r"[\u2000-\u200a\u202f\u205f\u3000]")
 _STRAY_INVISIBLE_RE = re.compile(r"\ufeff")
 _HORIZONTAL_RUN_RE = re.compile(r"[ \t]+")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_INLINE_PROTECTED_RE = re.compile(r"(`+[^`]*`+|\$[^$\n]+\$)")
+_INLINE_PROTECTED_RE = re.compile(r"((?<!\\)`+[^`]*(?<!\\)`+|(?<!\\)\$[^$\n]+(?<!\\)\$)")
 _DOUBLE_SPACE_LEAK_RE = re.compile(r"[^\s] {2,}[^\s]")
+_LIST_ITEM_RE = re.compile(r"^(?:[-*+]|\d{1,9}[.)])[ \t]")
+_MONO_FONT_RE = re.compile(r"(?:mono|courier|consolas|code)", re.IGNORECASE)
 
 # Default (above_pt, below_pt) per block role for Typst weak-spacing collapsing.
 ROLE_VERTICAL_ENVELOPE_PT: Dict[str, Tuple[float, float]] = {
@@ -99,6 +101,10 @@ def _normalize_markdown_prose_line(line: str) -> str:
     indent = rstripped[:leading_len]
     body = rstripped[leading_len:]
 
+    # CommonMark §4.4: 4+ space / tab indented non-list lines may be indented code blocks.
+    if (indent.startswith("\t") or len(indent.expandtabs(4)) >= 4) and not _LIST_ITEM_RE.match(body):
+        return line
+
     is_heading_or_table = bool(re.match(r"^#{1,6}(?:[ \t]|$)", body)) or body.startswith("|")
     hard_break = line.endswith("  ") and not is_heading_or_table
 
@@ -148,7 +154,10 @@ def normalize_markdown_whitespace(markdown_text: str) -> str:
 
         if fence_marker is not None:
             out.append(line)
-            if stripped.startswith(fence_marker[0] * len(fence_marker)) and stripped == fence_marker[0] * len(stripped):
+            fchar = fence_marker[0]
+            if (
+                re.match(rf"^ {{0,3}}{re.escape(fchar)}{{{len(fence_marker)},}}[ \t]*$", line)
+            ):
                 fence_marker = None
             i += 1
             continue
@@ -245,7 +254,15 @@ def normalize_ir_whitespace(blocks: Sequence[BaseBlock]) -> List[BaseBlock]:
         if isinstance(block, (CodeBlockNode, MathBlockNode)):
             result.append(block)
         elif isinstance(block, (ParagraphNode, HeadingNode, TitleNode, CalloutNode, SourceAttributionNode)):
-            result.append(block.model_copy(update={"spans": normalize_inline_spans(block.spans)}))
+            norm_spans = normalize_inline_spans(block.spans)
+            if (
+                isinstance(block, ParagraphNode)
+                and len(norm_spans) == 1
+                and isinstance(norm_spans[0], TextSpan)
+                and norm_spans[0].text == ""
+            ):
+                continue
+            result.append(block.model_copy(update={"spans": norm_spans}))
         elif isinstance(block, ListNode):
             result.append(
                 block.model_copy(update={"items": [normalize_inline_spans(item) for item in block.items]})
@@ -328,6 +345,8 @@ def audit_pdf_whitespace(
     *,
     body_size_pt: float = 11.0,
     usable_height_pt: Optional[float] = None,
+    top_margin_pt: float = 0.0,
+    bottom_margin_pt: float = 0.0,
 ) -> WhitespaceAudit:
     """Audit rendered PDF pages for sparse trailing pages, excessive voids, and space leaks."""
     import pymupdf
@@ -346,7 +365,10 @@ def audit_pdf_whitespace(
     try:
         page_count = len(doc)
         for pno, page in enumerate(doc):
-            page_h = float(usable_height_pt) if usable_height_pt else max(1.0, float(page.rect.height) * 0.80)
+            rect_h = float(page.rect.height)
+            page_h = float(usable_height_pt) if usable_height_pt else max(1.0, rect_h * 0.80)
+            y_lo = float(top_margin_pt)
+            y_hi = rect_h - float(bottom_margin_pt) if bottom_margin_pt > 0 else rect_h
             text_dict = page.get_text("dict")
             boxes: List[Tuple[float, float]] = []
             for blk in text_dict.get("blocks", []):
@@ -354,8 +376,21 @@ def audit_pdf_whitespace(
                 if not bbox:
                     continue
                 y0, y1 = float(bbox[1]), float(bbox[3])
+                if y1 <= y_lo or y0 >= y_hi:
+                    continue
                 if y1 > y0:
                     boxes.append((y0, y1))
+                if blk.get("type") == 0:
+                    for line in blk.get("lines", []):
+                        prose_parts: List[str] = []
+                        for span in line.get("spans", []):
+                            stext = str(span.get("text", ""))
+                            stray_invisible_chars += len(_STRAY_INVISIBLE_RE.findall(stext))
+                            if not _MONO_FONT_RE.search(str(span.get("font", ""))):
+                                prose_parts.append(stext)
+                        joined_line = "".join(prose_parts)
+                        if joined_line:
+                            double_space_leaks += len(_DOUBLE_SPACE_LEAK_RE.findall(joined_line))
 
             if boxes:
                 boxes.sort(key=lambda b: (b[0], b[1]))
@@ -377,11 +412,6 @@ def audit_pdf_whitespace(
             page_fill_ratios.append(fill)
             if page_count > 1 and pno < page_count - 1 and fill < 0.30:
                 underfull_pages.append(pno + 1)
-
-            plain = page.get_text("text")
-            stray_invisible_chars += len(_STRAY_INVISIBLE_RE.findall(plain))
-            for line_text in plain.splitlines():
-                double_space_leaks += len(_DOUBLE_SPACE_LEAK_RE.findall(line_text))
     finally:
         doc.close()
 
@@ -456,6 +486,11 @@ def plan_remaining_whitespace(
 
     usable_h = float(geometry.usable_h_pt)
     usable_w = float(geometry.usable_w_pt)
+    if usable_h <= 0 or usable_w <= 0:
+        raise ValueError(f"PageGeometry usable dimensions must be positive, got ({usable_w}, {usable_h})")
+    for blk in blocks:
+        if blk.height_pt < 0 or blk.width_pt < 0:
+            raise ValueError(f"Block {blk.block_id!r} has negative dimensions ({blk.width_pt}, {blk.height_pt})")
     gaps = collapse_block_gaps([b.role for b in blocks], gap_overrides_pt=gap_overrides_pt)
 
     pages: List[PageSpaceSnapshot] = []
