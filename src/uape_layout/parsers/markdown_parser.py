@@ -1102,10 +1102,30 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                         m_opt = _MCQ_PARA_OPT_RE.match(opt_plain)
                         if not m_opt:
                             break
-                        label = (m_opt.group(1) or m_opt.group(2) or "").strip()
-                        opt_prefix = len(m_opt.group(0)) - len(m_opt.group(3))
-                        opt_spans = _strip_prefix_from_spans(blocks[j].spans, opt_prefix) or [TextSpan(text=m_opt.group(3).strip())]
-                        options.append(McqOption(label=label, content=opt_spans))
+                        # Check if a single ParagraphNode contains multiple options separated by softbreaks (TextSpan(' '))
+                        blk_spans = list(blocks[j].spans)
+                        split_groups: List[List[InlineNode]] = [[]]
+                        for idx_sp, sp in enumerate(blk_spans):
+                            if (
+                                getattr(sp, "kind", None) == "text"
+                                and sp.text == " "
+                                and idx_sp + 1 < len(blk_spans)
+                                and getattr(blk_spans[idx_sp + 1], "kind", None) == "text"
+                                and _MCQ_PARA_OPT_RE.match(blk_spans[idx_sp + 1].text)
+                                and split_groups[-1]
+                            ):
+                                split_groups.append([])
+                                continue
+                            split_groups[-1].append(sp)
+
+                        for grp_spans in split_groups:
+                            grp_plain = _spans_plain_text(grp_spans)
+                            m_grp = _MCQ_PARA_OPT_RE.match(grp_plain)
+                            if m_grp:
+                                label = (m_grp.group(1) or m_grp.group(2) or "").strip()
+                                opt_prefix = len(m_grp.group(0)) - len(m_grp.group(3))
+                                opt_spans = _strip_prefix_from_spans(grp_spans, opt_prefix) or [TextSpan(text=m_grp.group(3).strip())]
+                                options.append(McqOption(label=label, content=opt_spans))
                         j += 1
 
                 answers: List[str] = []

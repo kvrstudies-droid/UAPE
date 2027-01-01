@@ -371,5 +371,20 @@ Ans: A
     assert a_txt.count("Answer Key") == 2
     assert a_txt.count("[Q1.] A") >= 2
 
+    # 3. Single-newline consecutive options (no blank lines, no '-' bullets)
+    compact_md = """[Q1.] 2 + 2 = ?
+
+A) 3
+B) 4
+C) 5
+D) 6
+
+Ans: B
+"""
+    c_blocks = parse_markdown_to_ir(compact_md, ade_typed=True)
+    assert len(c_blocks) == 1 and isinstance(c_blocks[0], McqNode)
+    assert [o.label for o in c_blocks[0].options] == ["A", "B", "C", "D"]
+    assert c_blocks[0].answers == ["B"]
+
 
 
