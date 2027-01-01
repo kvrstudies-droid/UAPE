@@ -111,6 +111,17 @@ def _build_parser() -> argparse.ArgumentParser:
         help="MCQ rendering mode: keyed (inline answers), practice (student worksheet), or end_key (consolidated end key).",
     )
     ap.add_argument(
+        "--rotate-mcqs",
+        action="store_true",
+        help="Opt-in Stage-2 deterministic MCQ option rotation, answer-position balancing, and validation.",
+    )
+    ap.add_argument(
+        "--mcq-seed",
+        type=int,
+        default=42,
+        help="Deterministic PRNG seed for --rotate-mcqs (default: 42).",
+    )
+    ap.add_argument(
         "--media-target",
         choices=["print", "digital"],
         default=None,
@@ -202,6 +213,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                     typography_profile=args.typography,
                     normalize_whitespace=args.normalize_whitespace,
                     mcq_mode=args.mcq_mode if args.mcq_mode != "keyed" else None,
+                    rotate_mcqs=args.rotate_mcqs,
+                    mcq_seed=args.mcq_seed,
                 )
 
                 if not report_dict.get("passed", False):

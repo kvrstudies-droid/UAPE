@@ -236,6 +236,8 @@ def render_blocks_to_pdf(
     typography_profile: Optional[str] = None,
     normalize_whitespace: bool = False,
     mcq_mode: Optional[str] = None,
+    rotate_mcqs: bool = False,
+    mcq_seed: int = 42,
 ) -> tuple[BookBuildResult, dict]:
     """Build an archival PDF from IR blocks and run the prepress QA gate."""
     out_pdf = Path(output_pdf_path).resolve()
@@ -249,7 +251,13 @@ def render_blocks_to_pdf(
     if normalize_whitespace:
         from uape_layout.whitespace import normalize_ir_whitespace
 
-        effective_blocks = normalize_ir_whitespace(blocks)
+        effective_blocks = normalize_ir_whitespace(effective_blocks)
+    if rotate_mcqs:
+        from uape_layout.mcq_rotation import rotate_and_validate_mcqs
+
+        effective_blocks, rot_report = rotate_and_validate_mcqs(effective_blocks, seed=mcq_seed)
+        if not rot_report.ok:
+            raise ValueError(f"MCQ rotation validation failed: {'; '.join(rot_report.item_errors)}")
 
     manifest_kwargs: Dict[str, Any] = dict(extra_manifest_fields or {})
     manifest_kwargs["doc_title"] = title
