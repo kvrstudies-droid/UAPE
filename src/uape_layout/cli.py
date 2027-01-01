@@ -112,9 +112,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--mcq-numbering",
-        choices=["preserve", "continuous"],
-        default="preserve",
-        help="Question numbering across imported files: preserve (per-article Q1..Qn) or continuous (global Q1..QN).",
+        choices=["auto", "continuous", "preserve"],
+        default="auto",
+        help="Question numbering across imported files: auto (unify to Q1..QN when duplicates exist), continuous (always Q1..QN), or preserve.",
     )
     ap.add_argument(
         "--media-target",

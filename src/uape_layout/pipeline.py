@@ -236,7 +236,7 @@ def render_blocks_to_pdf(
     typography_profile: Optional[str] = None,
     normalize_whitespace: bool = False,
     mcq_mode: Optional[str] = None,
-    mcq_numbering: str = "preserve",
+    mcq_numbering: str = "auto",
 ) -> tuple[BookBuildResult, dict]:
     """Build an archival PDF from IR blocks and run the prepress QA gate."""
     out_pdf = Path(output_pdf_path).resolve()
@@ -247,7 +247,16 @@ def render_blocks_to_pdf(
     c_dir.mkdir(parents=True, exist_ok=True)
 
     effective_blocks = list(blocks)
-    if mcq_numbering == "continuous":
+    do_continuous = mcq_numbering == "continuous"
+    if mcq_numbering == "auto":
+        q_nums = [
+            str(getattr(blk, "question_number", "")).strip().upper()
+            for blk in effective_blocks
+            if getattr(blk, "type", None) == "mcq"
+        ]
+        if len(q_nums) != len(set(q_nums)):
+            do_continuous = True
+    if do_continuous:
         q_counter = 0
         renumbered = []
         for blk in effective_blocks:

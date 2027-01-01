@@ -386,5 +386,17 @@ Ans: B
     assert [o.label for o in c_blocks[0].options] == ["A", "B", "C", "D"]
     assert c_blocks[0].answers == ["B"]
 
+    # 4. Default mcq_numbering="auto" automatically unifies duplicate Q1s across articles
+    auto_pdf = tmp_path / "auto_unified.pdf"
+    _, rep_auto = render_blocks_to_pdf(
+        blocks, auto_pdf, title="Auto Unified", ade=True, typography_profile="auto",
+        mcq_mode="end_key",
+    )
+    assert rep_auto["passed"] is True
+    with pymupdf.open(auto_pdf) as doc:
+        auto_txt = "".join(p.get_text() for p in doc)
+    assert "[Q1.] A" in auto_txt
+    assert "[Q2.] A" in auto_txt
+
 
 
