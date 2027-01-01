@@ -83,10 +83,43 @@ def validate_mcq_explanation_math(explanation: Sequence[Sequence[Any]]) -> None:
                 )
 
 
+_CHOICE_OPTION_TYPOLOGIES = frozenset({
+    "sba",
+    "sata",
+    "select_n",
+    "binary_tf",
+    "three_opt_tf",
+    "negative_stem",
+    "best_answer",
+    "complex_k",
+    "assertion_reason",
+    "statement_pair",
+    "multi_statement",
+    "data_sufficiency",
+    "match_list",
+    "extended_match",
+})
+
+_ALL_KNOWN_TYPOLOGIES = _CHOICE_OPTION_TYPOLOGIES | frozenset({
+    "multiple_tf",
+    "matrix_match",
+    "matrix_choice",
+    "matrix_response",
+    "multi_response_group",
+    "order_sequence",
+    "associate_pair",
+    "bowtie",
+    "cloze_blank",
+    "cloze_dropdown",
+    "rationale_pair",
+    "highlight_text",
+    "numerical_exact",
+    "numerical_range",
+})
+
+
 def validate_mcq(block: Any) -> None:
     """Validate an McqNode's parts against R-ADE-MCQ-001 and 28-typology rules."""
-    from uape_layout.mcq_typologies import get_typology_spec
-
     kind = getattr(block, "kind", "single")
     typology = getattr(block, "typology", None)
     spec = getattr(block, "spec", None) or {}
@@ -96,10 +129,10 @@ def validate_mcq(block: Any) -> None:
     q_num = getattr(block, "question_number", "?")
 
     if typology is not None:
-        tspec = get_typology_spec(typology)
-        if tspec is None:
+        t_norm = str(typology).strip().lower()
+        if t_norm not in _ALL_KNOWN_TYPOLOGIES:
             raise AdeError(AdeFailure.CLS, f"unknown MCQ typology: {typology!r}")
-        if tspec.requires_options:
+        if t_norm in _CHOICE_OPTION_TYPOLOGIES:
             if len(options) == 0:
                 raise AdeError(
                     AdeFailure.MCQ_NO_OPTIONS,

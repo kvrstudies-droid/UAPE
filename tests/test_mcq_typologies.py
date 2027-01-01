@@ -23,11 +23,17 @@ from uape_layout.schema import McqNode, McqOption, TextSpan
 
 
 def test_registry_has_28_typologies_and_no_omr() -> None:
+    from uape_layout.design_engine import _ALL_KNOWN_TYPOLOGIES, _CHOICE_OPTION_TYPOLOGIES
+
     assert len(TYPOLOGY_REGISTRY) == 28
     assert len(ALL_TYPOLOGIES) == 28
     families = {spec.family for spec in TYPOLOGY_REGISTRY.values()}
     assert families == {"choice", "statement", "matrix", "sequence", "cloze", "numerical"}
     assert all("omr" not in k for k in TYPOLOGY_REGISTRY)
+    assert _ALL_KNOWN_TYPOLOGIES == frozenset(TYPOLOGY_REGISTRY.keys())
+    assert _CHOICE_OPTION_TYPOLOGIES == frozenset(
+        k for k, v in TYPOLOGY_REGISTRY.items() if v.requires_options
+    )
 
 
 @pytest.mark.parametrize(
