@@ -32,9 +32,9 @@ from uape_layout.whitespace import (
 
 
 def test_normalize_prose_text_preserves_telugu_joiners_and_nbsp() -> None:
-    # Preserves ZWJ (\u200d), ZWNJ (\u200c), and NBSP (\u00a0)
-    raw = "తెలుగు\u200dక్ష  మరియు\u200cపదం\u00a012\u00a0V\u2003\t\u200b\ufeffend"
-    assert normalize_prose_text(raw) == "తెలుగు\u200dక్ష మరియు\u200cపదం\u00a012\u00a0V end"
+    # Preserves ZWJ (\u200d), ZWNJ (\u200c), ZWSP (\u200b, UAX #14), and NBSP (\u00a0); strips BOM (\ufeff)
+    raw = "తెలుగు\u200dక్ష  మరియు\u200cపదం\u00a012\u00a0V\u200bbreak\u2003\t\ufeffend"
+    assert normalize_prose_text(raw) == "తెలుగు\u200dక్ష మరియు\u200cపదం\u00a012\u00a0V\u200bbreak end"
 
 
 def test_normalize_markdown_whitespace_protects_yaml_code_math_and_hard_breaks() -> None:
@@ -214,4 +214,32 @@ def test_plan_remaining_whitespace_forward_and_reverse_orchestration() -> None:
     assert "img1" in mixed_plan.contour_wrap_candidates
     assert "tbl1" in mixed_plan.split_candidates
     assert mixed_plan.pages[0].triggered_by_unbreakable_block == "tbl1"
+
+
+def test_truth_mode_edge_cases_nested_list_void_fill_and_sticky_heading() -> None:
+    # 1) Nested list indentation is preserved (CommonMark 0.31.2)
+    nested = "- Parent\n    - Nested   child\n        - Deep   child\n"
+    assert normalize_markdown_whitespace(nested) == "- Parent\n    - Nested child\n        - Deep child\n"
+
+    # 2) Header + 550pt void + Footer reports true occupied fill_ratio (< 0.10), not span_h
+    void_pdf = typst.compile(
+        b'#set page(paper: "a4", margin: 20mm)\nHeader line\n#v(550pt)\nFooter line\n',
+        font_paths=["fonts"],
+        ignore_system_fonts=True,
+    )
+    void_audit = audit_pdf_whitespace(void_pdf)
+    assert void_audit.page_fill_ratios[0] < 0.10
+    assert any(p == 1 and g > 500.0 for p, g in void_audit.excessive_voids)
+
+    # 3) Sticky heading moves to page 2 with its following block when the pair doesn't fit
+    geo = resolve_page_geometry("a4")
+    sticky_blocks = [
+        BlockPlacementInput(block_id="p1", role="paragraph", height_pt=geo.usable_h_pt - 50.0, width_pt=geo.usable_w_pt),
+        BlockPlacementInput(block_id="h2", role="heading", height_pt=24.0, width_pt=geo.usable_w_pt),
+        BlockPlacementInput(block_id="p2", role="paragraph", height_pt=80.0, width_pt=geo.usable_w_pt),
+    ]
+    sticky_plan = plan_remaining_whitespace(sticky_blocks, geo)
+    assert len(sticky_plan.pages) == 2
+    assert sticky_plan.pages[0].remaining_h_pt == 36.0
+
 

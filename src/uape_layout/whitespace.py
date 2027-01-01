@@ -39,7 +39,7 @@ from uape_layout.schema import (
 # Unicode separators to collapse to ASCII space in prose (CSS Text 3 §4.1).
 # Excludes U+00A0 (NBSP), U+200C (ZWNJ), and U+200D (ZWJ).
 _EXOTIC_SPACE_RE = re.compile(r"[\u2000-\u200a\u202f\u205f\u3000]")
-_STRAY_INVISIBLE_RE = re.compile(r"[\u200b\ufeff]")
+_STRAY_INVISIBLE_RE = re.compile(r"\ufeff")
 _HORIZONTAL_RUN_RE = re.compile(r"[ \t]+")
 _FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _INLINE_PROTECTED_RE = re.compile(r"(`+[^`]*`+|\$[^$\n]+\$)")
@@ -81,7 +81,7 @@ class WhitespaceAudit(BaseModel):
 
 
 def normalize_prose_text(text: str) -> str:
-    """Normalize horizontal whitespace in prose while preserving ZWJ/ZWNJ/NBSP."""
+    """Normalize horizontal whitespace in prose while preserving ZWJ/ZWNJ/ZWSP/NBSP."""
     if not text:
         return ""
     cleaned = _STRAY_INVISIBLE_RE.sub("", text)
@@ -91,22 +91,26 @@ def normalize_prose_text(text: str) -> str:
 
 
 def _normalize_markdown_prose_line(line: str) -> str:
-    """Normalize one prose line while preserving ```code```, ``$math$``, and 2-space breaks."""
-    stripped = line.rstrip(" \t")
-    if not stripped:
+    """Normalize one prose line while preserving indentation, code/math, and 2-space breaks."""
+    rstripped = line.rstrip(" \t")
+    if not rstripped:
         return ""
-    is_heading_or_table = bool(re.match(r"^ {0,3}#{1,6}(?:[ \t]|$)", stripped)) or stripped.startswith("|")
+    leading_len = len(rstripped) - len(rstripped.lstrip(" \t"))
+    indent = rstripped[:leading_len]
+    body = rstripped[leading_len:]
+
+    is_heading_or_table = bool(re.match(r"^#{1,6}(?:[ \t]|$)", body)) or body.startswith("|")
     hard_break = line.endswith("  ") and not is_heading_or_table
 
-    parts: List[str] = []
+    parts: List[str] = [indent]
     pos = 0
-    for match in _INLINE_PROTECTED_RE.finditer(stripped):
+    for match in _INLINE_PROTECTED_RE.finditer(body):
         if match.start() > pos:
-            parts.append(normalize_prose_text(stripped[pos : match.start()]))
+            parts.append(normalize_prose_text(body[pos : match.start()]))
         parts.append(match.group(0))
         pos = match.end()
-    if pos < len(stripped):
-        parts.append(normalize_prose_text(stripped[pos:]))
+    if pos < len(body):
+        parts.append(normalize_prose_text(body[pos:]))
 
     normalized = "".join(parts)
     if hard_break:
@@ -355,12 +359,18 @@ def audit_pdf_whitespace(
 
             if boxes:
                 boxes.sort(key=lambda b: (b[0], b[1]))
-                span_h = max(y1 for _, y1 in boxes) - min(y0 for y0, _ in boxes)
-                fill = round(min(1.0, max(0.0, span_h / page_h)), 4)
-                for i in range(1, len(boxes)):
-                    gap = boxes[i][0] - boxes[i - 1][1]
-                    if gap > void_threshold_pt:
-                        excessive_voids.append((pno + 1, round(gap, 2)))
+                merged: List[Tuple[float, float]] = [boxes[0]]
+                for y0, y1 in boxes[1:]:
+                    prev_y0, prev_y1 = merged[-1]
+                    if y0 <= prev_y1:
+                        merged[-1] = (prev_y0, max(prev_y1, y1))
+                    else:
+                        gap = y0 - prev_y1
+                        if gap > void_threshold_pt:
+                            excessive_voids.append((pno + 1, round(gap, 2)))
+                        merged.append((y0, y1))
+                occupied_h = sum(y1 - y0 for y0, y1 in merged)
+                fill = round(min(1.0, max(0.0, occupied_h / page_h)), 4)
             else:
                 fill = 0.0
 
@@ -461,8 +471,12 @@ def plan_remaining_whitespace(
 
         blk_h = min(float(blk.height_pt), usable_h) if blk.height_pt > 0 else 0.0
         gap_after = gaps[idx]
+        sticky_needs = blk_h
+        if blk.role in _STICKY_ROLES and idx + 1 < len(blocks):
+            next_h = min(float(blocks[idx + 1].height_pt), usable_h) if blocks[idx + 1].height_pt > 0 else 0.0
+            sticky_needs = blk_h + gap_after + next_h
 
-        if cursor_y > 0.0 and (cursor_y + blk_h) > usable_h:
+        if cursor_y > 0.0 and (cursor_y + sticky_needs) > usable_h:
             rem = round(max(0.0, usable_h - cursor_y), 2)
             fill = round(min(1.0, cursor_y / usable_h), 4)
             trigger = blk.block_id if not blk.breakable else None
