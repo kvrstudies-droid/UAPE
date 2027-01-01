@@ -89,9 +89,10 @@ plt.close("all")
 Every un-scaffolded fence beyond the core three is unreachable from an authoring surface: the 21 Arena promotion candidates fail closed too (the arena gate rejects them in the default build, and even with the gate enabled they have no execution adapter, are unvendored, and are unprobed), and the 16 blocked-channel fences reject the document outright. A runtime failure (such as a missing optional package or an oversized diagram) degrades in default mode while the rest of the document survives: `fletcher` and `vega-lite` figures are replaced by a text list with **no notice to the reader**; where no text substitute exists, a bounded "Figure unavailable" notice prints. The import build (`scripts/build_from_import.py`) fails its QA verdict in either case; malformed specs, unsupported languages, disabled Arena-channel fences (all 26, including the 21 promotion candidates), and the 16 blocked-channel fences reject the document in default and strict modes (only diagnostic mode degrades them too). Strict validation rejects all figure errors. Outside the core three, figure languages are the operator's call — author with `fletcher`, `vega-lite`, `python-stem` by default: flow diagrams to `fletcher`, simple bar charts to `vega-lite`, all other plots to `python-stem`. Stable and Arena languages exist only where the operator has explicitly enabled them.
 
 ## 4. ASSESSMENTS (Exam Conventions)
-- **Question stems** open with a numbered bracket tag: `[Q1.]`, `[Q2.]` …
-- **Options** follow as a list — pagination keeps the question, its options, and its answer in one page group.
-- **Answers** open with `Ans:` (`Ans: A`, `Ans: A, C`, `Ans: 42.5`); worked explanations are ordinary paragraphs after the answer.
+- **Universal Stem-to-Option Rule:** Open every item with `[Q1.]`, `[Q2.]` … (or `[Q1. | <typology>]` when specialized layout like `bowtie`, `select_n=2`, `matrix_match`, or `numerical_range` is needed). **Everything after `[Q<n>.]` up to the first option (`A)` / `1)`) is treated as the stem** — including multi-paragraph text, `Passage:`, `Assertion (A):` / `Reason (R):`, `Statement I:` / `II:`, numbered statements (`1. 2. 3.`), GFM tables (`List I × List II`), and series.
+- **Options:** Either a Markdown list (`- A) …`) or separate paragraphs (`A) …`, `B) …`, `C) …`, `D) …`). Pagination keeps the stem, options, and answer together.
+- **Answers & Explanations:** Open answers with `Ans:` or `సరైన సమాధానం:` (`Ans: B`, `Ans: A, C`, `Ans: 42.5`, `Ans: 5.8..6.2 Ohm`). Follow with `Explanation:` or `వివరణ:` (may span multiple paragraphs).
+- **Zero Omission & External LLM Rotation (authoring time only — UAPE never alters imported content):** Preserve 100% of source concepts, passages, tables, and explanations without truncation. When authoring new 4-option MCQs, lock the canonical answer first, craft 3 distinct plausible distractors (for Match-the-Following and Chronological/Sequence, keep all items once per option with ≥1 wrong pair/order per distractor), rotate the correct answer across `A/B/C/D` (~25% each across a batch, no predictable cycle, except ascending/descending pure numbers/dates), and synchronize `Ans:` / `సరైన సమాధానం:` and `Explanation:` / `వివరణ:` to the final label. See `contracts/mcq-authoring-kit.md` for the copy-ready directive.
 - **Source attribution** is a `Source: …` line directly under the section heading.
 
 [Q1.] A 12 V battery drives 2 A through a lamp. Its resistance is:
@@ -103,7 +104,7 @@ Every un-scaffolded fence beyond the core three is unreachable from an authoring
 
 Ans: B
 
-By Ohm's law, $R = \frac{V}{I} = \frac{12}{2} = 6\,\Omega$.
+Explanation: By Ohm's law, $R = \frac{V}{I} = \frac{12}{2} = 6\,\Omega$.
 
 ## 5. MARKETING PROMOTIONS & COMMUNITY LINKS
 - **Every external link goes live only after operator approval** — nothing you write auto-publishes.
