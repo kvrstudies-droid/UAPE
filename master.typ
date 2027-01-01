@@ -66,6 +66,12 @@
   "keyed"
 }
 
+#let hf-spec = if "header_footer" in sys.inputs and sys.inputs.header_footer != "" {
+  json(bytes(sys.inputs.header_footer))
+} else {
+  none
+}
+
 #show heading: set block(sticky: true)
 
 #let tok(key, fallback) = {
@@ -160,11 +166,87 @@
   linebreaks: "optimized",
 )
 
-#show: body => if has-ade or page-preset == "mobile" {
-  set page(
-    header-ascent: 20%,
-    footer-descent: 20%,
-    footer: context [
+#let render-hf-tokens(raw-str) = {
+  let parts-t = raw-str.split("{{title}}")
+  for (i-t, seg-t) in parts-t.enumerate() {
+    if i-t > 0 { [#doc-title] }
+    let parts-p = seg-t.split("{{page}}")
+    for (i-p, seg-p) in parts-p.enumerate() {
+      if i-p > 0 { [#counter(page).display()] }
+      let parts-tot = seg-p.split("{{total_pages}}")
+      for (i-tot, seg-tot) in parts-tot.enumerate() {
+        if i-tot > 0 { [#counter(page).final().first()] }
+        [#seg-tot]
+      }
+    }
+  }
+}
+
+#let render-hf-slot(slot, font-sz, link-fill, text-fill) = {
+  let lbl = slot.at("label", default: "")
+  if lbl == "" { return [] }
+  let url = slot.at("url", default: none)
+  let body = render-hf-tokens(lbl)
+  if url != none and url != "" {
+    link(url)[#text(size: font-sz, fill: link-fill)[#body]]
+  } else {
+    text(size: font-sz, fill: text-fill)[#body]
+  }
+}
+
+#let render-hf-band(band, is-footer: false) = {
+  layout(avail => {
+    let narrow = avail.width.pt() < 320
+    let fsz = if narrow { 7.5pt } else { 8pt }
+    let l-fill = tok("accent", rgb("#0B57D0"))
+    let t-fill = tok("muted", luma(100))
+    let rule = line(length: 100%, stroke: 0.4pt + tok("line", luma(180)))
+    let row = if narrow {
+      grid(
+        columns: (1fr, auto),
+        column-gutter: 6pt,
+        align(left)[#render-hf-slot(band.left, fsz, l-fill, t-fill)],
+        align(right)[#render-hf-slot(band.right, fsz, l-fill, t-fill)],
+      )
+    } else {
+      grid(
+        columns: (1fr, 1fr, 1fr),
+        column-gutter: 8pt,
+        align(left)[#render-hf-slot(band.left, fsz, l-fill, t-fill)],
+        align(center)[#render-hf-slot(band.middle, fsz, l-fill, t-fill)],
+        align(right)[#render-hf-slot(band.right, fsz, l-fill, t-fill)],
+      )
+    }
+    if is-footer {
+      [#rule #v(2pt) #row]
+    } else {
+      [#row #v(2pt) #rule]
+    }
+  })
+}
+
+#show: body => if has-ade or page-preset == "mobile" or hf-spec != none {
+  let custom-hdr = if hf-spec != none {
+    if not hf-spec.header.enabled { none }
+    else if hf-spec.header.has_content { context render-hf-band(hf-spec.header, is-footer: false) }
+    else { auto }
+  } else { auto }
+  let custom-ftr = if hf-spec != none {
+    if not hf-spec.footer.enabled { none }
+    else if hf-spec.footer.has_content { context render-hf-band(hf-spec.footer, is-footer: true) }
+    else if has-ade or page-preset == "mobile" {
+      context [
+        #line(length: 100%, stroke: 0.4pt + tok("line", luma(180)))
+        #v(2pt)
+        #grid(
+          columns: (1fr, 1fr),
+          align(left)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[#doc-title]],
+          align(right)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[Page #counter(page).display() of #counter(page).final().first()]],
+        )
+      ]
+    } else { auto }
+  } else {
+    context [
       #line(length: 100%, stroke: 0.4pt + tok("line", luma(180)))
       #v(2pt)
       #grid(
@@ -172,7 +254,13 @@
         align(left)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[#doc-title]],
         align(right)[#text(size: 8.5pt, fill: tok("muted", luma(110)))[Page #counter(page).display() of #counter(page).final().first()]],
       )
-    ],
+    ]
+  }
+  set page(
+    header-ascent: 20%,
+    footer-descent: 20%,
+    ..if custom-hdr != auto { (header: custom-hdr) } else { (:) },
+    ..if custom-ftr != auto { (footer: custom-ftr) } else { (:) },
   )
   set text(
     top-edge: "ascender",

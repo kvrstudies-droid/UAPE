@@ -314,6 +314,7 @@ def build_archival_book(
     layout_state: Optional[Dict[str, Any]] = None,
     typography_profile: Optional[Any] = None,
     mcq_mode: Optional[str] = None,
+    header_footer: Optional[Any] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -513,6 +514,7 @@ def build_archival_book(
         color_tokens=_book_color_tokens,
         typography_profile=_book_typography_profile,
         mcq_mode=mcq_mode,
+        header_footer=header_footer,
     )
 
     for diag in final_compile.diagnostics:

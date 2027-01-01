@@ -172,6 +172,7 @@ class TypstMasterRenderer:
         proof_mode: bool = False,
         normalize_whitespace: bool = False,
         mcq_mode: Optional[str] = None,
+        header_footer: Optional[Any] = None,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
@@ -188,6 +189,17 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
+        if header_footer is not None:
+            from uape_layout.header_footer_slots import HeaderFooterSpec
+
+            hf_obj = (
+                header_footer
+                if isinstance(header_footer, HeaderFooterSpec)
+                else HeaderFooterSpec.model_validate(header_footer)
+            )
+            sys_inputs["header_footer"] = json.dumps(
+                hf_obj.to_typst_dict(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            )
         if mcq_mode in ("practice", "end_key", "article_key"):
             sys_inputs["mcq_mode"] = mcq_mode
         elif mcq_mode is not None and mcq_mode != "keyed":
@@ -415,6 +427,7 @@ class TypstMasterRenderer:
                     proof_mode=proof_mode,
                     normalize_whitespace=normalize_whitespace,
                     mcq_mode=mcq_mode,
+                    header_footer=header_footer,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")

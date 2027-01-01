@@ -116,6 +116,13 @@ def _build_parser() -> argparse.ArgumentParser:
         default="auto",
         help="Question numbering across imported files: auto (unify to Q1..QN when duplicates exist), continuous (always Q1..QN), or preserve.",
     )
+    for _band in ("header", "footer"):
+        for _pos in ("left", "middle", "right"):
+            ap.add_argument(
+                f"--{_band}-{_pos}",
+                default=None,
+                help=f"Optional {_band} {_pos} slot ('Label|https://...' or 'Label', max 28 chars).",
+            )
     ap.add_argument(
         "--media-target",
         choices=["print", "digital"],
@@ -190,6 +197,31 @@ def main(argv: Optional[List[str]] = None) -> int:
                     )
 
                 title = args.title if args.title is not None else inferred_title
+                hf_spec = None
+                if any(
+                    getattr(args, f"{b}_{p}", None)
+                    for b in ("header", "footer")
+                    for p in ("left", "middle", "right")
+                ):
+                    from uape_layout.header_footer_slots import (
+                        HeaderFooterBand,
+                        HeaderFooterSpec,
+                        parse_slot_arg,
+                    )
+
+                    hf_spec = HeaderFooterSpec(
+                        header=HeaderFooterBand(
+                            left=parse_slot_arg(args.header_left),
+                            middle=parse_slot_arg(args.header_middle),
+                            right=parse_slot_arg(args.header_right),
+                        ),
+                        footer=HeaderFooterBand(
+                            left=parse_slot_arg(args.footer_left),
+                            middle=parse_slot_arg(args.footer_middle),
+                            right=parse_slot_arg(args.footer_right),
+                        ),
+                    )
+
                 result, report_dict = render_blocks_to_pdf(
                     blocks,
                     out_pdf,
@@ -209,6 +241,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     normalize_whitespace=args.normalize_whitespace,
                     mcq_mode=args.mcq_mode if args.mcq_mode != "keyed" else None,
                     mcq_numbering=args.mcq_numbering,
+                    header_footer=hf_spec,
                 )
 
                 if not report_dict.get("passed", False):
