@@ -186,3 +186,77 @@ Ans: 11.8..12.2 V
         end_text = "".join(p.get_text() for p in doc)
     assert "Answer Key" in end_text
     assert "[Q1.] A" in end_text
+
+
+def test_universal_stem_to_option_and_telugu_cues(tmp_path: Path) -> None:
+    md = """# తెలుగు పోటీ పరీక్షల నమూనా
+
+[Q1.] భారత రాజ్యాంగంలోని ప్రాథమిక హక్కులకు సంబంధించి క్రింది ప్రకటనలను పరిశీలించండి.
+
+సబ్జెక్టు: భారత రాజ్యాంగం
+
+1. సమానత్వపు హక్కు ప్రాథమిక హక్కులలో ఒకటి.
+2. స్వేచ్ఛా హక్కు ప్రాథమిక హక్కులలో ఒకటి.
+3. ఆస్తి హక్కు ప్రస్తుతం ప్రాథమిక హక్కుగా ఉంది.
+
+పై ప్రకటనలలో సరైనవి ఏవి?
+
+A) 1 మాత్రమే
+
+B) 1 మరియు 2 మాత్రమే
+
+C) 2 మరియు 3 మాత్రమే
+
+D) 1, 2 మరియు 3
+
+సరైన సమాధానం: B
+
+వివరణ: సమానత్వపు హక్కు, స్వేచ్ఛా హక్కు ప్రాథమిక హక్కులు.
+
+44వ రాజ్యాంగ సవరణ ద్వారా ఆస్తి హక్కు తొలగించబడింది.
+
+[Q2.] క్రింది సంఖ్యా శ్రేణిలో తరువాత వచ్చే సంఖ్యను గుర్తించండి.
+
+2, 6, 12, 20, 30, ____
+
+A) 36
+
+B) 40
+
+C) 42
+
+D) 44
+
+సరైన సమాధానం: C
+
+వివరణ: సంఖ్యల మధ్య తేడాలు: +4, +6, +8, +10.
+
+తరువాతి తేడా +12 కాబట్టి 30 + 12 = 42.
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+    mcqs = [b for b in blocks if isinstance(b, McqNode)]
+    assert len(mcqs) == 2
+    assert len(mcqs[0].options) == 4
+    assert mcqs[0].answers == ["B"]
+    assert len(mcqs[0].explanation) == 2
+    assert mcqs[0].spec and len(mcqs[0].spec["stem_blocks"]) == 3
+    assert mcqs[1].answers == ["C"]
+    assert len(mcqs[1].explanation) == 2
+
+    out_pdf = tmp_path / "telugu_21.pdf"
+    _, report = render_blocks_to_pdf(
+        blocks,
+        out_pdf,
+        title="తెలుగు MCQ పరీక్ష",
+        ade=True,
+        typography_profile="auto",
+        normalize_whitespace=True,
+    )
+    assert report["passed"] is True
+    with pymupdf.open(out_pdf) as doc:
+        txt = "".join(p.get_text() for p in doc)
+    assert "Ans: B" in txt
+    assert "Ans: C" in txt
+    assert "44వ" in txt
+    assert "30 + 12 = 42" in txt
+

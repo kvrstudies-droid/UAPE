@@ -510,6 +510,33 @@
       #strong[\[#block.question_number.\]] #if typology != none and "display_label" in spec {
         text(size: 8pt, fill: tok("muted", rgb("#475569")))[\[#{spec.display_label}#if "select_n" in spec { " · Select " + str(spec.select_n) }\] ]
       }#render-spans(block.stem)
+      #if "stem_blocks" in spec and spec.stem_blocks.len() > 0 {
+        for sb in spec.stem_blocks {
+          v(3pt, weak: true)
+          if sb.type == "paragraph" {
+            render-spans(sb.spans)
+          } else if sb.type == "list" {
+            pad(left: 10pt)[
+              #for (idx-l, it-l) in sb.items.enumerate() [
+                #if sb.at("ordered", default: false) [#strong[#(idx-l + 1).] ] else [• ]
+                #render-spans(it-l)
+                #v(2pt, weak: true)
+              ]
+            ]
+          } else if sb.type == "table" {
+            let hdrs = sb.at("headers", default: ())
+            let rows = sb.at("rows", default: ())
+            let ncols = if hdrs.len() > 0 { hdrs.len() } else if rows.len() > 0 { rows.at(0).len() } else { 1 }
+            table(
+              columns: (auto,) * ncols,
+              stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+              inset: 5pt,
+              ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
+              ..rows.flatten().map(c => [#c])
+            )
+          }
+        }
+      }
       #if "statements" in spec and spec.statements.len() > 0 {
         v(4pt, weak: true)
         pad(left: 8pt)[
