@@ -764,9 +764,48 @@
   raw-blocks
 }
 
+#let span-plain-text(spans) = {
+  spans.map(sp => {
+    if "text" in sp { sp.text } else if "latex" in sp { sp.latex } else { "" }
+  }).join("")
+}
+
+#let render-answer-key(mcqs, title-text: "Answer Key") = {
+  if mcqs.len() > 0 {
+    v(0.8em, weak: true)
+    std.block(
+      width: 100%,
+      inset: 0.7em,
+      stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+      fill: tok("tint", rgb("#F8FAFC")),
+      radius: 4pt,
+    )[
+      #strong[#title-text]
+      #v(0.35em, weak: true)
+      #for b in mcqs [
+        #strong[\[#b.question_number.\]] #b.answers.join(", ")
+        #if b.explanation.len() > 0 [
+          — #for exp-para in b.explanation { render-spans(exp-para); [ ] }
+        ]
+        #v(0.25em, weak: true)
+      ]
+    ]
+    v(0.8em, weak: true)
+  }
+}
+
+#let article-mcqs = ()
 #let idx = 0
 #while idx < ordered-blocks.len() {
   let block = ordered-blocks.at(idx)
+
+  if mcq-mode == "article_key" and block.type == "heading" and int(block.level) == 1 and article-mcqs.len() > 0 {
+    render-answer-key(article-mcqs, title-text: "Answer Key")
+    article-mcqs = ()
+  }
+  if mcq-mode == "article_key" and block.type == "mcq" and block.answers.len() > 0 {
+    article-mcqs.push(block)
+  }
 
   if block.type == "diagnostic" and "reader_visible" in block and not block.reader_visible {
     idx += 1
@@ -881,21 +920,46 @@
   }
 }
 
+#if mcq-mode == "article_key" and article-mcqs.len() > 0 {
+  render-answer-key(article-mcqs, title-text: "Answer Key")
+}
+
 #if mcq-mode == "end_key" {
-  let mcq-blocks = ordered-blocks.filter(b => b.type == "mcq" and b.answers.len() > 0)
-  if mcq-blocks.len() > 0 {
+  let groups = ()
+  let cur-title = none
+  let cur-mcqs = ()
+  for b in ordered-blocks {
+    if b.type == "heading" and int(b.level) <= 2 {
+      if cur-mcqs.len() > 0 {
+        groups.push((title: cur-title, mcqs: cur-mcqs))
+        cur-mcqs = ()
+      }
+      cur-title = span-plain-text(b.spans)
+    } else if b.type == "mcq" and b.answers.len() > 0 {
+      cur-mcqs.push(b)
+    }
+  }
+  if cur-mcqs.len() > 0 {
+    groups.push((title: cur-title, mcqs: cur-mcqs))
+  }
+  if groups.len() > 0 {
     pagebreak(weak: true)
     [== Answer Key]
-    v(6pt, weak: true)
-    for b in mcq-blocks [
-      #strong[\[#b.question_number.\]] #b.answers.join(", ")
-      #if b.explanation.len() > 0 {
-        [ — ]
-        for exp-para in b.explanation {
-          render-spans(exp-para)
-        }
-      }
-      #v(4pt, weak: true)
+    v(0.4em, weak: true)
+    let multi-group = groups.len() > 1
+    for grp in groups [
+      #if multi-group and grp.title != none [
+        #v(0.35em, weak: true)
+        #strong[#grp.title]
+        #v(0.2em, weak: true)
+      ]
+      #for b in grp.mcqs [
+        #strong[\[#b.question_number.\]] #b.answers.join(", ")
+        #if b.explanation.len() > 0 [
+          — #for exp-para in b.explanation { render-spans(exp-para); [ ] }
+        ]
+        #v(0.25em, weak: true)
+      ]
     ]
   }
 }

@@ -188,10 +188,10 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
-        if mcq_mode in ("practice", "end_key"):
+        if mcq_mode in ("practice", "end_key", "article_key"):
             sys_inputs["mcq_mode"] = mcq_mode
         elif mcq_mode is not None and mcq_mode != "keyed":
-            raise ValueError(f"Unknown mcq_mode {mcq_mode!r}; expected 'keyed', 'practice', or 'end_key'")
+            raise ValueError(f"Unknown mcq_mode {mcq_mode!r}; expected 'keyed', 'practice', 'end_key', or 'article_key'")
         has_te = manifest_has_telugu(manifest) if typography_profile is not None else False
         conjunct_count = (
             count_dense_telugu_conjuncts(manifest)

@@ -324,3 +324,52 @@ Ans: (A)
     assert "Sample diagram" in txt
 
 
+def test_multi_article_numbering_and_article_key(tmp_path: Path) -> None:
+    md = """# Article 1: Physics
+
+[Q1.] Unit of resistance?
+
+- A) Ohm
+- B) Volt
+
+Ans: A
+
+# Article 2: Chemistry
+
+[Q1.] pH of pure water?
+
+- A) 7
+- B) 14
+
+Ans: A
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+
+    # 1. Continuous numbering + end_key (Quiz Bank mode)
+    quiz_pdf = tmp_path / "quiz_bank.pdf"
+    _, rep_q = render_blocks_to_pdf(
+        blocks, quiz_pdf, title="Quiz Bank", ade=True, typography_profile="auto",
+        mcq_mode="end_key", mcq_numbering="continuous",
+    )
+    assert rep_q["passed"] is True
+    with pymupdf.open(quiz_pdf) as doc:
+        q_txt = "".join(p.get_text() for p in doc)
+    assert "[Q1.] A" in q_txt
+    assert "[Q2.] A" in q_txt
+    assert "Article 1: Physics" in q_txt
+    assert "Article 2: Chemistry" in q_txt
+
+    # 2. Preserve per-article numbering + article_key (Article Book mode)
+    art_pdf = tmp_path / "article_book.pdf"
+    _, rep_a = render_blocks_to_pdf(
+        blocks, art_pdf, title="Article Book", ade=True, typography_profile="auto",
+        mcq_mode="article_key", mcq_numbering="preserve",
+    )
+    assert rep_a["passed"] is True
+    with pymupdf.open(art_pdf) as doc:
+        a_txt = "".join(p.get_text() for p in doc)
+    assert a_txt.count("Answer Key") == 2
+    assert a_txt.count("[Q1.] A") >= 2
+
+
+
