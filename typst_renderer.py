@@ -171,6 +171,7 @@ class TypstMasterRenderer:
         typography_profile: Optional[Any] = None,
         proof_mode: bool = False,
         normalize_whitespace: bool = False,
+        mcq_mode: Optional[str] = None,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
@@ -187,6 +188,10 @@ class TypstMasterRenderer:
             if layout_state is not None
             else "",
         }
+        if mcq_mode in ("practice", "end_key"):
+            sys_inputs["mcq_mode"] = mcq_mode
+        elif mcq_mode is not None and mcq_mode != "keyed":
+            raise ValueError(f"Unknown mcq_mode {mcq_mode!r}; expected 'keyed', 'practice', or 'end_key'")
         has_te = manifest_has_telugu(manifest) if typography_profile is not None else False
         conjunct_count = (
             count_dense_telugu_conjuncts(manifest)
@@ -409,6 +414,7 @@ class TypstMasterRenderer:
                     color_tokens=color_tokens, typography_profile=typography_profile,
                     proof_mode=proof_mode,
                     normalize_whitespace=normalize_whitespace,
+                    mcq_mode=mcq_mode,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")

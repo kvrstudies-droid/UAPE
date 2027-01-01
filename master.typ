@@ -60,6 +60,12 @@
   (:)
 }
 
+#let mcq-mode = if "mcq_mode" in sys.inputs and sys.inputs.mcq_mode != "" {
+  sys.inputs.mcq_mode
+} else {
+  "keyed"
+}
+
 #let tok(key, fallback) = {
   if key in color-tokens and color-tokens.at(key) != none {
     rgb(color-tokens.at(key))
@@ -482,9 +488,88 @@
   } else if block.type == "mcq" {
     let usable-h = if has-ade and "geometry" in ade-plan { float(ade-plan.geometry.usable_h_pt) } else { 700.0 }
     let budget-h = 0.65 * usable-h * 1pt
+    let spec = if "spec" in block and block.spec != none { block.spec } else { (:) }
+    let typology = if "typology" in block and block.typology != none { block.typology } else { none }
     let opt-items = block.options.map(opt => [#strong[#opt.label)] #render-spans(opt.content)])
     let core = [
-      #strong[\[#block.question_number.\]] #render-spans(block.stem)
+      #if "stimulus" in spec and spec.stimulus != none {
+        std.block(
+          width: 100%,
+          inset: (left: 8pt, y: 6pt, right: 8pt),
+          stroke: (left: 2pt + tok("accent", rgb("#0B57D0"))),
+          fill: tok("tint", rgb("#F8FAFC")),
+        )[
+          #text(size: 8.5pt, weight: "bold", fill: tok("accent", rgb("#0B57D0")))[#upper(spec.stimulus.at("mode", default: "Stimulus"))]
+          #linebreak()
+          #spec.stimulus.at("body", default: "")
+        ]
+        v(4pt, weak: true)
+      }
+      #strong[\[#block.question_number.\]] #if typology != none and "display_label" in spec {
+        text(size: 8pt, fill: tok("muted", rgb("#475569")))[\[#{spec.display_label}#if "select_n" in spec { " · Select " + str(spec.select_n) }\] ]
+      }#render-spans(block.stem)
+      #if "statements" in spec and spec.statements.len() > 0 {
+        v(4pt, weak: true)
+        pad(left: 8pt)[
+          #for st in spec.statements [
+            #strong[#st.label:] #st.text
+            #v(2pt, weak: true)
+          ]
+        ]
+      }
+      #if "left_items" in spec and "right_items" in spec {
+        v(4pt, weak: true)
+        let hdrs = spec.at("matrix_headers", default: ("List I", "List II"))
+        table(
+          columns: (1fr, 1fr),
+          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+          inset: 5pt,
+          table.header([#strong[#hdrs.at(0, default: "List I")]], [#strong[#hdrs.at(1, default: "List II")]]),
+          ..range(calc.max(spec.left_items.len(), spec.right_items.len())).map(k => (
+            [#spec.left_items.at(k, default: "")],
+            [#spec.right_items.at(k, default: "")],
+          )).flatten()
+        )
+      }
+      #if "matrix_rows" in spec and spec.matrix_rows.len() > 0 {
+        v(4pt, weak: true)
+        let hdrs = spec.at("matrix_headers", default: ())
+        let ncols = if hdrs.len() > 0 { hdrs.len() } else { spec.matrix_rows.at(0).len() }
+        table(
+          columns: (auto,) * ncols,
+          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+          inset: 5pt,
+          ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
+          ..spec.matrix_rows.flatten().map(c => [#c])
+        )
+      }
+      #if "sequence_items" in spec and spec.sequence_items.len() > 0 {
+        v(4pt, weak: true)
+        pad(left: 8pt)[
+          #for (idx-s, it-s) in spec.sequence_items.enumerate() [
+            #strong[#(idx-s + 1)).] #it-s #h(8pt)
+          ]
+        ]
+      }
+      #if "word_bank" in spec and spec.word_bank.len() > 0 {
+        v(4pt, weak: true)
+        std.block(inset: 6pt, stroke: 0.5pt + tok("line", rgb("#CBD5E1")), radius: 3pt)[
+          #strong[Word Bank:] #spec.word_bank.join("  |  ")
+        ]
+      }
+      #if "bowtie" in spec and spec.bowtie != none {
+        v(4pt, weak: true)
+        let bt = spec.bowtie
+        table(
+          columns: (1fr, 1fr, 1fr),
+          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+          inset: 6pt,
+          table.header([#strong[Actions to Take]], [#strong[Condition]], [#strong[Parameters to Monitor]]),
+          [#for a in bt.at("actions", default: ()) [- #a \ ]],
+          [#for c in bt.at("condition", default: ()) [- #c \ ]],
+          [#for p in bt.at("parameters", default: ()) [- #p \ ]],
+        )
+      }
       #if opt-items.len() > 0 {
         v(4pt, weak: true)
         layout(avail => context {
@@ -499,7 +584,7 @@
           grid(columns: cols, column-gutter: 8pt, row-gutter: 4pt, ..opt-items)
         })
       }
-      #if block.answers.len() > 0 {
+      #if mcq-mode == "keyed" and block.answers.len() > 0 {
         v(4pt, weak: true)
         text(weight: "bold", fill: tok("accent", rgb("#0B57D0")))[Ans: #block.answers.join(", ")]
       }
@@ -508,7 +593,7 @@
       let core-h = measure(width: avail.width, core).height
       std.block(width: 100%, breakable: core-h > budget-h)[#core]
     })
-    if block.explanation.len() > 0 {
+    if mcq-mode == "keyed" and block.explanation.len() > 0 {
       v(4pt, weak: true)
       pad(left: 10pt)[
         #for exp-para in block.explanation {
@@ -723,5 +808,24 @@
   } else {
     emit-probed-block(block, render-simple-block(block))
     idx += 1
+  }
+}
+
+#if mcq-mode == "end_key" {
+  let mcq-blocks = ordered-blocks.filter(b => b.type == "mcq" and b.answers.len() > 0)
+  if mcq-blocks.len() > 0 {
+    pagebreak(weak: true)
+    [== Answer Key]
+    v(6pt, weak: true)
+    for b in mcq-blocks [
+      #strong[\[#b.question_number.\]] #b.answers.join(", ")
+      #if b.explanation.len() > 0 {
+        [ — ]
+        for exp-para in b.explanation {
+          render-spans(exp-para)
+        }
+      }
+      #v(4pt, weak: true)
+    ]
   }
 }

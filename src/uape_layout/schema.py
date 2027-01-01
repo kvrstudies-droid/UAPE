@@ -1,4 +1,4 @@
-from typing import Annotated, List, Literal, Optional, Tuple, Union
+from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, Union
 
 from pydantic import BaseModel, Field, SerializerFunctionWrapHandler, model_serializer
 
@@ -136,12 +136,14 @@ class McqOption(BaseModel):
 
 class McqNode(BaseBlock):
     type: Literal["mcq"] = "mcq"
-    kind: Literal["single", "multi", "numerical"] = "single"
+    kind: Literal["single", "multi", "numerical", "composite"] = "single"
     question_number: str
     stem: List[InlineNode]
     options: List[McqOption] = Field(default_factory=list)
     answers: List[str] = Field(default_factory=list)
     explanation: List[List[InlineNode]] = Field(default_factory=list)
+    typology: Optional[str] = None
+    spec: Optional[Dict[str, Any]] = None
 
 
 class CalloutNode(BaseBlock):

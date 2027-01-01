@@ -313,6 +313,7 @@ def build_archival_book(
     color_tokens: Optional[Any] = None,
     layout_state: Optional[Dict[str, Any]] = None,
     typography_profile: Optional[Any] = None,
+    mcq_mode: Optional[str] = None,
 ) -> BookBuildResult:
     """
     Executes the full Stage 1 -> Stage 6 production build pipeline:
@@ -511,6 +512,7 @@ def build_archival_book(
         collect_probes=any(isinstance(block, (ImageNode, StemPlotNode)) for block in final_s3.manifest.blocks),
         color_tokens=_book_color_tokens,
         typography_profile=_book_typography_profile,
+        mcq_mode=mcq_mode,
     )
 
     for diag in final_compile.diagnostics:

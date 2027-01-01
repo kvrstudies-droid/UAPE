@@ -701,7 +701,10 @@ _CALLOUT_LEAD_RE = re.compile(
     re.IGNORECASE,
 )
 _SOURCE_RE = re.compile(r"^\s*Source\s*:\s*(.+)$", re.IGNORECASE)
-_MCQ_STEM_RE = re.compile(r"^\s*\[(Q\d+)\.\]\s*(.*)$")
+_MCQ_STEM_RE = re.compile(
+    r"^\s*\[(Q\d+)\.(?:\s*\|\s*([a-z0-9_=-]+(?:\s*,\s*[a-z0-9_=-]+)*))?\]\s*(.*)$",
+    re.IGNORECASE,
+)
 _MCQ_OPT_RE = re.compile(
     r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).])\s*(.*)$"
 )
@@ -711,6 +714,33 @@ _MCQ_ANS_RE = re.compile(
 )
 _MCQ_EXPL_RE = re.compile(r"^\s*(?:Explanation|Solution)\s*:\s*(.*)$", re.IGNORECASE)
 _NUMERIC_ANS_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?$")
+_NUMERIC_RANGE_RE = re.compile(
+    r"^\s*([-+]?\d+(?:\.\d+)?)\s*(?:\.\.|to|-)\s*([-+]?\d+(?:\.\d+)?)(?:\s+([^\s]+))?\s*$"
+)
+_NUMERIC_PM_RE = re.compile(
+    r"^\s*([-+]?\d+(?:\.\d+)?)\s*(?:\+/-|±)\s*([-+]?\d+(?:\.\d+)?)(?:\s+([^\s]+))?\s*$"
+)
+_MCQ_STMT_RE = re.compile(
+    r"^\s*(Assertion\s*\(A\)|Reason\s*\(R\)|Statement\s+(?:I+|V|X|\d+)|[IVX]+|[0-9]+)\s*[:.]\s*(.+)$",
+    re.IGNORECASE,
+)
+_MCQ_STIMULUS_RE = re.compile(
+    r"^\s*(Passage|Case|Stimulus|Trend|Diagram)\s*:\s*(.+)$",
+    re.IGNORECASE,
+)
+_MCQ_BOWTIE_RE = re.compile(
+    r"^\s*(Condition|Actions|Parameters)\s*:\s*(.+)$",
+    re.IGNORECASE,
+)
+_MCQ_SEQ_HDR_RE = re.compile(
+    r"^\s*(Order|Sequence|Chronology|Word\s*Bank|Options\s*Bank)\s*:\s*(.*)$",
+    re.IGNORECASE,
+)
+_MCQ_NEG_STEM_RE = re.compile(r"\b(?:NOT|EXCEPT|INCORRECT|FALSE)\b")
+_MCQ_SELECT_N_RE = re.compile(r"\bselect\s+(?:any\s+|exactly\s+)?(\d+)\b", re.IGNORECASE)
+_MCQ_DROPDOWN_RE = re.compile(r"\{\{([^}|]+\|[^}]+)\}\}")
+_MCQ_BLANK_RE = re.compile(r"(\{\{blank\}\}|_{4,})")
+_MCQ_HIGHLIGHT_RE = re.compile(r"==([^=]+)==")
 _PROMO_HEADING_KEYWORDS = (
     "follow",
     "subscribe",
@@ -850,15 +880,142 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
             i += 1
             continue
 
-        # 2. MCQ composite block ([Q<n>.] ...)
+        # 2. MCQ composite block ([Q<n>.] or [Q<n>. | typology])
         if isinstance(blk, ParagraphNode):
             stem_plain = _spans_plain_text(blk.spans)
             m_stem = _MCQ_STEM_RE.match(stem_plain)
             if m_stem:
+                from uape_layout.mcq_typologies import get_typology_spec, resolve_legacy_kind
+
                 q_num = m_stem.group(1)
-                prefix_len = len(m_stem.group(0)) - len(m_stem.group(2))
-                stem_spans = _strip_prefix_from_spans(blk.spans, prefix_len) or [TextSpan(text=m_stem.group(2))]
+                raw_tags = (m_stem.group(2) or "").strip()
+                stem_body_plain = m_stem.group(3)
+                prefix_len = len(m_stem.group(0)) - len(stem_body_plain)
+                stem_spans = _strip_prefix_from_spans(blk.spans, prefix_len) or [TextSpan(text=stem_body_plain)]
+
+                explicit_typology: Optional[str] = None
+                explicit_spec: Dict[str, Any] = {}
+                if raw_tags:
+                    for tag in [t.strip().lower() for t in raw_tags.split(",") if t.strip()]:
+                        if "=" in tag:
+                            k, v = tag.split("=", 1)
+                            k, v = k.strip(), v.strip()
+                            if k == "typology":
+                                explicit_typology = v
+                            elif k == "select_n" and v.isdigit():
+                                explicit_spec["select_n"] = int(v)
+                                explicit_typology = explicit_typology or "select_n"
+                            elif k == "unit":
+                                explicit_spec["unit"] = v
+                            elif k == "stimulus":
+                                explicit_spec["stimulus_mode"] = v
+                        else:
+                            explicit_typology = tag
+
                 j = i + 1
+                statements: List[Dict[str, str]] = []
+                bowtie_data: Dict[str, List[str]] = {}
+                sequence_items: List[str] = []
+                word_bank: List[str] = []
+                left_items: List[str] = []
+                right_items: List[str] = []
+                matrix_headers: List[str] = []
+                matrix_rows: List[List[str]] = []
+                stimulus_info: Optional[Dict[str, Any]] = None
+
+                # Consume structured sub-blocks between stem and options/Ans:
+                while j < n:
+                    nxt = blocks[j]
+                    if isinstance(nxt, ParagraphNode):
+                        p_plain = _spans_plain_text(nxt.spans).strip()
+                        if _MCQ_STEM_RE.match(p_plain) or _MCQ_ANS_RE.match(p_plain) or _SOURCE_RE.match(p_plain):
+                            break
+                        m_stim = _MCQ_STIMULUS_RE.match(p_plain)
+                        if m_stim:
+                            stimulus_info = {
+                                "mode": explicit_spec.pop("stimulus_mode", m_stim.group(1).lower()),
+                                "body": m_stim.group(2).strip(),
+                            }
+                            j += 1
+                            continue
+                        m_bt = _MCQ_BOWTIE_RE.match(p_plain)
+                        if m_bt:
+                            slot = m_bt.group(1).lower()
+                            vals = [x.strip() for x in m_bt.group(2).split(";") if x.strip()]
+                            if len(vals) == 1 and "," in vals[0]:
+                                vals = [x.strip() for x in vals[0].split(",") if x.strip()]
+                            bowtie_data[slot] = vals
+                            j += 1
+                            continue
+                        m_seq = _MCQ_SEQ_HDR_RE.match(p_plain)
+                        if m_seq:
+                            hdr_kind = m_seq.group(1).lower()
+                            inline_vals = [x.strip() for x in m_seq.group(2).split(",") if x.strip()]
+                            if "bank" in hdr_kind:
+                                word_bank.extend(inline_vals)
+                            else:
+                                sequence_items.extend(inline_vals)
+                            j += 1
+                            if j < n and isinstance(blocks[j], ListNode) and not _parse_mcq_options(blocks[j]):
+                                list_vals = [_spans_plain_text(it).strip() for it in blocks[j].items]
+                                if "bank" in hdr_kind:
+                                    word_bank.extend(list_vals)
+                                else:
+                                    sequence_items.extend(list_vals)
+                                j += 1
+                            continue
+                        m_stmt = _MCQ_STMT_RE.match(p_plain)
+                        if m_stmt:
+                            statements.append({"label": m_stmt.group(1).strip(), "text": m_stmt.group(2).strip()})
+                            j += 1
+                            continue
+                        break
+                    elif isinstance(nxt, TableNode):
+                        def _cell_text(cell: Any) -> str:
+                            if hasattr(cell, "spans"):
+                                return _spans_plain_text(cell.spans).strip()
+                            return str(cell).strip()
+
+                        if len(nxt.headers) == 2:
+                            left_items = [_cell_text(r[0]) if len(r) > 0 else "" for r in nxt.rows]
+                            right_items = [_cell_text(r[1]) if len(r) > 1 else "" for r in nxt.rows]
+                            matrix_headers = [_cell_text(h) for h in nxt.headers]
+                        else:
+                            matrix_headers = [_cell_text(h) for h in nxt.headers]
+                            matrix_rows = [[_cell_text(c) for c in r] for r in nxt.rows]
+                        j += 1
+                        continue
+                    elif isinstance(nxt, ListNode):
+                        if (
+                            explicit_typology in ("multi_statement", "complex_k", "multiple_tf")
+                            and not statements
+                            and j + 1 < n
+                            and isinstance(blocks[j + 1], ListNode)
+                        ):
+                            statements = [
+                                {"label": str(idx_s + 1), "text": _spans_plain_text(it).strip()}
+                                for idx_s, it in enumerate(nxt.items)
+                            ]
+                            j += 1
+                            continue
+                        parsed_peek = _parse_mcq_options(nxt)
+                        if parsed_peek:
+                            break
+                        if explicit_typology in ("order_sequence", "associate_pair") and not sequence_items:
+                            sequence_items = [_spans_plain_text(it).strip() for it in nxt.items]
+                            j += 1
+                            continue
+                        if explicit_typology in ("multi_statement", "complex_k", "multiple_tf") and not statements:
+                            statements = [
+                                {"label": str(idx_s + 1), "text": _spans_plain_text(it).strip()}
+                                for idx_s, it in enumerate(nxt.items)
+                            ]
+                            j += 1
+                            continue
+                        break
+                    else:
+                        break
+
                 options: List[McqOption] = []
                 if j < n and isinstance(blocks[j], ListNode):
                     parsed_opts = _parse_mcq_options(blocks[j])
@@ -897,12 +1054,120 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                             explanation.append(list(blocks[j].spans))
                         j += 1
 
-                if not options and len(answers) == 1 and _NUMERIC_ANS_RE.match(answers[0]):
-                    mcq_kind = "numerical"
-                elif len(answers) > 1:
-                    mcq_kind = "multi"
+                # Build structured spec only when typology features are present
+                spec: Dict[str, Any] = dict(explicit_spec)
+                if stimulus_info:
+                    spec["stimulus"] = stimulus_info
+                if statements:
+                    spec["statements"] = statements
+                if bowtie_data:
+                    spec["bowtie"] = bowtie_data
+                if sequence_items:
+                    spec["sequence_items"] = sequence_items
+                if word_bank:
+                    spec["word_bank"] = word_bank
+                if left_items or right_items:
+                    spec["left_items"] = left_items
+                    spec["right_items"] = right_items
+                    if matrix_headers:
+                        spec["matrix_headers"] = matrix_headers
+                elif matrix_rows:
+                    spec["matrix_headers"] = matrix_headers
+                    spec["matrix_rows"] = matrix_rows
+
+                dropdowns = _MCQ_DROPDOWN_RE.findall(stem_body_plain)
+                blanks = _MCQ_BLANK_RE.findall(stem_body_plain)
+                highlights = _MCQ_HIGHLIGHT_RE.findall(stem_body_plain)
+                if dropdowns:
+                    spec["dropdowns"] = [[o.strip() for o in d.split("|")] for d in dropdowns]
+                if blanks:
+                    spec["blanks"] = len(blanks)
+                if highlights:
+                    spec["highlights"] = highlights
+
+                if dropdowns or blanks:
+                    formatted_spans: List[InlineNode] = []
+                    for sp in stem_spans:
+                        if getattr(sp, "kind", None) == "text":
+                            txt = sp.text
+                            txt = _MCQ_BLANK_RE.sub("________", txt)
+                            txt = _MCQ_DROPDOWN_RE.sub(
+                                lambda m: "[" + " / ".join(o.strip() for o in m.group(1).split("|")) + "]",
+                                txt,
+                            )
+                            formatted_spans.append(sp.model_copy(update={"text": txt}))
+                        else:
+                            formatted_spans.append(sp)
+                    stem_spans = formatted_spans
+
+                # Detect numerical range / tolerance
+                if not options and len(answers) == 1:
+                    m_rng = _NUMERIC_RANGE_RE.match(answers[0])
+                    m_pm = _NUMERIC_PM_RE.match(answers[0])
+                    if m_rng:
+                        spec["num_min"] = float(m_rng.group(1))
+                        spec["num_max"] = float(m_rng.group(2))
+                        if m_rng.group(3):
+                            spec["unit"] = m_rng.group(3)
+                    elif m_pm:
+                        center, tol = float(m_pm.group(1)), float(m_pm.group(2))
+                        spec["num_min"] = round(center - tol, 6)
+                        spec["num_max"] = round(center + tol, 6)
+                        if m_pm.group(3):
+                            spec["unit"] = m_pm.group(3)
+
+                # Detect Select-N or Negative-Stem cues
+                m_seln = _MCQ_SELECT_N_RE.search(stem_body_plain)
+                if m_seln and "select_n" not in spec:
+                    spec["select_n"] = int(m_seln.group(1))
+                if _MCQ_NEG_STEM_RE.search(stem_body_plain):
+                    spec["negative_cue"] = True
+
+                # Infer typology if not explicitly tagged (leave None for classic single/multi/numerical)
+                typology = explicit_typology
+                if typology is None:
+                    if bowtie_data:
+                        typology = "bowtie"
+                    elif "num_min" in spec and "num_max" in spec:
+                        typology = "numerical_range"
+                    elif dropdowns:
+                        typology = "cloze_dropdown"
+                    elif blanks:
+                        typology = "cloze_blank"
+                    elif highlights:
+                        typology = "highlight_text"
+                    elif sequence_items:
+                        typology = "order_sequence"
+                    elif left_items and right_items:
+                        typology = "match_list"
+                    elif matrix_rows:
+                        typology = "matrix_match"
+                    elif statements:
+                        labels_low = " ".join(s["label"].lower() for s in statements)
+                        if "assertion" in labels_low and "reason" in labels_low:
+                            typology = "assertion_reason"
+                        elif len(statements) == 2:
+                            typology = "statement_pair"
+                        else:
+                            typology = "multi_statement"
+                    elif "select_n" in spec and options:
+                        typology = "select_n"
+                    elif spec.get("negative_cue") and options:
+                        typology = "negative_stem"
+
+                if typology is not None:
+                    tspec = get_typology_spec(typology)
+                    if tspec is not None:
+                        spec.setdefault("family", tspec.family)
+                        spec.setdefault("display_label", tspec.display_label)
+                    mcq_kind = resolve_legacy_kind(typology)
                 else:
-                    mcq_kind = "single"
+                    if not options and len(answers) == 1 and _NUMERIC_ANS_RE.match(answers[0]):
+                        mcq_kind = "numerical"
+                    elif len(answers) > 1:
+                        mcq_kind = "multi"
+                    else:
+                        mcq_kind = "single"
 
                 mcq_node = McqNode(
                     id=blk.id.replace("par_", "mcq_", 1),
@@ -913,6 +1178,8 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                     options=options,
                     answers=answers,
                     explanation=explanation,
+                    typology=typology,
+                    spec=spec or None,
                 )
                 validate_mcq(mcq_node)
                 out.append(mcq_node)

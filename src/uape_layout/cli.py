@@ -105,6 +105,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Opt-in unified whitespace normalization across Markdown/IR and PDF blocks.",
     )
     ap.add_argument(
+        "--mcq-mode",
+        choices=["keyed", "practice", "end_key"],
+        default="keyed",
+        help="MCQ rendering mode: keyed (inline answers), practice (student worksheet), or end_key (consolidated end key).",
+    )
+    ap.add_argument(
         "--media-target",
         choices=["print", "digital"],
         default=None,
@@ -195,6 +201,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     media_target=args.media_target,
                     typography_profile=args.typography,
                     normalize_whitespace=args.normalize_whitespace,
+                    mcq_mode=args.mcq_mode if args.mcq_mode != "keyed" else None,
                 )
 
                 if not report_dict.get("passed", False):
