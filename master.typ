@@ -66,6 +66,8 @@
   "keyed"
 }
 
+#show heading: set block(sticky: true)
+
 #let tok(key, fallback) = {
   if key in color-tokens and color-tokens.at(key) != none {
     rgb(color-tokens.at(key))
@@ -501,7 +503,7 @@
         )[
           #text(size: 8.5pt, weight: "bold", fill: tok("accent", rgb("#0B57D0")))[#upper(spec.stimulus.at("mode", default: "Stimulus"))]
           #linebreak()
-          #spec.stimulus.at("body", default: "")
+          #if "spans" in spec.stimulus { render-spans(spec.stimulus.spans) } else { spec.stimulus.at("body", default: "") }
         ]
         v(4pt, weak: true)
       }
@@ -512,7 +514,7 @@
         v(4pt, weak: true)
         pad(left: 8pt)[
           #for st in spec.statements [
-            #strong[#st.label:] #st.text
+            #strong[#st.label:] #if "spans" in st { render-spans(st.spans) } else { st.text }
             #v(2pt, weak: true)
           ]
         ]
