@@ -215,7 +215,7 @@
     body
   }
 } else if page-preset == "a6" {
-  set page(paper: "a6", margin: (top: 10mm, bottom: 10mm, left: 9mm, right: 9mm))
+  set page(paper: "a6", margin: (top: 14mm, bottom: 14mm, left: 9mm, right: 9mm))
   set text(size: 9.5pt)
   body
 } else if page-preset == "letter" {
@@ -510,80 +510,143 @@
       #strong[\[#block.question_number.\]] #if typology != none and "display_label" in spec {
         text(size: 8pt, fill: tok("muted", rgb("#475569")))[\[#{spec.display_label}#if "select_n" in spec { " · Select " + str(spec.select_n) }\] ]
       }#render-spans(block.stem)
+      #if "stem_blocks" in spec and spec.stem_blocks.len() > 0 {
+        for sb in spec.stem_blocks {
+          v(3pt, weak: true)
+          if sb.type == "paragraph" {
+            render-spans(sb.spans)
+          } else if sb.type == "list" {
+            pad(left: 10pt)[
+              #for (idx-l, it-l) in sb.items.enumerate() [
+                #if sb.at("ordered", default: false) [#strong[#(idx-l + 1).] ] else [• ]
+                #render-spans(it-l)
+                #v(2pt, weak: true)
+              ]
+            ]
+          } else if sb.type == "table" {
+            let hdrs = sb.at("headers", default: ())
+            let rows = sb.at("rows", default: ())
+            let ncols = if hdrs.len() > 0 { hdrs.len() } else if rows.len() > 0 { rows.at(0).len() } else { 1 }
+            layout(avail => {
+              let narrow = avail.width.pt() < 320
+              let t-cols = if narrow and ncols >= 3 { (1fr,) * ncols } else { (auto,) * ncols }
+              set text(size: if narrow { 0.9em } else { 1em })
+              table(
+                columns: t-cols,
+                stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+                inset: if narrow { 3.5pt } else { 5pt },
+                ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
+                ..rows.flatten().map(c => [#c])
+              )
+            })
+          } else if sb.type == "image" {
+            layout(avail => {
+              let img-w = calc.min(float(sb.at("width_pt", default: 320.0)) * 1pt, avail.width)
+              figure(
+                image(sb.asset_rel_path, width: img-w),
+                caption: if sb.at("caption", default: none) != none [#sb.caption],
+              )
+            })
+          }
+        }
+      }
       #if "statements" in spec and spec.statements.len() > 0 {
-        v(4pt, weak: true)
-        pad(left: 8pt)[
+        v(0.35em, weak: true)
+        pad(left: 0.7em)[
           #for st in spec.statements [
             #strong[#st.label:] #if "spans" in st { render-spans(st.spans) } else { st.text }
-            #v(2pt, weak: true)
+            #v(0.18em, weak: true)
           ]
         ]
       }
       #if "left_items" in spec and "right_items" in spec {
-        v(4pt, weak: true)
+        v(0.35em, weak: true)
         let hdrs = spec.at("matrix_headers", default: ("List I", "List II"))
-        table(
-          columns: (1fr, 1fr),
-          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
-          inset: 5pt,
-          table.header([#strong[#hdrs.at(0, default: "List I")]], [#strong[#hdrs.at(1, default: "List II")]]),
-          ..range(calc.max(spec.left_items.len(), spec.right_items.len())).map(k => (
-            [#spec.left_items.at(k, default: "")],
-            [#spec.right_items.at(k, default: "")],
-          )).flatten()
-        )
+        layout(avail => {
+          let narrow = avail.width.pt() < 320
+          set text(size: if narrow { 0.9em } else { 1em })
+          table(
+            columns: (1fr, 1fr),
+            stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+            inset: if narrow { 3.5pt } else { 5pt },
+            table.header([#strong[#hdrs.at(0, default: "List I")]], [#strong[#hdrs.at(1, default: "List II")]]),
+            ..range(calc.max(spec.left_items.len(), spec.right_items.len())).map(k => (
+              [#spec.left_items.at(k, default: "")],
+              [#spec.right_items.at(k, default: "")],
+            )).flatten()
+          )
+        })
       }
       #if "matrix_rows" in spec and spec.matrix_rows.len() > 0 {
-        v(4pt, weak: true)
+        v(0.35em, weak: true)
         let hdrs = spec.at("matrix_headers", default: ())
         let ncols = if hdrs.len() > 0 { hdrs.len() } else { spec.matrix_rows.at(0).len() }
-        table(
-          columns: (auto,) * ncols,
-          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
-          inset: 5pt,
-          ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
-          ..spec.matrix_rows.flatten().map(c => [#c])
-        )
+        layout(avail => {
+          let narrow = avail.width.pt() < 320
+          let t-cols = if narrow and ncols >= 3 { (1fr,) * ncols } else { (auto,) * ncols }
+          set text(size: if narrow { 0.9em } else { 1em })
+          table(
+            columns: t-cols,
+            stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+            inset: if narrow { 3.5pt } else { 5pt },
+            ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
+            ..spec.matrix_rows.flatten().map(c => [#c])
+          )
+        })
       }
       #if "sequence_items" in spec and spec.sequence_items.len() > 0 {
-        v(4pt, weak: true)
-        pad(left: 8pt)[
+        v(0.35em, weak: true)
+        pad(left: 0.7em)[
           #for (idx-s, it-s) in spec.sequence_items.enumerate() [
-            #strong[#(idx-s + 1)).] #it-s #h(8pt)
+            #strong[#(idx-s + 1)).] #it-s #h(0.7em)
           ]
         ]
       }
       #if "word_bank" in spec and spec.word_bank.len() > 0 {
-        v(4pt, weak: true)
-        std.block(inset: 6pt, stroke: 0.5pt + tok("line", rgb("#CBD5E1")), radius: 3pt)[
+        v(0.35em, weak: true)
+        std.block(inset: 0.5em, stroke: 0.5pt + tok("line", rgb("#CBD5E1")), radius: 3pt)[
           #strong[Word Bank:] #spec.word_bank.join("  |  ")
         ]
       }
       #if "bowtie" in spec and spec.bowtie != none {
-        v(4pt, weak: true)
+        v(0.35em, weak: true)
         let bt = spec.bowtie
-        table(
-          columns: (1fr, 1fr, 1fr),
-          stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
-          inset: 6pt,
-          table.header([#strong[Actions to Take]], [#strong[Condition]], [#strong[Parameters to Monitor]]),
-          [#for a in bt.at("actions", default: ()) [- #a \ ]],
-          [#for c in bt.at("condition", default: ()) [- #c \ ]],
-          [#for p in bt.at("parameters", default: ()) [- #p \ ]],
-        )
+        layout(avail => {
+          let narrow = avail.width.pt() < 320
+          if narrow {
+            table(
+              columns: (1fr,),
+              stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+              inset: 4pt,
+              [#strong[Actions to Take] \ #for a in bt.at("actions", default: ()) [- #a \ ]],
+              [#strong[Condition] \ #for c in bt.at("condition", default: ()) [- #c \ ]],
+              [#strong[Parameters to Monitor] \ #for p in bt.at("parameters", default: ()) [- #p \ ]],
+            )
+          } else {
+            table(
+              columns: (1fr, 1fr, 1fr),
+              stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+              inset: 6pt,
+              table.header([#strong[Actions to Take]], [#strong[Condition]], [#strong[Parameters to Monitor]]),
+              [#for a in bt.at("actions", default: ()) [- #a \ ]],
+              [#for c in bt.at("condition", default: ()) [- #c \ ]],
+              [#for p in bt.at("parameters", default: ()) [- #p \ ]],
+            )
+          }
+        })
       }
       #if opt-items.len() > 0 {
-        v(4pt, weak: true)
+        v(0.35em, weak: true)
         layout(avail => context {
           let max-w = calc.max(..opt-items.map(it => measure(it).width.pt()))
-          let cols = if page-preset != "mobile" and max-w <= avail.width.pt() * 0.22 and opt-items.len() >= 4 {
+          let cols = if avail.width.pt() >= 320 and max-w <= avail.width.pt() * 0.21 and opt-items.len() >= 4 {
             (1fr, 1fr, 1fr, 1fr)
-          } else if page-preset != "mobile" and max-w <= avail.width.pt() * 0.46 and opt-items.len() >= 2 {
+          } else if max-w <= avail.width.pt() * 0.44 and opt-items.len() >= 2 {
             (1fr, 1fr)
           } else {
             (1fr,)
           }
-          grid(columns: cols, column-gutter: 8pt, row-gutter: 4pt, ..opt-items)
+          grid(columns: cols, column-gutter: 0.7em, row-gutter: 0.35em, ..opt-items)
         })
       }
       #if mcq-mode == "keyed" and block.answers.len() > 0 {
@@ -658,7 +721,7 @@
     pagebreak(weak: true)
   }
 
-  layout(avail => context {
+  let inner = layout(avail => context {
     let pos = here().position()
     let m = measure(width: avail.width, rendered)
     let caption-height = if "caption" in block and block.caption != none {
@@ -681,6 +744,11 @@
       #rendered
     ]
   })
+  if has-ade and block.type == "heading" {
+    std.block(sticky: true, breakable: false)[#inner]
+  } else {
+    inner
+  }
   v(gap-after * 1pt, weak: true)
 }
 
@@ -696,9 +764,48 @@
   raw-blocks
 }
 
+#let span-plain-text(spans) = {
+  spans.map(sp => {
+    if "text" in sp { sp.text } else if "latex" in sp { sp.latex } else { "" }
+  }).join("")
+}
+
+#let render-answer-key(mcqs, title-text: "Answer Key") = {
+  if mcqs.len() > 0 {
+    v(0.8em, weak: true)
+    std.block(
+      width: 100%,
+      inset: 0.7em,
+      stroke: 0.5pt + tok("line", rgb("#CBD5E1")),
+      fill: tok("tint", rgb("#F8FAFC")),
+      radius: 4pt,
+    )[
+      #strong[#title-text]
+      #v(0.35em, weak: true)
+      #for b in mcqs [
+        #strong[\[#b.question_number.\]] #b.answers.join(", ")
+        #if b.explanation.len() > 0 [
+          — #for exp-para in b.explanation { render-spans(exp-para); [ ] }
+        ]
+        #v(0.25em, weak: true)
+      ]
+    ]
+    v(0.8em, weak: true)
+  }
+}
+
+#let article-mcqs = ()
 #let idx = 0
 #while idx < ordered-blocks.len() {
   let block = ordered-blocks.at(idx)
+
+  if mcq-mode == "article_key" and block.type == "heading" and int(block.level) == 1 and article-mcqs.len() > 0 {
+    render-answer-key(article-mcqs, title-text: "Answer Key")
+    article-mcqs = ()
+  }
+  if mcq-mode == "article_key" and block.type == "mcq" and block.answers.len() > 0 {
+    article-mcqs.push(block)
+  }
 
   if block.type == "diagnostic" and "reader_visible" in block and not block.reader_visible {
     idx += 1
@@ -813,21 +920,46 @@
   }
 }
 
+#if mcq-mode == "article_key" and article-mcqs.len() > 0 {
+  render-answer-key(article-mcqs, title-text: "Answer Key")
+}
+
 #if mcq-mode == "end_key" {
-  let mcq-blocks = ordered-blocks.filter(b => b.type == "mcq" and b.answers.len() > 0)
-  if mcq-blocks.len() > 0 {
+  let groups = ()
+  let cur-title = none
+  let cur-mcqs = ()
+  for b in ordered-blocks {
+    if b.type == "heading" and int(b.level) <= 2 {
+      if cur-mcqs.len() > 0 {
+        groups.push((title: cur-title, mcqs: cur-mcqs))
+        cur-mcqs = ()
+      }
+      cur-title = span-plain-text(b.spans)
+    } else if b.type == "mcq" and b.answers.len() > 0 {
+      cur-mcqs.push(b)
+    }
+  }
+  if cur-mcqs.len() > 0 {
+    groups.push((title: cur-title, mcqs: cur-mcqs))
+  }
+  if groups.len() > 0 {
     pagebreak(weak: true)
     [== Answer Key]
-    v(6pt, weak: true)
-    for b in mcq-blocks [
-      #strong[\[#b.question_number.\]] #b.answers.join(", ")
-      #if b.explanation.len() > 0 {
-        [ — ]
-        for exp-para in b.explanation {
-          render-spans(exp-para)
-        }
-      }
-      #v(4pt, weak: true)
+    v(0.4em, weak: true)
+    let multi-group = groups.len() > 1
+    for grp in groups [
+      #if multi-group and grp.title != none [
+        #v(0.35em, weak: true)
+        #strong[#grp.title]
+        #v(0.2em, weak: true)
+      ]
+      #for b in grp.mcqs [
+        #strong[\[#b.question_number.\]] #b.answers.join(", ")
+        #if b.explanation.len() > 0 [
+          — #for exp-para in b.explanation { render-spans(exp-para); [ ] }
+        ]
+        #v(0.25em, weak: true)
+      ]
     ]
   }
 }

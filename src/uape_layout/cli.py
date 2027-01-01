@@ -106,9 +106,15 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument(
         "--mcq-mode",
-        choices=["keyed", "practice", "end_key"],
+        choices=["keyed", "practice", "end_key", "article_key"],
         default="keyed",
-        help="MCQ rendering mode: keyed (inline answers), practice (student worksheet), or end_key (consolidated end key).",
+        help="MCQ rendering mode: keyed (inline), practice (blank), end_key (after last question), or article_key (per-article).",
+    )
+    ap.add_argument(
+        "--mcq-numbering",
+        choices=["auto", "continuous", "preserve"],
+        default="auto",
+        help="Question numbering across imported files: auto (unify to Q1..QN when duplicates exist), continuous (always Q1..QN), or preserve.",
     )
     ap.add_argument(
         "--media-target",
@@ -202,6 +208,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     typography_profile=args.typography,
                     normalize_whitespace=args.normalize_whitespace,
                     mcq_mode=args.mcq_mode if args.mcq_mode != "keyed" else None,
+                    mcq_numbering=args.mcq_numbering,
                 )
 
                 if not report_dict.get("passed", False):

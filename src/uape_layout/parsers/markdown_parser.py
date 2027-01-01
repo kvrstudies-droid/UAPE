@@ -708,11 +708,14 @@ _MCQ_STEM_RE = re.compile(
 _MCQ_OPT_RE = re.compile(
     r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).])\s*(.*)$"
 )
+_MCQ_PARA_OPT_RE = re.compile(
+    r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)\))\s*(.*)$"
+)
 _MCQ_ANS_RE = re.compile(
-    r"^\s*(?:Ans|Answer|Correct\s+Answer|సమాధానం)\s*:\s*(.+)$",
+    r"^\s*(?:Ans|Answer|Correct\s+Answer|సరైన\s+సమాధానం|సమాధానం)\s*:\s*(.+)$",
     re.IGNORECASE,
 )
-_MCQ_EXPL_RE = re.compile(r"^\s*(?:Explanation|Solution)\s*:\s*(.*)$", re.IGNORECASE)
+_MCQ_EXPL_RE = re.compile(r"^\s*(?:Explanation|Solution|వివరణ)\s*:\s*(.*)$", re.IGNORECASE)
 _NUMERIC_ANS_RE = re.compile(r"^[-+]?\d+(?:\.\d+)?$")
 _NUMERIC_RANGE_RE = re.compile(
     r"^\s*([-+]?\d+(?:\.\d+)?)\s*(?:\.\.|to|-)\s*([-+]?\d+(?:\.\d+)?)(?:\s+([^\s]+))?\s*$"
@@ -922,13 +925,40 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                 matrix_headers: List[str] = []
                 matrix_rows: List[List[str]] = []
                 stimulus_info: Optional[Dict[str, Any]] = None
+                stem_blocks: List[Dict[str, Any]] = []
 
-                # Consume structured sub-blocks between stem and options/Ans:
+                def _has_later_options(idx_start: int) -> bool:
+                    k = idx_start
+                    while k < n:
+                        cand = blocks[k]
+                        if isinstance(cand, ListNode):
+                            return bool(_parse_mcq_options(cand))
+                        if isinstance(cand, ParagraphNode):
+                            c_plain = _spans_plain_text(cand.spans).strip()
+                            if _MCQ_PARA_OPT_RE.match(c_plain):
+                                return True
+                            if _MCQ_STEM_RE.match(c_plain) or _MCQ_ANS_RE.match(c_plain) or _SOURCE_RE.match(c_plain):
+                                return False
+                            k += 1
+                            continue
+                        if isinstance(cand, (TableNode, ImageNode)):
+                            k += 1
+                            continue
+                        return False
+                    return False
+
+                # Universal stem-to-option rule: consume all stem blocks until the first option, Ans:, next [Q<n>.], heading, or source.
                 while j < n:
                     nxt = blocks[j]
                     if isinstance(nxt, ParagraphNode):
                         p_plain = _spans_plain_text(nxt.spans).strip()
-                        if _MCQ_STEM_RE.match(p_plain) or _MCQ_ANS_RE.match(p_plain) or _SOURCE_RE.match(p_plain):
+                        if (
+                            _MCQ_STEM_RE.match(p_plain)
+                            or _MCQ_ANS_RE.match(p_plain)
+                            or _MCQ_PARA_OPT_RE.match(p_plain)
+                            or _SOURCE_RE.match(p_plain)
+                            or _match_callout(nxt.spans)
+                        ):
                             break
                         m_stim = _MCQ_STIMULUS_RE.match(p_plain)
                         if m_stim:
@@ -978,33 +1008,53 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                             })
                             j += 1
                             continue
-                        break
+                        # General stem paragraph (e.g. subject line, passage, question prompt, series)
+                        stem_blocks.append({
+                            "type": "paragraph",
+                            "spans": [s.model_dump() for s in nxt.spans],
+                        })
+                        j += 1
+                        continue
                     elif isinstance(nxt, TableNode):
                         def _cell_text(cell: Any) -> str:
                             if hasattr(cell, "spans"):
                                 return _spans_plain_text(cell.spans).strip()
                             return str(cell).strip()
 
-                        if len(nxt.headers) == 2:
+                        if len(nxt.headers) == 2 and not stem_blocks:
                             left_items = [_cell_text(r[0]) if len(r) > 0 else "" for r in nxt.rows]
                             right_items = [_cell_text(r[1]) if len(r) > 1 else "" for r in nxt.rows]
                             matrix_headers = [_cell_text(h) for h in nxt.headers]
-                        else:
+                        elif explicit_typology in ("multiple_tf", "matrix_match", "matrix_choice", "matrix_response", "multi_response_group"):
                             matrix_headers = [_cell_text(h) for h in nxt.headers]
                             matrix_rows = [[_cell_text(c) for c in r] for r in nxt.rows]
+                        else:
+                            stem_blocks.append({
+                                "type": "table",
+                                "headers": [_cell_text(h) for h in nxt.headers],
+                                "rows": [[_cell_text(c) for c in r] for r in nxt.rows],
+                            })
                         j += 1
                         continue
                     elif isinstance(nxt, ListNode):
                         if (
                             explicit_typology in ("multi_statement", "complex_k", "multiple_tf")
                             and not statements
-                            and j + 1 < n
-                            and isinstance(blocks[j + 1], ListNode)
+                            and _has_later_options(j + 1)
                         ):
                             statements = [
                                 {"label": str(idx_s + 1), "text": _spans_plain_text(it).strip()}
                                 for idx_s, it in enumerate(nxt.items)
                             ]
+                            j += 1
+                            continue
+                        # If this list is followed by the real options (e.g. 1..4 statements before A..D options), treat as stem list
+                        if nxt.ordered and _has_later_options(j + 1):
+                            stem_blocks.append({
+                                "type": "list",
+                                "ordered": True,
+                                "items": [[s.model_dump() for s in it] for it in nxt.items],
+                            })
                             j += 1
                             continue
                         parsed_peek = _parse_mcq_options(nxt)
@@ -1021,7 +1071,22 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                             ]
                             j += 1
                             continue
-                        break
+                        stem_blocks.append({
+                            "type": "list",
+                            "ordered": bool(nxt.ordered),
+                            "items": [[s.model_dump() for s in it] for it in nxt.items],
+                        })
+                        j += 1
+                        continue
+                    elif isinstance(nxt, ImageNode) and _has_later_options(j + 1):
+                        stem_blocks.append({
+                            "type": "image",
+                            "asset_rel_path": nxt.asset_rel_path,
+                            "caption": nxt.caption,
+                            "width_pt": float(nxt.width_pt),
+                        })
+                        j += 1
+                        continue
                     else:
                         break
 
@@ -1031,6 +1096,37 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                     if parsed_opts:
                         options = parsed_opts
                         j += 1
+                elif j < n and isinstance(blocks[j], ParagraphNode):
+                    while j < n and isinstance(blocks[j], ParagraphNode):
+                        opt_plain = _spans_plain_text(blocks[j].spans)
+                        m_opt = _MCQ_PARA_OPT_RE.match(opt_plain)
+                        if not m_opt:
+                            break
+                        # Check if a single ParagraphNode contains multiple options separated by softbreaks (TextSpan(' '))
+                        blk_spans = list(blocks[j].spans)
+                        split_groups: List[List[InlineNode]] = [[]]
+                        for idx_sp, sp in enumerate(blk_spans):
+                            if (
+                                getattr(sp, "kind", None) == "text"
+                                and sp.text == " "
+                                and idx_sp + 1 < len(blk_spans)
+                                and getattr(blk_spans[idx_sp + 1], "kind", None) == "text"
+                                and _MCQ_PARA_OPT_RE.match(blk_spans[idx_sp + 1].text)
+                                and split_groups[-1]
+                            ):
+                                split_groups.append([])
+                                continue
+                            split_groups[-1].append(sp)
+
+                        for grp_spans in split_groups:
+                            grp_plain = _spans_plain_text(grp_spans)
+                            m_grp = _MCQ_PARA_OPT_RE.match(grp_plain)
+                            if m_grp:
+                                label = (m_grp.group(1) or m_grp.group(2) or "").strip()
+                                opt_prefix = len(m_grp.group(0)) - len(m_grp.group(3))
+                                opt_spans = _strip_prefix_from_spans(grp_spans, opt_prefix) or [TextSpan(text=m_grp.group(3).strip())]
+                                options.append(McqOption(label=label, content=opt_spans))
+                        j += 1
 
                 answers: List[str] = []
                 if j < n and isinstance(blocks[j], ParagraphNode):
@@ -1039,32 +1135,70 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                     if m_ans:
                         raw_ans = m_ans.group(1).strip()
                         if options:
-                            answers = [a.strip() for a in raw_ans.split(",") if a.strip()]
+                            opt_label_map = {o.label.strip().upper(): o.label.strip() for o in options if o.label.strip()}
+                            m_single_dec = re.match(
+                                r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).](?:\s+.*)?)\s*$",
+                                raw_ans,
+                            )
+                            if m_single_dec:
+                                cand_lbl = (m_single_dec.group(1) or m_single_dec.group(2) or "").strip()
+                                if cand_lbl.upper() in opt_label_map:
+                                    answers = [opt_label_map[cand_lbl.upper()]]
+                            if not answers:
+                                norm_answers: List[str] = []
+                                for tok in [a.strip() for a in raw_ans.split(",") if a.strip()]:
+                                    m_tok = re.match(
+                                        r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).](?:\s+.*)?)\s*$",
+                                        tok,
+                                    )
+                                    if m_tok:
+                                        lbl = (m_tok.group(1) or m_tok.group(2) or "").strip()
+                                        if lbl.upper() in opt_label_map:
+                                            norm_answers.append(opt_label_map[lbl.upper()])
+                                            continue
+                                    norm_answers.append(tok)
+                                answers = norm_answers
                         else:
                             answers = [raw_ans]
                         j += 1
 
                 explanation: List[List[InlineNode]] = []
-                if j < n and isinstance(blocks[j], ParagraphNode):
-                    exp_plain = _spans_plain_text(blocks[j].spans)
-                    is_other_construct = bool(
-                        _MCQ_STEM_RE.match(exp_plain)
-                        or _MCQ_ANS_RE.match(exp_plain)
-                        or _SOURCE_RE.match(exp_plain)
-                        or _match_callout(blocks[j].spans)
-                    )
-                    if answers and not is_other_construct:
+                while j < n and answers:
+                    exp_blk = blocks[j]
+                    if isinstance(exp_blk, ParagraphNode):
+                        exp_plain = _spans_plain_text(exp_blk.spans)
+                        is_other_construct = bool(
+                            _MCQ_STEM_RE.match(exp_plain)
+                            or _MCQ_ANS_RE.match(exp_plain)
+                            or _MCQ_PARA_OPT_RE.match(exp_plain)
+                            or _SOURCE_RE.match(exp_plain)
+                            or _match_callout(exp_blk.spans)
+                        )
+                        if is_other_construct:
+                            break
                         m_exp = _MCQ_EXPL_RE.match(exp_plain)
                         if m_exp:
                             exp_prefix = len(m_exp.group(0)) - len(m_exp.group(1))
-                            exp_spans = _strip_prefix_from_spans(blocks[j].spans, exp_prefix)
-                            explanation.append(exp_spans or [TextSpan(text=m_exp.group(1))])
+                            exp_spans = _strip_prefix_from_spans(exp_blk.spans, exp_prefix)
+                            if exp_spans:
+                                explanation.append(exp_spans)
+                            elif m_exp.group(1).strip():
+                                explanation.append([TextSpan(text=m_exp.group(1).strip())])
                         else:
-                            explanation.append(list(blocks[j].spans))
+                            explanation.append(list(exp_blk.spans))
                         j += 1
+                    elif isinstance(exp_blk, ListNode) and explanation:
+                        for idx_it, it in enumerate(exp_blk.items):
+                            prefix = f"{idx_it + 1}. " if exp_blk.ordered else "• "
+                            explanation.append([TextSpan(text=prefix), *list(it)])
+                        j += 1
+                    else:
+                        break
 
                 # Build structured spec only when typology features are present
                 spec: Dict[str, Any] = dict(explicit_spec)
+                if stem_blocks:
+                    spec["stem_blocks"] = stem_blocks
                 if stimulus_info:
                     spec["stimulus"] = stimulus_info
                 if statements:

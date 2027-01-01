@@ -186,3 +186,217 @@ Ans: 11.8..12.2 V
         end_text = "".join(p.get_text() for p in doc)
     assert "Answer Key" in end_text
     assert "[Q1.] A" in end_text
+
+
+def test_universal_stem_to_option_and_telugu_cues(tmp_path: Path) -> None:
+    md = """# తెలుగు పోటీ పరీక్షల నమూనా
+
+[Q1.] భారత రాజ్యాంగంలోని ప్రాథమిక హక్కులకు సంబంధించి క్రింది ప్రకటనలను పరిశీలించండి.
+
+సబ్జెక్టు: భారత రాజ్యాంగం
+
+1. సమానత్వపు హక్కు ప్రాథమిక హక్కులలో ఒకటి.
+2. స్వేచ్ఛా హక్కు ప్రాథమిక హక్కులలో ఒకటి.
+3. ఆస్తి హక్కు ప్రస్తుతం ప్రాథమిక హక్కుగా ఉంది.
+
+పై ప్రకటనలలో సరైనవి ఏవి?
+
+A) 1 మాత్రమే
+
+B) 1 మరియు 2 మాత్రమే
+
+C) 2 మరియు 3 మాత్రమే
+
+D) 1, 2 మరియు 3
+
+సరైన సమాధానం: B
+
+వివరణ: సమానత్వపు హక్కు, స్వేచ్ఛా హక్కు ప్రాథమిక హక్కులు.
+
+44వ రాజ్యాంగ సవరణ ద్వారా ఆస్తి హక్కు తొలగించబడింది.
+
+[Q2.] క్రింది సంఖ్యా శ్రేణిలో తరువాత వచ్చే సంఖ్యను గుర్తించండి.
+
+2, 6, 12, 20, 30, ____
+
+A) 36
+
+B) 40
+
+C) 42
+
+D) 44
+
+సరైన సమాధానం: C
+
+వివరణ: సంఖ్యల మధ్య తేడాలు: +4, +6, +8, +10.
+
+తరువాతి తేడా +12 కాబట్టి 30 + 12 = 42.
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+    mcqs = [b for b in blocks if isinstance(b, McqNode)]
+    assert len(mcqs) == 2
+    assert len(mcqs[0].options) == 4
+    assert mcqs[0].answers == ["B"]
+    assert len(mcqs[0].explanation) == 2
+    assert mcqs[0].spec and len(mcqs[0].spec["stem_blocks"]) == 3
+    assert mcqs[1].answers == ["C"]
+    assert len(mcqs[1].explanation) == 2
+
+    out_pdf = tmp_path / "telugu_21.pdf"
+    _, report = render_blocks_to_pdf(
+        blocks,
+        out_pdf,
+        title="తెలుగు MCQ పరీక్ష",
+        ade=True,
+        typography_profile="auto",
+        normalize_whitespace=True,
+    )
+    assert report["passed"] is True
+    with pymupdf.open(out_pdf) as doc:
+        txt = "".join(p.get_text() for p in doc)
+    assert "Ans: B" in txt
+    assert "Ans: C" in txt
+    assert "44వ" in txt
+    assert "30 + 12 = 42" in txt
+
+
+def test_decorated_answers_stem_image_and_list_explanation(tmp_path: Path) -> None:
+    root_dir = tmp_path / "typst_root"
+    assets_dir = root_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    svg_path = assets_dir / "fig.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#0B57D0"/></svg>',
+        encoding="utf-8",
+    )
+
+    md = """[Q1.] Match List I with List II:
+
+| List I | List II |
+|---|---|
+| 1. Godavari | a. Amarkantak |
+| 2. Krishna | b. Trimbakeshwar |
+
+A) 1-b, 2-c
+
+B) 1-b, 2-a
+
+సరైన సమాధానం: B) 1-b, 2-a
+
+వివరణ: Key steps:
+
+- Godavari originates at Trimbakeshwar.
+- Krishna originates at Mahabaleshwar.
+
+[Q2.] Identify the figure shown below:
+
+![Blue box](assets/fig.svg "Sample diagram")
+
+A) Blue rectangle
+
+B) Red circle
+
+Ans: (A)
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+    mcqs = [b for b in blocks if isinstance(b, McqNode)]
+    assert len(mcqs) == 2
+    assert mcqs[0].answers == ["B"]
+    assert len(mcqs[0].explanation) == 3
+    assert mcqs[1].answers == ["A"]
+    assert mcqs[1].spec and any(sb["type"] == "image" for sb in mcqs[1].spec["stem_blocks"])
+
+    out_pdf = tmp_path / "hardened.pdf"
+    _, report = render_blocks_to_pdf(
+        blocks,
+        out_pdf,
+        title="Hardened MCQ Test",
+        typst_root_dir=root_dir,
+        ade=True,
+        typography_profile="auto",
+    )
+    assert report["passed"] is True
+    with pymupdf.open(out_pdf) as doc:
+        txt = "".join(p.get_text() for p in doc)
+    assert "Ans: B" in txt
+    assert "Ans: A" in txt
+    assert "Sample diagram" in txt
+
+
+def test_multi_article_numbering_and_article_key(tmp_path: Path) -> None:
+    md = """# Article 1: Physics
+
+[Q1.] Unit of resistance?
+
+- A) Ohm
+- B) Volt
+
+Ans: A
+
+# Article 2: Chemistry
+
+[Q1.] pH of pure water?
+
+- A) 7
+- B) 14
+
+Ans: A
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+
+    # 1. Continuous numbering + end_key (Quiz Bank mode)
+    quiz_pdf = tmp_path / "quiz_bank.pdf"
+    _, rep_q = render_blocks_to_pdf(
+        blocks, quiz_pdf, title="Quiz Bank", ade=True, typography_profile="auto",
+        mcq_mode="end_key", mcq_numbering="continuous",
+    )
+    assert rep_q["passed"] is True
+    with pymupdf.open(quiz_pdf) as doc:
+        q_txt = "".join(p.get_text() for p in doc)
+    assert "[Q1.] A" in q_txt
+    assert "[Q2.] A" in q_txt
+    assert "Article 1: Physics" in q_txt
+    assert "Article 2: Chemistry" in q_txt
+
+    # 2. Preserve per-article numbering + article_key (Article Book mode)
+    art_pdf = tmp_path / "article_book.pdf"
+    _, rep_a = render_blocks_to_pdf(
+        blocks, art_pdf, title="Article Book", ade=True, typography_profile="auto",
+        mcq_mode="article_key", mcq_numbering="preserve",
+    )
+    assert rep_a["passed"] is True
+    with pymupdf.open(art_pdf) as doc:
+        a_txt = "".join(p.get_text() for p in doc)
+    assert a_txt.count("Answer Key") == 2
+    assert a_txt.count("[Q1.] A") >= 2
+
+    # 3. Single-newline consecutive options (no blank lines, no '-' bullets)
+    compact_md = """[Q1.] 2 + 2 = ?
+
+A) 3
+B) 4
+C) 5
+D) 6
+
+Ans: B
+"""
+    c_blocks = parse_markdown_to_ir(compact_md, ade_typed=True)
+    assert len(c_blocks) == 1 and isinstance(c_blocks[0], McqNode)
+    assert [o.label for o in c_blocks[0].options] == ["A", "B", "C", "D"]
+    assert c_blocks[0].answers == ["B"]
+
+    # 4. Default mcq_numbering="auto" automatically unifies duplicate Q1s across articles
+    auto_pdf = tmp_path / "auto_unified.pdf"
+    _, rep_auto = render_blocks_to_pdf(
+        blocks, auto_pdf, title="Auto Unified", ade=True, typography_profile="auto",
+        mcq_mode="end_key",
+    )
+    assert rep_auto["passed"] is True
+    with pymupdf.open(auto_pdf) as doc:
+        auto_txt = "".join(p.get_text() for p in doc)
+    assert "[Q1.] A" in auto_txt
+    assert "[Q2.] A" in auto_txt
+
+
+
