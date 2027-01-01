@@ -100,6 +100,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Enable Automatic Design Engine (ADE-1.0.0) typed blocks, gradients, and Color Engine palettes.",
     )
     ap.add_argument(
+        "--normalize-whitespace",
+        action="store_true",
+        help="Opt-in unified whitespace normalization across Markdown/IR and PDF blocks.",
+    )
+    ap.add_argument(
         "--media-target",
         choices=["print", "digital"],
         default=None,
@@ -189,6 +194,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     ade=args.ade,
                     media_target=args.media_target,
                     typography_profile=args.typography,
+                    normalize_whitespace=args.normalize_whitespace,
                 )
 
                 if not report_dict.get("passed", False):
