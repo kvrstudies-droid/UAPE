@@ -14,6 +14,8 @@ from typing import Dict, List, Mapping, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict
 
+from uape_layout.design_engine_geometry import CONTOUR_MIN_SIDE_PROSE_PT, PageGeometry
+
 from uape_layout.schema import (
     BaseBlock,
     CalloutNode,
@@ -382,4 +384,130 @@ def audit_pdf_whitespace(
         excessive_voids=excessive_voids,
         double_space_leaks=double_space_leaks,
         stray_invisible_chars=stray_invisible_chars,
+    )
+
+
+class BlockPlacementInput(BaseModel):
+    """Measured block geometry entering the forward/reverse whitespace planner."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    block_id: str
+    role: str
+    height_pt: float
+    width_pt: float
+    breakable: bool = True
+
+
+class PageSpaceSnapshot(BaseModel):
+    """Forward used height and reverse remaining whitespace per page."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    page_number: int
+    used_h_pt: float
+    remaining_h_pt: float
+    fill_ratio: float
+    triggered_by_unbreakable_block: Optional[str] = None
+
+
+class WhitespaceOrchestrationPlan(BaseModel):
+    """Deterministic adjustments derived from the reverse remaining-space pass."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    pages: List[PageSpaceSnapshot]
+    trailing_spill_pt: float
+    recommended_gap_scale: float
+    split_candidates: List[str]
+    contour_wrap_candidates: List[str]
+
+
+def plan_remaining_whitespace(
+    blocks: Sequence[BlockPlacementInput],
+    geometry: PageGeometry,
+    *,
+    gap_overrides_pt: Optional[Mapping[str, float]] = None,
+) -> WhitespaceOrchestrationPlan:
+    """Run forward placement + reverse remaining-whitespace orchestration.
+
+    Forward pass tracks content entering each page; reverse pass inspects
+    remaining free height/width to eliminate trailing sparse pages,
+    page-bottom voids before unbreakable blocks, and beside-figure strips.
+    """
+    if not blocks:
+        return WhitespaceOrchestrationPlan(
+            pages=[],
+            trailing_spill_pt=0.0,
+            recommended_gap_scale=1.0,
+            split_candidates=[],
+            contour_wrap_candidates=[],
+        )
+
+    usable_h = float(geometry.usable_h_pt)
+    usable_w = float(geometry.usable_w_pt)
+    gaps = collapse_block_gaps([b.role for b in blocks], gap_overrides_pt=gap_overrides_pt)
+
+    pages: List[PageSpaceSnapshot] = []
+    split_candidates: List[str] = []
+    contour_wrap_candidates: List[str] = []
+
+    cursor_y = 0.0
+    page_no = 1
+
+    for idx, blk in enumerate(blocks):
+        if blk.role in ("image", "stem_plot") and (usable_w - blk.width_pt) >= CONTOUR_MIN_SIDE_PROSE_PT:
+            contour_wrap_candidates.append(blk.block_id)
+
+        blk_h = min(float(blk.height_pt), usable_h) if blk.height_pt > 0 else 0.0
+        gap_after = gaps[idx]
+
+        if cursor_y > 0.0 and (cursor_y + blk_h) > usable_h:
+            rem = round(max(0.0, usable_h - cursor_y), 2)
+            fill = round(min(1.0, cursor_y / usable_h), 4)
+            trigger = blk.block_id if not blk.breakable else None
+            pages.append(
+                PageSpaceSnapshot(
+                    page_number=page_no,
+                    used_h_pt=round(cursor_y, 2),
+                    remaining_h_pt=rem,
+                    fill_ratio=fill,
+                    triggered_by_unbreakable_block=trigger,
+                )
+            )
+            if (not blk.breakable) and rem > 0.25 * usable_h and blk.role in ("table", "callout", "mcq"):
+                split_candidates.append(blk.block_id)
+            page_no += 1
+            cursor_y = 0.0
+
+        cursor_y += blk_h
+        if cursor_y + gap_after <= usable_h:
+            cursor_y += gap_after
+
+    pages.append(
+        PageSpaceSnapshot(
+            page_number=page_no,
+            used_h_pt=round(cursor_y, 2),
+            remaining_h_pt=round(max(0.0, usable_h - cursor_y), 2),
+            fill_ratio=round(min(1.0, cursor_y / usable_h), 4),
+            triggered_by_unbreakable_block=None,
+        )
+    )
+
+    trailing_spill_pt = 0.0
+    recommended_gap_scale = 1.0
+    if len(pages) > 1 and pages[-1].fill_ratio < 0.12:
+        trailing_spill_pt = pages[-1].used_h_pt
+        total_gap_slack = sum(max(0.0, g - max(4.0, g * 0.65)) for g in gaps[:-1])
+        total_gaps = sum(gaps[:-1])
+        if total_gaps > 0.0 and total_gap_slack >= trailing_spill_pt:
+            needed_reduction = trailing_spill_pt / total_gaps
+            recommended_gap_scale = round(max(0.65, 1.0 - needed_reduction - 0.02), 3)
+
+    return WhitespaceOrchestrationPlan(
+        pages=pages,
+        trailing_spill_pt=round(trailing_spill_pt, 2),
+        recommended_gap_scale=recommended_gap_scale,
+        split_candidates=split_candidates,
+        contour_wrap_candidates=contour_wrap_candidates,
     )

@@ -18,13 +18,16 @@ from uape_layout.schema import (
     TableNode,
     TextSpan,
 )
+from uape_layout.design_engine_geometry import resolve_page_geometry
 from uape_layout.whitespace import (
+    BlockPlacementInput,
     audit_pdf_whitespace,
     collapse_block_gaps,
     normalize_inline_spans,
     normalize_ir_whitespace,
     normalize_markdown_whitespace,
     normalize_prose_text,
+    plan_remaining_whitespace,
 )
 
 
@@ -155,3 +158,60 @@ def test_audit_pdf_whitespace_detects_trailing_sparse_page_and_voids() -> None:
     assert sparse_audit.trailing_sparse_page is True
     assert 1 in sparse_audit.underfull_pages
     assert any(page == 1 and gap > 49.5 for page, gap in sparse_audit.excessive_voids)
+
+
+def test_plan_remaining_whitespace_forward_and_reverse_orchestration() -> None:
+    geo = resolve_page_geometry("a4")
+    # 1) Trailing 15pt spill across 10 paragraphs -> gap slack pulls it back onto page 1.
+    blocks = [
+        BlockPlacementInput(
+            block_id=f"p{i}",
+            role="paragraph",
+            height_pt=62.0,
+            width_pt=geo.usable_w_pt,
+            breakable=True,
+        )
+        for i in range(10)
+    ] + [
+        BlockPlacementInput(
+            block_id="p_last",
+            role="paragraph",
+            height_pt=14.0,
+            width_pt=geo.usable_w_pt,
+            breakable=True,
+        )
+    ]
+    plan = plan_remaining_whitespace(blocks, geo)
+    assert len(plan.pages) == 2
+    assert plan.trailing_spill_pt == 14.0
+    assert 0.65 <= plan.recommended_gap_scale < 1.0
+
+    # 2) Unbreakable table leaving >25% void + narrow image eligible for contour wrap.
+    mixed = [
+        BlockPlacementInput(
+            block_id="img1",
+            role="image",
+            height_pt=180.0,
+            width_pt=220.0,
+            breakable=False,
+        ),
+        BlockPlacementInput(
+            block_id="p_mid",
+            role="paragraph",
+            height_pt=220.0,
+            width_pt=geo.usable_w_pt,
+            breakable=True,
+        ),
+        BlockPlacementInput(
+            block_id="tbl1",
+            role="table",
+            height_pt=350.0,
+            width_pt=geo.usable_w_pt,
+            breakable=False,
+        ),
+    ]
+    mixed_plan = plan_remaining_whitespace(mixed, geo)
+    assert "img1" in mixed_plan.contour_wrap_candidates
+    assert "tbl1" in mixed_plan.split_candidates
+    assert mixed_plan.pages[0].triggered_by_unbreakable_block == "tbl1"
+
