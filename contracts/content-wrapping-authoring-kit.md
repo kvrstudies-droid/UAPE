@@ -125,3 +125,5 @@ pre-LCC default path (pinned SHA-256, `tests/baselines/lcc_probe_v1.json`);
 with it, plan-derived `overrides`/`block_order` change layout only — never
 content, fonts (FA), or content fields (CWC). Authors and submitters need no
 action; see `skills/layout-composition/SKILL.md` for the engine method.
+
+For MCQ/assessment authoring (universal stem-to-option format and external LLM option-rotation rules), also follow `contracts/mcq-authoring-kit.md`.
