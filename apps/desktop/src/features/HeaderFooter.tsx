@@ -37,7 +37,7 @@ const PRESET_DEFAULTS: Record<ChannelPreset, { label: string; placeholder: strin
   telegram: { label: "Telegram", placeholder: "Telegram: @KVRStudies", needsUrl: true },
   website: { label: "Website", placeholder: "kvrstudies.com", needsUrl: true },
   title: { label: "{{title}}", placeholder: "{{title}}", needsUrl: false },
-  page: { label: "Page {{page}} of {{total_pages}}", placeholder: "Page {{page}} of {{total_pages}}", needsUrl: false },
+  page: { label: "p. {{page}}/{{total_pages}}", placeholder: "p. {{page}}/{{total_pages}}", needsUrl: false },
   custom: { label: "", placeholder: "Custom text (<= 28 chars)", needsUrl: false },
 };
 
@@ -62,7 +62,7 @@ export function HeaderFooter({ part, onChanged }: { part: Part; onChanged: () =>
       ? {
           left: { preset: "title", label: "{{title}}", url: "" },
           middle: { ...EMPTY_SLOT },
-          right: { preset: "page", label: "Page {{page}} of {{total_pages}}", url: "" },
+          right: { preset: "page", label: "p. {{page}}/{{total_pages}}", url: "" },
         }
       : {
           left: { preset: "youtube", label: "YouTube", url: "" },
