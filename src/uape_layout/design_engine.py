@@ -83,23 +83,116 @@ def validate_mcq_explanation_math(explanation: Sequence[Sequence[Any]]) -> None:
                 )
 
 
+_CHOICE_OPTION_TYPOLOGIES = frozenset({
+    "sba",
+    "sata",
+    "select_n",
+    "binary_tf",
+    "three_opt_tf",
+    "negative_stem",
+    "best_answer",
+    "complex_k",
+    "assertion_reason",
+    "statement_pair",
+    "multi_statement",
+    "data_sufficiency",
+    "match_list",
+    "extended_match",
+})
+
+_ALL_KNOWN_TYPOLOGIES = _CHOICE_OPTION_TYPOLOGIES | frozenset({
+    "multiple_tf",
+    "matrix_match",
+    "matrix_choice",
+    "matrix_response",
+    "multi_response_group",
+    "order_sequence",
+    "associate_pair",
+    "bowtie",
+    "cloze_blank",
+    "cloze_dropdown",
+    "rationale_pair",
+    "highlight_text",
+    "numerical_exact",
+    "numerical_range",
+})
+
+
 def validate_mcq(block: Any) -> None:
-    """Validate an McqNode's parts against R-ADE-MCQ-001."""
+    """Validate an McqNode's parts against R-ADE-MCQ-001 and 28-typology rules."""
     kind = getattr(block, "kind", "single")
+    typology = getattr(block, "typology", None)
+    spec = getattr(block, "spec", None) or {}
     options = list(getattr(block, "options", []) or [])
     answers = [str(a).strip() for a in (getattr(block, "answers", []) or []) if str(a).strip()]
     explanation = list(getattr(block, "explanation", []) or [])
+    q_num = getattr(block, "question_number", "?")
 
-    if kind in ("single", "multi"):
+    if typology is not None:
+        t_norm = str(typology).strip().lower()
+        if t_norm not in _ALL_KNOWN_TYPOLOGIES:
+            raise AdeError(AdeFailure.CLS, f"unknown MCQ typology: {typology!r}")
+        if t_norm in _CHOICE_OPTION_TYPOLOGIES:
+            if len(options) == 0:
+                raise AdeError(
+                    AdeFailure.MCQ_NO_OPTIONS,
+                    f"choice-based MCQ {q_num!r} ({typology}) has no options",
+                )
+            if len(options) < 2:
+                raise AdeError(
+                    AdeFailure.MCQ_TOO_FEW_OPTIONS,
+                    f"choice-based MCQ {q_num!r} ({typology}) has fewer than 2 options ({len(options)})",
+                )
+            option_labels = {
+                str(getattr(opt, "label", "")).strip().upper()
+                for opt in options
+                if str(getattr(opt, "label", "")).strip()
+            }
+            for ans in answers:
+                if ans.upper() not in option_labels:
+                    raise AdeError(
+                        AdeFailure.MCQ_BAD_ANSWER,
+                        f"answer label {ans!r} not among option labels {sorted(option_labels)}",
+                    )
+        if typology == "select_n":
+            n_req = spec.get("select_n")
+            if n_req is not None and (int(n_req) < 1 or int(n_req) > len(options)):
+                raise AdeError(
+                    AdeFailure.MCQ_BAD_ANSWER,
+                    f"select_n={n_req} out of bounds for {len(options)} options in {q_num!r}",
+                )
+        if typology in ("assertion_reason", "statement_pair", "data_sufficiency"):
+            stmts = spec.get("statements") or []
+            if len(stmts) < 2:
+                raise AdeError(
+                    AdeFailure.MCQ_TOO_FEW_OPTIONS,
+                    f"{typology} MCQ {q_num!r} requires at least 2 statements",
+                )
+        if typology == "numerical_range":
+            n_min = spec.get("num_min")
+            n_max = spec.get("num_max")
+            if n_min is not None and n_max is not None and float(n_min) > float(n_max):
+                raise AdeError(
+                    AdeFailure.MCQ_BAD_ANSWER,
+                    f"numerical_range min ({n_min}) > max ({n_max}) in {q_num!r}",
+                )
+        if typology == "bowtie":
+            bt = spec.get("bowtie") or {}
+            if not (bt.get("condition") and bt.get("actions") and bt.get("parameters")):
+                raise AdeError(
+                    AdeFailure.MCQ_TOO_FEW_OPTIONS,
+                    f"bowtie MCQ {q_num!r} requires condition, actions, and parameters pools",
+                )
+    elif kind in ("single", "multi"):
         if len(options) == 0:
             raise AdeError(
                 AdeFailure.MCQ_NO_OPTIONS,
-                f"choice-based MCQ {getattr(block, 'question_number', '?')!r} has no options",
+                f"choice-based MCQ {q_num!r} has no options",
             )
         if len(options) < 2:
             raise AdeError(
                 AdeFailure.MCQ_TOO_FEW_OPTIONS,
-                f"choice-based MCQ {getattr(block, 'question_number', '?')!r} has fewer than 2 options ({len(options)})",
+                f"choice-based MCQ {q_num!r} has fewer than 2 options ({len(options)})",
             )
         option_labels = {
             str(getattr(opt, "label", "")).strip().upper()
@@ -112,7 +205,7 @@ def validate_mcq(block: Any) -> None:
                     AdeFailure.MCQ_BAD_ANSWER,
                     f"answer label {ans!r} not among option labels {sorted(option_labels)}",
                 )
-    elif kind != "numerical":
+    elif kind not in ("numerical", "composite"):
         raise AdeError(AdeFailure.CLS, f"unknown MCQ kind: {kind!r}")
 
     if explanation:
