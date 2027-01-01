@@ -534,6 +534,14 @@
               ..if hdrs.len() > 0 { (table.header(..hdrs.map(h => strong[#h])),) } else { () },
               ..rows.flatten().map(c => [#c])
             )
+          } else if sb.type == "image" {
+            layout(avail => {
+              let img-w = calc.min(float(sb.at("width_pt", default: 320.0)) * 1pt, avail.width)
+              figure(
+                image(sb.asset_rel_path, width: img-w),
+                caption: if sb.at("caption", default: none) != none [#sb.caption],
+              )
+            })
           }
         }
       }

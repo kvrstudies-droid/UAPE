@@ -260,3 +260,67 @@ D) 44
     assert "44వ" in txt
     assert "30 + 12 = 42" in txt
 
+
+def test_decorated_answers_stem_image_and_list_explanation(tmp_path: Path) -> None:
+    root_dir = tmp_path / "typst_root"
+    assets_dir = root_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    svg_path = assets_dir / "fig.svg"
+    svg_path.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40" fill="#0B57D0"/></svg>',
+        encoding="utf-8",
+    )
+
+    md = """[Q1.] Match List I with List II:
+
+| List I | List II |
+|---|---|
+| 1. Godavari | a. Amarkantak |
+| 2. Krishna | b. Trimbakeshwar |
+
+A) 1-b, 2-c
+
+B) 1-b, 2-a
+
+సరైన సమాధానం: B) 1-b, 2-a
+
+వివరణ: Key steps:
+
+- Godavari originates at Trimbakeshwar.
+- Krishna originates at Mahabaleshwar.
+
+[Q2.] Identify the figure shown below:
+
+![Blue box](assets/fig.svg "Sample diagram")
+
+A) Blue rectangle
+
+B) Red circle
+
+Ans: (A)
+"""
+    blocks = parse_markdown_to_ir(md, ade_typed=True)
+    mcqs = [b for b in blocks if isinstance(b, McqNode)]
+    assert len(mcqs) == 2
+    assert mcqs[0].answers == ["B"]
+    assert len(mcqs[0].explanation) == 3
+    assert mcqs[1].answers == ["A"]
+    assert mcqs[1].spec and any(sb["type"] == "image" for sb in mcqs[1].spec["stem_blocks"])
+
+    out_pdf = tmp_path / "hardened.pdf"
+    _, report = render_blocks_to_pdf(
+        blocks,
+        out_pdf,
+        title="Hardened MCQ Test",
+        typst_root_dir=root_dir,
+        ade=True,
+        typography_profile="auto",
+    )
+    assert report["passed"] is True
+    with pymupdf.open(out_pdf) as doc:
+        txt = "".join(p.get_text() for p in doc)
+    assert "Ans: B" in txt
+    assert "Ans: A" in txt
+    assert "Sample diagram" in txt
+
+

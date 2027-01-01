@@ -941,7 +941,7 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                                 return False
                             k += 1
                             continue
-                        if isinstance(cand, TableNode):
+                        if isinstance(cand, (TableNode, ImageNode)):
                             k += 1
                             continue
                         return False
@@ -1078,6 +1078,15 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                         })
                         j += 1
                         continue
+                    elif isinstance(nxt, ImageNode) and _has_later_options(j + 1):
+                        stem_blocks.append({
+                            "type": "image",
+                            "asset_rel_path": nxt.asset_rel_path,
+                            "caption": nxt.caption,
+                            "width_pt": float(nxt.width_pt),
+                        })
+                        j += 1
+                        continue
                     else:
                         break
 
@@ -1106,34 +1115,65 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                     if m_ans:
                         raw_ans = m_ans.group(1).strip()
                         if options:
-                            answers = [a.strip() for a in raw_ans.split(",") if a.strip()]
+                            opt_label_map = {o.label.strip().upper(): o.label.strip() for o in options if o.label.strip()}
+                            m_single_dec = re.match(
+                                r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).](?:\s+.*)?)\s*$",
+                                raw_ans,
+                            )
+                            if m_single_dec:
+                                cand_lbl = (m_single_dec.group(1) or m_single_dec.group(2) or "").strip()
+                                if cand_lbl.upper() in opt_label_map:
+                                    answers = [opt_label_map[cand_lbl.upper()]]
+                            if not answers:
+                                norm_answers: List[str] = []
+                                for tok in [a.strip() for a in raw_ans.split(",") if a.strip()]:
+                                    m_tok = re.match(
+                                        r"^\s*(?:\(([A-Za-z0-9\u0C05-\u0C14]+)\)|([A-Za-z0-9\u0C05-\u0C14]+)[).](?:\s+.*)?)\s*$",
+                                        tok,
+                                    )
+                                    if m_tok:
+                                        lbl = (m_tok.group(1) or m_tok.group(2) or "").strip()
+                                        if lbl.upper() in opt_label_map:
+                                            norm_answers.append(opt_label_map[lbl.upper()])
+                                            continue
+                                    norm_answers.append(tok)
+                                answers = norm_answers
                         else:
                             answers = [raw_ans]
                         j += 1
 
                 explanation: List[List[InlineNode]] = []
-                while j < n and isinstance(blocks[j], ParagraphNode):
-                    exp_plain = _spans_plain_text(blocks[j].spans)
-                    is_other_construct = bool(
-                        _MCQ_STEM_RE.match(exp_plain)
-                        or _MCQ_ANS_RE.match(exp_plain)
-                        or _MCQ_PARA_OPT_RE.match(exp_plain)
-                        or _SOURCE_RE.match(exp_plain)
-                        or _match_callout(blocks[j].spans)
-                    )
-                    if not answers or is_other_construct:
-                        break
-                    m_exp = _MCQ_EXPL_RE.match(exp_plain)
-                    if m_exp:
-                        exp_prefix = len(m_exp.group(0)) - len(m_exp.group(1))
-                        exp_spans = _strip_prefix_from_spans(blocks[j].spans, exp_prefix)
-                        if exp_spans:
-                            explanation.append(exp_spans)
-                        elif m_exp.group(1).strip():
-                            explanation.append([TextSpan(text=m_exp.group(1).strip())])
+                while j < n and answers:
+                    exp_blk = blocks[j]
+                    if isinstance(exp_blk, ParagraphNode):
+                        exp_plain = _spans_plain_text(exp_blk.spans)
+                        is_other_construct = bool(
+                            _MCQ_STEM_RE.match(exp_plain)
+                            or _MCQ_ANS_RE.match(exp_plain)
+                            or _MCQ_PARA_OPT_RE.match(exp_plain)
+                            or _SOURCE_RE.match(exp_plain)
+                            or _match_callout(exp_blk.spans)
+                        )
+                        if is_other_construct:
+                            break
+                        m_exp = _MCQ_EXPL_RE.match(exp_plain)
+                        if m_exp:
+                            exp_prefix = len(m_exp.group(0)) - len(m_exp.group(1))
+                            exp_spans = _strip_prefix_from_spans(exp_blk.spans, exp_prefix)
+                            if exp_spans:
+                                explanation.append(exp_spans)
+                            elif m_exp.group(1).strip():
+                                explanation.append([TextSpan(text=m_exp.group(1).strip())])
+                        else:
+                            explanation.append(list(exp_blk.spans))
+                        j += 1
+                    elif isinstance(exp_blk, ListNode) and explanation:
+                        for idx_it, it in enumerate(exp_blk.items):
+                            prefix = f"{idx_it + 1}. " if exp_blk.ordered else "• "
+                            explanation.append([TextSpan(text=prefix), *list(it)])
+                        j += 1
                     else:
-                        explanation.append(list(blocks[j].spans))
-                    j += 1
+                        break
 
                 # Build structured spec only when typology features are present
                 spec: Dict[str, Any] = dict(explicit_spec)
