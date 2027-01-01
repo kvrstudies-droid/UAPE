@@ -305,4 +305,51 @@ def test_whitespace_normalization_is_idempotent_and_preserves_telugu_joiners(raw
     assert m1 == m2
 
 
+def test_opt_in_whitespace_integration_across_parser_renderer_and_cli(tmp_path) -> None:
+    import subprocess
+    import sys
+
+    from typst_renderer import TypstMasterRenderer
+    from uape_layout.parsers.markdown_parser import parse_markdown_to_manifest
+    from uape_layout.stage3_processor import Stage3BatchResult
+
+    md = (
+        "---\n"
+        'document_title: "Whitespace Integration"\n'
+        "language_mode: te-IN\n"
+        "---\n\n\n\n"
+        "# శీర్షిక   \n\n\n"
+        "తెలుగు\u200dక్ష   మరియు   English\ufeff   పాఠ్యం.\n\n\n"
+        "```python\n"
+        "x   =   1\n"
+        "```\n"
+    )
+    manifest = parse_markdown_to_manifest(md, normalize_whitespace=True)
+    renderer = TypstMasterRenderer(
+        typst_root_dir=tmp_path / "root",
+        ignore_system_fonts=True,
+        fail_on_warnings=True,
+    )
+    s3 = Stage3BatchResult(manifest=manifest, polygons_pt={}, figure_telemetry={}, diagnostics=[])
+    out = renderer.render(s3, normalize_whitespace=True)
+    assert out.pdf_bytes.startswith(b"%PDF-")
+    assert out.whitespace_audit is not None
+    assert out.whitespace_audit["double_space_leaks"] == 0
+    assert out.whitespace_audit["stray_invisible_chars"] == 0
+
+    default_out = renderer.render(s3, normalize_whitespace=False)
+    assert default_out.whitespace_audit is None
+
+    cli_md = md.replace("\ufeff", "")
+    proc = subprocess.run(
+        [sys.executable, "-m", "uape_layout.cli", "--normalize-whitespace", "-o", "-"],
+        input=cli_md.encode("utf-8"),
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+    assert proc.stdout.startswith(b"%PDF-")
+
+
+
 

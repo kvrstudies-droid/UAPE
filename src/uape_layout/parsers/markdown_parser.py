@@ -982,6 +982,7 @@ def parse_markdown_to_ir(
     markdown_text: str, default_lang: str = "en", figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
     ade_typed: bool = False,
+    normalize_whitespace: bool = False,
 ) -> DocumentIR:
     """Parse Markdown to blocks, stripping front matter and preserving the list API.
 
@@ -995,11 +996,21 @@ def parse_markdown_to_ir(
     raw HTML and `:::` container-fence lines raise `IngestionContractError`
     with absolute line/column coordinates (no silent raw-text fallback).
     """
-    body, _, line_offset = _split_front_matter(markdown_text)
-    return _parse_markdown_body_to_ir(
+    source = markdown_text
+    if normalize_whitespace:
+        from uape_layout.whitespace import normalize_markdown_whitespace
+
+        source = normalize_markdown_whitespace(source)
+    body, _, line_offset = _split_front_matter(source)
+    blocks = _parse_markdown_body_to_ir(
         body, default_lang, figure_font_paths, figure_policy,
         line_offset=line_offset, ade_typed=ade_typed,
     )
+    if normalize_whitespace:
+        from uape_layout.whitespace import normalize_ir_whitespace
+
+        blocks = normalize_ir_whitespace(blocks)
+    return blocks
 
 
 def parse_markdown_to_manifest(
@@ -1008,6 +1019,7 @@ def parse_markdown_to_manifest(
     figure_font_paths: Optional[Sequence[Path]] = None,
     figure_policy: FigurePolicy = "auto",
     ade_typed: bool = False,
+    normalize_whitespace: bool = False,
 ) -> DocumentManifest:
     """Parse Markdown and leading YAML metadata into a validated DocumentManifest.
 
@@ -1019,7 +1031,12 @@ def parse_markdown_to_manifest(
     raw HTML and `:::` container-fence lines raise `IngestionContractError`
     with absolute line/column coordinates (no silent raw-text fallback).
     """
-    body, metadata, line_offset = _split_front_matter(markdown_text)
+    source = markdown_text
+    if normalize_whitespace:
+        from uape_layout.whitespace import normalize_markdown_whitespace
+
+        source = normalize_markdown_whitespace(source)
+    body, metadata, line_offset = _split_front_matter(source)
     fields = _manifest_fields(metadata)
     if default_lang is not None:
         fields["default_lang"] = default_lang
@@ -1027,4 +1044,8 @@ def parse_markdown_to_manifest(
         body, fields.get("default_lang", "en"), figure_font_paths, figure_policy,
         line_offset=line_offset, ade_typed=ade_typed,
     )
+    if normalize_whitespace:
+        from uape_layout.whitespace import normalize_ir_whitespace
+
+        blocks = normalize_ir_whitespace(blocks)
     return DocumentManifest(blocks=blocks, **fields)

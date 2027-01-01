@@ -121,6 +121,8 @@ def _normalize_markdown_prose_line(line: str) -> str:
     normalized = "".join(parts)
     if hard_break:
         normalized = normalized.rstrip(" \t") + "  "
+    else:
+        normalized = normalized.rstrip(" \t")
     return normalized
 
 
@@ -192,7 +194,13 @@ def normalize_markdown_whitespace(markdown_text: str) -> str:
             continue
 
         blank_run = 0
-        out.append(_normalize_markdown_prose_line(line))
+        norm_line = _normalize_markdown_prose_line(line)
+        if not norm_line:
+            blank_run = 1
+            if out and out[-1] != "":
+                out.append("")
+        else:
+            out.append(norm_line)
         i += 1
 
     while out and out[-1] == "":

@@ -99,6 +99,7 @@ class TypstCompileOutput:
     diagnostics: List[DiagnosticCalloutNode] = field(default_factory=list)
     compile_passes: int = 1
     line_spacing_audit: Optional[Dict[str, Any]] = None
+    whitespace_audit: Optional[Dict[str, Any]] = None
 
 
 class TypstMasterRenderer:
@@ -169,9 +170,16 @@ class TypstMasterRenderer:
         color_tokens: Optional[Any] = None,
         typography_profile: Optional[Any] = None,
         proof_mode: bool = False,
+        normalize_whitespace: bool = False,
     ) -> TypstCompileOutput:
         policy = validate_figure_policy(figure_policy) if figure_policy is not None else self.figure_policy
         manifest: DocumentManifest = stage3_result.manifest
+        if normalize_whitespace:
+            from uape_layout.whitespace import normalize_ir_whitespace
+
+            manifest = manifest.model_copy(
+                update={"blocks": normalize_ir_whitespace(manifest.blocks)}
+            )
         sys_inputs: Dict[str, str] = {
             "ir_json": manifest.model_dump_json(),
             "doc_title": manifest.doc_title,
@@ -400,10 +408,17 @@ class TypstMasterRenderer:
                     archival_pdfa=archival_pdfa, collect_probes=collect_probes, figure_policy="strict",
                     color_tokens=color_tokens, typography_profile=typography_profile,
                     proof_mode=proof_mode,
+                    normalize_whitespace=normalize_whitespace,
                 )
         if collect_probes:
             raw_bounds = self.compiler.query(selector="<p_bound>", field="value")
             paragraph_bounds = json.loads(raw_bounds)
+
+        ws_audit: Optional[Dict[str, Any]] = None
+        if normalize_whitespace:
+            from uape_layout.whitespace import audit_pdf_whitespace
+
+            ws_audit = audit_pdf_whitespace(pdf_bytes).model_dump()
 
         written_path: Optional[Path] = None
         if output_pdf_path is not None:
@@ -419,4 +434,5 @@ class TypstMasterRenderer:
             diagnostics=list(stage3_result.diagnostics),
             compile_passes=compile_passes,
             line_spacing_audit=line_spacing_audit_dict,
+            whitespace_audit=ws_audit,
         )
