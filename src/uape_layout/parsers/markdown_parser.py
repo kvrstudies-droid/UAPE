@@ -932,9 +932,12 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                             break
                         m_stim = _MCQ_STIMULUS_RE.match(p_plain)
                         if m_stim:
+                            stim_prefix = len(m_stim.group(0)) - len(m_stim.group(2))
+                            stim_spans = _strip_prefix_from_spans(nxt.spans, stim_prefix) or [TextSpan(text=m_stim.group(2).strip())]
                             stimulus_info = {
                                 "mode": explicit_spec.pop("stimulus_mode", m_stim.group(1).lower()),
                                 "body": m_stim.group(2).strip(),
+                                "spans": [s.model_dump() for s in stim_spans],
                             }
                             j += 1
                             continue
@@ -966,7 +969,13 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                             continue
                         m_stmt = _MCQ_STMT_RE.match(p_plain)
                         if m_stmt:
-                            statements.append({"label": m_stmt.group(1).strip(), "text": m_stmt.group(2).strip()})
+                            stmt_prefix = len(m_stmt.group(0)) - len(m_stmt.group(2))
+                            stmt_spans = _strip_prefix_from_spans(nxt.spans, stmt_prefix) or [TextSpan(text=m_stmt.group(2).strip())]
+                            statements.append({
+                                "label": m_stmt.group(1).strip(),
+                                "text": m_stmt.group(2).strip(),
+                                "spans": [s.model_dump() for s in stmt_spans],
+                            })
                             j += 1
                             continue
                         break
@@ -1085,7 +1094,7 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                 if highlights:
                     spec["highlights"] = highlights
 
-                if dropdowns or blanks:
+                if dropdowns or blanks or highlights:
                     formatted_spans: List[InlineNode] = []
                     for sp in stem_spans:
                         if getattr(sp, "kind", None) == "text":
@@ -1095,7 +1104,17 @@ def _ade_postprocess_blocks(blocks: DocumentIR, default_lang: str) -> DocumentIR
                                 lambda m: "[" + " / ".join(o.strip() for o in m.group(1).split("|")) + "]",
                                 txt,
                             )
-                            formatted_spans.append(sp.model_copy(update={"text": txt}))
+                            parts = _MCQ_HIGHLIGHT_RE.split(txt)
+                            if len(parts) > 1:
+                                for idx_p, part in enumerate(parts):
+                                    if not part:
+                                        continue
+                                    if idx_p % 2 == 1:
+                                        formatted_spans.append(sp.model_copy(update={"text": part, "bold": True, "underline": True}))
+                                    else:
+                                        formatted_spans.append(sp.model_copy(update={"text": part}))
+                            else:
+                                formatted_spans.append(sp.model_copy(update={"text": txt}))
                         else:
                             formatted_spans.append(sp)
                     stem_spans = formatted_spans
