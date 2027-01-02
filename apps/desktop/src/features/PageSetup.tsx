@@ -130,6 +130,18 @@ export function PageSetup({ state, onChanged }: { state: StudioState; onChanged:
                 </SelectContent>
               </Select>
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="page.columns">Columns</Label>
+              <Select value={String(page.columns)} onValueChange={(v) => void commit("page.columns", Number(v))}>
+                <SelectTrigger id="page.columns" className="w-full" aria-label="Columns">
+                  <SelectValue placeholder="columns" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">1 column</SelectItem>
+                  <SelectItem value="2">2 columns</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </CardContent>
         </Card>
 
@@ -138,7 +150,64 @@ export function PageSetup({ state, onChanged }: { state: StudioState; onChanged:
             <CardTitle>Typography</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4">
-            <LengthField label="Font size" value={{ value: 11, unit: "pt" }} path="typography.font.size" onCommit={commit} />
+            <div className="space-y-1.5">
+              <Label htmlFor="typography.font.family">Primary font (FA-1.0.0)</Label>
+              <Select
+                value={state.typography?.font?.family ?? "Libertinus Serif"}
+                onValueChange={(v) => void commit("typography.font.family", v)}
+              >
+                <SelectTrigger id="typography.font.family" className="w-full" aria-label="Primary font">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Libertinus Serif">Libertinus Serif</SelectItem>
+                  <SelectItem value="Noto Sans Telugu">Noto Sans Telugu</SelectItem>
+                  <SelectItem value="Noto Serif Telugu">Noto Serif Telugu</SelectItem>
+                  <SelectItem value="Tiro Telugu">Tiro Telugu</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <LengthField
+              label="Font size"
+              value={state.typography?.font?.size ?? { value: 11, unit: "pt" }}
+              path="typography.font.size"
+              onCommit={commit}
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="typography.line_spacing">Line spacing</Label>
+                <Select
+                  value={String(state.typography?.line_spacing ?? 1.4)}
+                  onValueChange={(v) => void commit("typography.line_spacing", Number(v))}
+                >
+                  <SelectTrigger id="typography.line_spacing" className="w-full" aria-label="Line spacing">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1.2">1.2</SelectItem>
+                    <SelectItem value="1.4">1.4 (default)</SelectItem>
+                    <SelectItem value="1.6">1.6</SelectItem>
+                    <SelectItem value="1.75">1.75 (Telugu)</SelectItem>
+                    <SelectItem value="1.9">1.9</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="typography.lang">Language</Label>
+                <Select
+                  value={state.typography?.lang ?? "en"}
+                  onValueChange={(v) => void commit("typography.lang", v)}
+                >
+                  <SelectTrigger id="typography.lang" className="w-full" aria-label="Language">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="en">English (en)</SelectItem>
+                    <SelectItem value="te">Telugu (te)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
             <div className="text-xs text-muted-foreground">
               Font stack, language and script coverage follow the FA-1.0.0 assured set
               ({getSidecarConfig().baseUrl ? "engine-managed" : "engine-managed"}).
