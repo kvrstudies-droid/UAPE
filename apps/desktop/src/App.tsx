@@ -89,30 +89,45 @@ export function App() {
       void refreshState().then(refreshPreview);
     };
 
+    if (window.__UAPE_SIDECAR__ && !initializedRef.current) {
+      initializedRef.current = true;
+      void refreshState().then(refreshPreview);
+    }
+
+    const hasTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+    if (!hasTauri) {
+      return undefined;
+    }
+
     let unlistenReady: (() => void) | undefined;
     let unlistenTerm: (() => void) | undefined;
     void listen<SidecarReadyPayload>("sidecar-ready", (event) => {
       applyReady(event.payload);
-    }).then((fn) => {
-      unlistenReady = fn;
-      // Late-listener catch-up: query Rust-managed SidecarReadyState after listener is registered.
-      void invoke<SidecarReadyPayload | null>("get_sidecar_ready")
-        .then((ready) => {
-          if (ready) applyReady(ready);
-        })
-        .catch(() => {
-          if (window.__UAPE_SIDECAR__) {
-            void refreshState().then(refreshPreview);
-          }
-        });
-    });
+    })
+      .then((fn) => {
+        unlistenReady = fn;
+        // Late-listener catch-up: query Rust-managed SidecarReadyState after listener is registered.
+        return invoke<SidecarReadyPayload | null>("get_sidecar_ready")
+          .then((ready) => {
+            if (ready) applyReady(ready);
+          })
+          .catch(() => {
+            if (window.__UAPE_SIDECAR__ && !initializedRef.current) {
+              initializedRef.current = true;
+              void refreshState().then(refreshPreview);
+            }
+          });
+      })
+      .catch(() => undefined);
     void listen("sidecar-terminated", () => {
       initializedRef.current = false;
       clearSidecarConfig();
       setPreviewError("Sidecar process terminated unexpectedly.");
-    }).then((fn) => {
-      unlistenTerm = fn;
-    });
+    })
+      .then((fn) => {
+        unlistenTerm = fn;
+      })
+      .catch(() => undefined);
     return () => {
       unlistenReady?.();
       unlistenTerm?.();
