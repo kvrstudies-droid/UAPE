@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import { api } from "@/lib/api";
+import { api, type HeaderFooterBandState, type StudioState } from "@/lib/api";
 
 type Part = "header" | "footer";
 type SlotPos = "left" | "middle" | "right";
@@ -55,21 +55,52 @@ const ALIGN_FOR_POS: Record<SlotPos, "left" | "center" | "right"> = {
   right: "right",
 };
 
-export function HeaderFooter({ part, onChanged }: { part: Part; onChanged: () => void }) {
-  const [enabled, setEnabled] = useState(true);
-  const [slots, setSlots] = useState<Record<SlotPos, SlotState>>(() =>
-    part === "header"
-      ? {
-          left: { preset: "title", label: "{{title}}", url: "" },
-          middle: { ...EMPTY_SLOT },
-          right: { preset: "page", label: "p. {{page}}/{{total_pages}}", url: "" },
-        }
-      : {
-          left: { preset: "youtube", label: "YouTube", url: "" },
-          middle: { preset: "whatsapp", label: "WhatsApp", url: "" },
-          right: { preset: "telegram", label: "Telegram", url: "" },
-        },
-  );
+function inferPreset(text: string, url: string): ChannelPreset {
+  const lower = `${text} ${url}`.toLowerCase();
+  if (text.includes("{{page}}")) return "page";
+  if (text.includes("{{title}}")) return "title";
+  if (lower.includes("youtube") || lower.includes("youtu.be")) return "youtube";
+  if (lower.includes("whatsapp") || lower.includes("wa.me")) return "whatsapp";
+  if (lower.includes("telegram") || lower.includes("t.me")) return "telegram";
+  if (url) return "website";
+  return text ? "custom" : "none";
+}
+
+function hydrateSlots(part: Part, band?: HeaderFooterBandState): Record<SlotPos, SlotState> {
+  if (band && band.segments && band.segments.length > 0) {
+    const out: Record<SlotPos, SlotState> = {
+      left: { ...EMPTY_SLOT },
+      middle: { ...EMPTY_SLOT },
+      right: { ...EMPTY_SLOT },
+    };
+    for (const seg of band.segments) {
+      const pos: SlotPos = seg.align === "center" ? "middle" : seg.align === "right" ? "right" : "left";
+      const url = seg.link?.href ?? "";
+      out[pos] = {
+        preset: inferPreset(seg.text, url),
+        label: seg.text.slice(0, MAX_SLOT_LABEL_CHARS),
+        url,
+      };
+    }
+    return out;
+  }
+  return part === "header"
+    ? {
+        left: { preset: "title", label: "{{title}}", url: "" },
+        middle: { ...EMPTY_SLOT },
+        right: { preset: "page", label: "p. {{page}}/{{total_pages}}", url: "" },
+      }
+    : {
+        left: { preset: "youtube", label: "YouTube", url: "" },
+        middle: { preset: "whatsapp", label: "WhatsApp", url: "" },
+        right: { preset: "telegram", label: "Telegram", url: "" },
+      };
+}
+
+export function HeaderFooter({ part, state, onChanged }: { part: Part; state?: StudioState; onChanged: () => void }) {
+  const band = part === "header" ? state?.header : state?.footer;
+  const [enabled, setEnabled] = useState(band?.enabled ?? true);
+  const [slots, setSlots] = useState<Record<SlotPos, SlotState>>(() => hydrateSlots(part, band));
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 

@@ -148,10 +148,34 @@ export interface SeoSection {
   robots: { index: boolean; follow: boolean };
 }
 
+export interface HeaderFooterSegmentState {
+  id: string;
+  text: string;
+  align: "left" | "center" | "right";
+  link?: { href?: string; target?: string };
+}
+
+export interface HeaderFooterBandState {
+  enabled: boolean;
+  segments: HeaderFooterSegmentState[];
+}
+
 export interface StudioState {
   schema_version: string;
   doc_meta: { title: string; subtitle?: string | null; author?: string | null };
   page: PageState;
+  typography?: {
+    font: { family: string; size: Length; weight?: string; style?: string };
+    line_spacing: number;
+    lang: string;
+    font_stack?: string[];
+  };
+  arrange?: {
+    toc: { depth: number; placement: string; label: string; visible: boolean };
+    nav: { enabled: boolean; placement: string };
+  };
+  header?: HeaderFooterBandState;
+  footer?: HeaderFooterBandState;
   seo: SeoSection;
   marketing: { candidates: CandidateRow[] };
   community: { candidates: CandidateRow[] };
