@@ -13,6 +13,7 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
   const [report, setReport] = useState<ImportReport | null>(null);
   const [diagnostics, setDiagnostics] = useState<ValidationEntry[]>([]);
   const [draft, setDraft] = useState("# Chapter\n\nEdit content here (Tier 2).\n");
+  const [folderPath, setFolderPath] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,23 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
       setBusy(false);
     }
   }, [onChanged]);
+
+  const stageFromPath = useCallback(async () => {
+    if (!folderPath.trim()) {
+      setError("Enter a folder path to stage.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await api.stageFolder(folderPath.trim());
+      await onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }, [folderPath, onChanged]);
 
   const runTier1 = useCallback(async () => {
     setBusy(true);
@@ -73,17 +91,41 @@ export function ImportAndFix({ state, onChanged }: { state: StudioState; onChang
         <CardHeader>
           <CardTitle>Stage content</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => void pickContentFolder()} disabled={busy}>
-            <FolderUp className="size-4" /> Choose content folder (native dialog)
-          </Button>
-          <Button variant="outline" onClick={() => void runTier1()} disabled={busy}>
-            Run Tier-1 sanitize
-          </Button>
-          <Button variant="outline" onClick={() => void runFullImport()} disabled={busy}>
-            Run import (full pipeline)
-          </Button>
-          <Badge variant="secondary">{state.import.sources.length} staged source(s)</Badge>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={() => void pickContentFolder()} disabled={busy}>
+              <FolderUp className="size-4" /> Choose content folder (native dialog)
+            </Button>
+            <Button variant="outline" onClick={() => void runTier1()} disabled={busy}>
+              Run Tier-1 sanitize
+            </Button>
+            <Button variant="outline" onClick={() => void runFullImport()} disabled={busy}>
+              Run import (full pipeline)
+            </Button>
+            <Badge variant="secondary">{state.import.sources.length} staged source(s)</Badge>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              aria-label="Content folder path"
+              placeholder="Or enter folder path (e.g. import)"
+              value={folderPath}
+              onChange={(e) => setFolderPath(e.target.value)}
+              className="h-9 min-w-[240px] flex-1 rounded-md border bg-background px-3 text-sm"
+            />
+            <Button variant="secondary" onClick={() => void stageFromPath()} disabled={busy}>
+              Stage folder
+            </Button>
+          </div>
+          {state.import.sources.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {state.import.sources.map((src, idx) => (
+                <Badge key={idx} variant="outline" className="text-xs">
+                  {String((src as Record<string, unknown>).name ?? `source-${idx + 1}`)}
+                </Badge>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
 
