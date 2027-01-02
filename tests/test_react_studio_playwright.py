@@ -132,7 +132,18 @@ def test_react_studio_served_from_python_end_to_end() -> None:
                     state="visible", timeout=5000
                 )
 
-                # 4. Verify Header & Footer Left/Middle/Right channel slots + persistence across reload
+                # 4. Real Import checking: stage repo import/ folder, run Tier-1 sanitize, run full import
+                page.get_by_role("button", name="Import & Tier-1/2 Fix").first.click()
+                folder_input = page.get_by_label("Content folder path")
+                folder_input.wait_for(state="visible", timeout=5000)
+                folder_input.fill(str(REPO_ROOT / "import"))
+                page.get_by_role("button", name="Stage folder").click()
+                page.get_by_text("01-oscillators.md").wait_for(state="visible", timeout=10000)
+                page.get_by_role("button", name="Run Tier-1 sanitize").click()
+                page.get_by_role("button", name="Run import (full pipeline)").click()
+                page.get_by_text("Import status:", exact=False).wait_for(state="visible", timeout=15000)
+
+                # 5. Verify Header & Footer Left/Middle/Right channel slots + persistence across reload
                 page.get_by_role("button", name="Header & Footer").first.click()
                 page.get_by_text("Channels & Furniture", exact=False).first.wait_for(
                     state="visible", timeout=5000
@@ -144,10 +155,18 @@ def test_react_studio_served_from_python_end_to_end() -> None:
                 page.get_by_role("button", name="Apply header slots").click()
                 page.get_by_role("status").first.wait_for(state="visible", timeout=5000)
 
-                # Reload page and confirm hydrated state keeps @kvrstudies
+                # Reload page and confirm hydrated state keeps @kvrstudies and staged sources
                 page.reload(wait_until="networkidle", timeout=25000)
                 page.get_by_role("button", name="Header & Footer").first.click()
                 page.get_by_text("@kvrstudies").first.wait_for(state="visible", timeout=10000)
+
+                # 6. Trigger live PDF Preview render and verify Preview READY + Export PDF receipt
+                page.get_by_role("button", name="Sync state + preview").click()
+                page.get_by_text("READY").first.wait_for(state="visible", timeout=15000)
+
+                page.get_by_role("button", name="Export & QA").first.click()
+                page.get_by_role("button", name="Export PDF").click()
+                page.get_by_text("Export complete", exact=False).first.wait_for(state="visible", timeout=15000)
 
                 assert not page_errors, f"Uncaught page errors: {page_errors}"
                 assert not console_errors, f"Console errors: {console_errors}"
