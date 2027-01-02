@@ -94,6 +94,19 @@ function ManualLinkForm({ kind, onChanged }: { kind: "marketing" | "community"; 
 
 export function LinksNavigation({ state, onChanged }: { state: StudioState; onChanged: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const toc = state.arrange?.toc ?? { depth: 3, placement: "front", label: "Contents", visible: true };
+  const nav = state.arrange?.nav ?? { enabled: true, placement: "sidebar" };
+
+  const setArrange = useCallback(async (path: string, value: unknown) => {
+    setError(null);
+    try {
+      await api.setControl("arrange", path, path, value);
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, [onChanged]);
+
   const accept = useCallback(async (kind: "marketing" | "community", index: number) => {
     setError(null);
     try {
@@ -114,6 +127,63 @@ export function LinksNavigation({ state, onChanged }: { state: StudioState; onCh
           {error}
         </p>
       )}
+      <Card>
+        <CardHeader>
+          <CardTitle>Table of Contents &amp; Navigation (Arrange)</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-3 md:grid-cols-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="arrange.toc.label">TOC title</Label>
+            <Input
+              id="arrange.toc.label"
+              defaultValue={toc.label}
+              onBlur={(e) => {
+                if (e.target.value !== toc.label) void setArrange("arrange.toc.label", e.target.value);
+              }}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="arrange.toc.depth">TOC depth</Label>
+            <Select value={String(toc.depth)} onValueChange={(v) => void setArrange("arrange.toc.depth", Number(v))}>
+              <SelectTrigger id="arrange.toc.depth" className="w-full" aria-label="TOC depth">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">1 level</SelectItem>
+                <SelectItem value="2">2 levels</SelectItem>
+                <SelectItem value="3">3 levels</SelectItem>
+                <SelectItem value="4">4 levels</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="arrange.toc.placement">TOC placement</Label>
+            <Select value={toc.placement} onValueChange={(v) => void setArrange("arrange.toc.placement", v)}>
+              <SelectTrigger id="arrange.toc.placement" className="w-full" aria-label="TOC placement">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="front">front</SelectItem>
+                <SelectItem value="back">back</SelectItem>
+                <SelectItem value="hidden">hidden</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="arrange.nav.placement">Nav placement</Label>
+            <Select value={nav.placement} onValueChange={(v) => void setArrange("arrange.nav.placement", v)}>
+              <SelectTrigger id="arrange.nav.placement" className="w-full" aria-label="Nav placement">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="sidebar">sidebar</SelectItem>
+                <SelectItem value="top">top</SelectItem>
+                <SelectItem value="none">none</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </CardContent>
+      </Card>
       {(["marketing", "community"] as const).map((kind) => (
         <div key={kind} className="space-y-3">
           <h3 className="text-lg font-semibold capitalize">{kind} candidates</h3>

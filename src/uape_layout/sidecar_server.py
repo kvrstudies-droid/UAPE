@@ -116,7 +116,8 @@ _GEOMETRY_SECTIONS = frozenset({"page", "typography", "page.typography"})
 
 def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
                export_dir: Optional[Path] = None,
-               on_ready: Optional[Callable[[], None]] = None) -> FastAPI:
+               on_ready: Optional[Callable[[], None]] = None,
+               ui_dist: Optional[Path] = None) -> FastAPI:
     """Build the sidecar FastAPI app.  ``adapter`` defaults to a fresh
     ``OperatorStateAdapter`` (state file ``studio-state.json`` beside the cwd)."""
     adapter = adapter or OperatorStateAdapter(state_path=Path("studio-state.json"))
@@ -361,6 +362,28 @@ def create_app(adapter: Optional[OperatorStateAdapter] = None, *, token: str,
             evidence_file.write_text(_json_dumps(payload), encoding="utf-8")
             return payload
 
+    if ui_dist is not None:
+        dist_dir = Path(ui_dist)
+        index_file = dist_dir / "index.html"
+        if index_file.is_file():
+            from fastapi.responses import HTMLResponse
+            from fastapi.staticfiles import StaticFiles
+
+            assets_dir = dist_dir / "assets"
+            if assets_dir.is_dir():
+                app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="studio-ui-assets")
+
+            raw_html = index_file.read_text(encoding="utf-8")
+            bootstrap = f"<script>window.__UAPE_SIDECAR__ = {json.dumps({'baseUrl': '', 'token': token})};</script>"
+            if "</head>" in raw_html:
+                served_html = raw_html.replace("</head>", f"{bootstrap}</head>", 1)
+            else:
+                served_html = bootstrap + raw_html
+
+            @app.get("/", include_in_schema=False)
+            def serve_studio_ui() -> HTMLResponse:
+                return HTMLResponse(content=served_html)
+
     app.state.adapter = adapter  # exposed for tests / embedding
     app.state.lock = state_lock
     app.state.preview_state = preview_state
@@ -421,6 +444,10 @@ def main() -> None:
     ap.add_argument("--state-file", default="studio-state.json")
     ap.add_argument("--no-stdin-watcher", action="store_true",
                     help="disable the stdin shutdown watcher (test harnesses)")
+    ap.add_argument("--serve-ui", action="store_true",
+                    help="serve the built React UI (apps/desktop/dist) on / for standalone browser mode")
+    ap.add_argument("--ui-dist", default=None,
+                    help="explicit path to built React UI dist directory (implies --serve-ui)")
     args = ap.parse_args()
 
     if args.host not in {"127.0.0.1", "localhost", "::1"}:
@@ -443,7 +470,12 @@ def main() -> None:
 
     token = args.token or secrets.token_urlsafe(32)
     adapter = OperatorStateAdapter(state_path=Path(args.state_file))
-    app = create_app(adapter, token=token, on_ready=_emit_ready)
+    ui_dist: Optional[Path] = None
+    if args.ui_dist:
+        ui_dist = Path(args.ui_dist)
+    elif args.serve_ui:
+        ui_dist = Path(__file__).resolve().parents[2] / "apps" / "desktop" / "dist"
+    app = create_app(adapter, token=token, on_ready=_emit_ready, ui_dist=ui_dist)
 
     config = uvicorn.Config(app, host=args.host, port=chosen_port,
                             log_level="warning", access_log=False)

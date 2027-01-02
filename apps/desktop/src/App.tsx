@@ -35,9 +35,9 @@ function SectionView({ section, state, onChanged }: {
       return <LinksNavigation state={state} onChanged={onChanged} />;
     case "header-footer":
       return (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <HeaderFooter part="header" onChanged={onChanged} />
-          <HeaderFooter part="footer" onChanged={onChanged} />
+        <div className="space-y-4">
+          <HeaderFooter part="header" state={state} onChanged={onChanged} />
+          <HeaderFooter part="footer" state={state} onChanged={onChanged} />
         </div>
       );
     case "seo-metadata":

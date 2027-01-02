@@ -11,4 +11,11 @@ if [ ! -x "$PY" ]; then
   exit 1
 fi
 cd "$REPO"
+if [ "${1:-}" = "--legacy" ]; then
+  shift
+  exec "$PY" studio_app.py --show "$@"
+fi
+if [ -f "$REPO/apps/desktop/dist/index.html" ]; then
+  exec env PYTHONPATH=src:. "$PY" -m uape_layout.sidecar_server --serve-ui --host 127.0.0.1 --port 8080 --no-stdin-watcher "$@"
+fi
 exec "$PY" studio_app.py --show "$@"
